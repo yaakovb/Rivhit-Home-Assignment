@@ -19,6 +19,14 @@ These were made before `decision-document-skill` existed. They'll be rewritten i
 - **D-008, Git standard:** One logical change per commit, one branch per milestone, docs updated in the same commit as the code they describe, and a `Co-Authored-By: Claude` trailer on AI-assisted commits.
 - **D-009, Roles belong to the architecture:** The role model is defined in `ARCHITECTURE.md`, not in the security standard. The standard only requires that every endpoint checks authorization on the server.
 - **D-010, Private repo:** The repo stays private and is shared with the reviewer only after the `grade-me-agent` loop is done.
+- **D-011, Time zone per company:** The time zone is stored on the company (`Company.TimeZone`), not hard-coded. The interface is `ITimeSource`, not tied to Zurich. The first customer uses `Europe/Zurich`, and a customer in London would be a data change, not a code change.
+- **D-012, Two time providers:** A primary and a failover. If a call to one fails, we switch to the other. The exact providers are chosen during development.
+- **D-013, Reject when no time is available:** If both providers fail, the clock action is rejected (`503`). We never fall back to the server clock.
+- **D-014, Forgotten clock-outs are flagged:** A shift left open past a threshold is flagged for the manager. The threshold is decided in the plan.
+- **D-015, Corrections out of scope for now:** Manager corrections, including an API to fix a forgotten clock-out, are out of scope. A stretch goal if time allows, otherwise a known limitation.
+- **D-016, Single button, two endpoints:** The UI shows one button driven by `GET /api/shifts/current`. The backend keeps separate clock-in and clock-out endpoints, so a double click returns `409` instead of clocking in and then straight back out.
+- **D-017, UTC only:** Every instant is stored (`datetime2`, columns named `...Utc`) and sent over the API as UTC. No offset is stored or sent, because local time is derived when presenting, from the instant plus `Company.TimeZone`. This replaces the earlier design, which stored a `datetimeoffset` plus a separate UTC column.
+- **D-018, Display time zone comes from the company:** The UI shows times in the company's time zone, returned by the API, and formats them with the browser's locale. The browser's own time zone is never used, for display or for records, so employee and manager see the same times. A company with sites in several time zones would need the zone moved to a site. That's a production-chapter item.
 
 **Open, not yet decided:**
 - How much of the workflow to enforce with tools (CI, hooks, analyzers) rather than leaving it to `CLAUDE.md` and the checklists.

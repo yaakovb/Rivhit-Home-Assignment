@@ -63,7 +63,7 @@ How the rules, skills and agents fit together. **Rules** apply at every step. **
 
 Conventions for all ASP.NET Core and SQL Server code.
 
-- **Time:** Clock records get their time only from the external time provider (`ITimeSource`), never from `DateTime.Now`, `DateTime.UtcNow` or the browser. Store instants as UTC `DateTimeOffset`, and convert to `Europe/Zurich` only for display and reporting. Compute durations from instants, never from local wall-clock times.
+- **Time:** Clock records get their time only from the external time provider (`ITimeSource`), never from `DateTime.Now`, `DateTime.UtcNow` or the browser. Store and send every instant in UTC. Convert to the company's time zone (`Company.TimeZone`) only when presenting. Never hard-code a zone. Compute durations from instants, never from local wall-clock times.
 - **Structure:** Thin controllers or endpoints, logic in services, data access through EF Core. Don't add a layer the code doesn't need.
 - **Async:** Async all the way down, and pass a `CancellationToken` through every call.
 - **Errors:** Return `ProblemDetails` with correct status codes. Never return a 200 with an error inside it.
