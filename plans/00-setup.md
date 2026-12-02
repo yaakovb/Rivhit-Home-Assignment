@@ -44,7 +44,7 @@ These are made in this milestone. Each goes through `devil-advocate`, then `deci
 1. **File naming (agreed).** No `-skill`, `-agent` or `-rule` suffix in file or folder names, because the folder already says what each file is (`.claude/skills/`, `.claude/agents/`, `.claude/rules/`). So we get `/devil-advocate`, `code-review` and `backend-standards.md`. The guide is updated to the same names.
 2. **Read-only agents (agreed).** Both agents can only use read-only tools: Read, Grep, Glob, plus Bash for `git log` / `git diff` and running tests. That way "read-only" is enforced, not just stated.
 3. **What `CLAUDE.md` contains (proposal).** `CLAUDE.md` usually also lists the project's commands, such as how to build, run and test (`dotnet build`, `dotnet test`), so Claude doesn't have to guess them. There's no code yet, so there are no commands to list. In MVP 0 it holds a short project summary, the hard time rule, the two general rules (plan and git), a 5-line workflow summary and links to the docs. The commands section is added in MVP 1, when the solution exists.
-4. **Plan header format (agreed).** Plan files are named `plans/NN-short-name.md` with no milestone prefix, since the number already identifies the milestone. Inside, the title is `Plan MVP NN: <name>`. Added to `plan-standard-rule` in the guide.
+4. **Plan header format (agreed).** Plan files are named `plans/NN-short-name.md` with no milestone prefix, since the number already identifies the milestone. Inside, the title is `Plan MVP NN: <name>`. Added to `plan-standard` in the guide.
 5. **Workflow enforcement** (the open item in `DECISIONS.md`). Settled in step 7, after the devil's advocate review.
 
 ## Steps
@@ -58,7 +58,7 @@ These are made in this milestone. Each goes through `devil-advocate`, then `deci
 | 5 | Run devil's advocate on D-001 to D-018 | A verdict per decision. Where the verdict is "change", update the docs and the decision, and iterate |
 | 6 | Rewrite D-002 to D-018 in full format | `DECISIONS.md` with every entry in the standard format |
 | 7 | Decide workflow enforcement | A new entry in `DECISIONS.md`. Any agreed enforcement work is added to the MVP 1 plan |
-| 8 | Close the milestone | `complete-milestone-skill` passes, then merge `mvp-0` into `main` after your approval |
+| 8 | Close the milestone | `complete-milestone` passes, then merge `mvp-0` into `main` after your approval |
 
 One commit per step at least, following the git standard. Steps 1–4 are committed per file group, so the history shows each tool being added.
 
@@ -79,7 +79,7 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 | 4b | `grade-me` agent works | **Manual test:** run it now to get a baseline grade. Expect a low score and a list of likely interview questions | A baseline is useful later, to show progress |
 | 4c | Agents are really read-only | **Manual review:** each agent file's `tools:` list contains no Edit or Write tools | The tool list is what enforces read-only |
 | 5–6 | Decisions hold up, and entries follow the format | **Agent review:** devil-advocate output per decision. **Manual review:** you approve each verdict that changes something | Changes to decisions are yours to accept |
-| 8 | The milestone is complete | `complete-milestone-skill` checklist, including a `code-review` agent run on the whole branch | This is the standard gate for every milestone |
+| 8 | The milestone is complete | `complete-milestone` checklist, including a `code-review` agent run on the whole branch | This is the standard gate for every milestone |
 
 ## Risks
 
@@ -96,11 +96,11 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 - [ ] D-001 to D-018 have been through devil's advocate, and every entry in `DECISIONS.md` is in the full format.
 - [ ] The workflow-enforcement decision is recorded.
 - [ ] `AI_DEVELOPMENT_GUIDE.md` matches what was built, including the final names.
-- [ ] `complete-milestone-skill` passes, and `mvp-0` is merged into `main` after your approval.
+- [ ] `complete-milestone` passes, and `mvp-0` is merged into `main` after your approval.
 
 ## Claude corrections
 
-This is where corrections are stored. Every plan has its own "Claude corrections" section (`plan-standard-rule`), and the final write-up collects them from all the plans. Corrections from the setup phase, before this plan, are recorded here so they aren't lost. Each one also led to a decision in `DECISIONS.md`.
+This is where corrections are stored. Every plan has its own "Claude corrections" section (`plan-standard`), and the final write-up collects them from all the plans. Corrections from the setup phase, before this plan, are recorded here so they aren't lost. Each one also led to a decision in `DECISIONS.md`.
 
 | # | What Claude got wrong | How it was caught and fixed |
 |---|----------------------|-----------------------------|
@@ -108,7 +108,7 @@ This is where corrections are stored. Every plan has its own "Claude corrections
 | 2 | Put roles (Employee/Manager/Admin) in the security standard, which also contradicted `ARCHITECTURE.md` (`CompanyAdmin`/`Employee`) | The user flagged that roles are product design, not a security standard. Moved out (D-009) |
 | 3 | Named the time interface `IZurichClock` and hard-coded the zone | The user asked "what happens when the customer is in London?" Zone moved to the company, interface renamed `ITimeSource` (D-011) |
 | 4 | Designed storage with a time offset per record, then with `datetimeoffset` plus a UTC column | The user pointed out the offset adds nothing when the company zone is known. Switched to UTC only (D-017) |
-| 5 | Designed `complete-MVP-skill` as the per-milestone gate, and had sharing the repo happen before the grade-me loop | The user split it into `complete-milestone-skill` (per milestone) and `complete-MVP-skill` (final), with the repo shared only after grade-me (D-005, D-010) |
+| 5 | Designed `complete-mvp` as the per-milestone gate, and had sharing the repo happen before the grade-me loop | The user split it into `complete-milestone` (per milestone) and `complete-mvp` (final), with the repo shared only after grade-me (D-005, D-010) |
 
 **During MVP 0**
 
