@@ -1,0 +1,117 @@
+# Plan MVP 00: Setup
+
+- **Milestone:** MVP 0, "Setup" (milestone 0 in `documentation/PROJECT.md`: repo, docs, `CLAUDE.md`, AI development guide)
+- **Branch:** `mvp-0`
+- **Status:** updated after review, waiting for the go-ahead on step 1
+- **Date:** 2026-12-02
+
+## Goal
+
+Finish the project setup, so that every later milestone can follow the standard workflow. What's left of the setup is the Claude Code tooling described in `documentation/AI_DEVELOPMENT_GUIDE.md`: `CLAUDE.md`, the scoped rules, the skills and the agents. Once they exist, we use them on the decisions made so far.
+
+### Exception to the standard workflow
+
+The workflow is plan → identify decisions → devil's advocate → record → build. MVP 0 can't follow that order, for two reasons:
+
+- **Part of the setup was done before this plan.** The repo, `ASSIGNMENT.md`, the `documentation/` folder (project, architecture, data, AI development guide) and `DECISIONS.md` (D-001 to D-018) were created during planning, before any plan existed. This plan doesn't redo them. It covers what's left of the setup and brings that earlier work under the workflow (steps 5–6).
+- **The workflow depends on tools this milestone builds.** `devil-advocate`, `decision-document` and `complete-milestone` don't exist yet.
+
+So MVP 0 runs in this order:
+
+1. **Build the AI tools first** (steps 1–4).
+2. **Then go back** and run the workflow on the decisions already made: devil's advocate on D-001 to D-018, then rewrite them in the full format (steps 5–6).
+3. **Then continue as normal:** settle the open enforcement question and close the milestone (steps 7–8).
+
+## Scope
+
+**In scope**
+- `CLAUDE.md` at the repo root.
+- `.claude/rules/`: the backend and security standards, each scoped to file paths.
+- `.claude/skills/`: devil-advocate, decision-document, test, complete-milestone, complete-MVP.
+- `.claude/agents/`: code-review and grade-me.
+- Devil's advocate review of D-001 to D-018, then a full-format rewrite.
+- A decision on the open question: how much of the workflow to enforce with tools.
+
+**Out of scope**
+- Any application code, solution structure or CI. CI belongs to MVP 1 ("Skeleton") if the enforcement decision keeps it.
+- `.claude/settings.json` (permissions). It was suggested but not decided. It can be added later without affecting anything here.
+- The threshold for flagging a forgotten clock-out. That belongs to the plan for the clock-in/out milestone.
+
+## Decisions
+
+These are made in this milestone. Each goes through `devil-advocate`, then `decision-document`, once those skills exist (steps 5–6).
+
+1. **File naming (agreed).** No `-skill`, `-agent` or `-rule` suffix in file or folder names, because the folder already says what each file is (`.claude/skills/`, `.claude/agents/`, `.claude/rules/`). So we get `/devil-advocate`, `code-review` and `backend-standards.md`. The guide is updated to the same names.
+2. **Read-only agents (agreed).** Both agents can only use read-only tools: Read, Grep, Glob, plus Bash for `git log` / `git diff` and running tests. That way "read-only" is enforced, not just stated.
+3. **What `CLAUDE.md` contains (proposal).** `CLAUDE.md` usually also lists the project's commands, such as how to build, run and test (`dotnet build`, `dotnet test`), so Claude doesn't have to guess them. There's no code yet, so there are no commands to list. In MVP 0 it holds a short project summary, the hard time rule, the two general rules (plan and git), a 5-line workflow summary and links to the docs. The commands section is added in MVP 1, when the solution exists.
+4. **Plan header format (agreed).** Plan files are named `plans/NN-short-name.md` with no milestone prefix, since the number already identifies the milestone. Inside, the title is `Plan MVP NN: <name>`. Added to `plan-standard-rule` in the guide.
+5. **Workflow enforcement** (the open item in `DECISIONS.md`). Settled in step 7, after the devil's advocate review.
+
+## Steps
+
+| # | Step | Output |
+|---|------|--------|
+| 1 | Write `CLAUDE.md` | `CLAUDE.md` |
+| 2 | Write the scoped rules | `.claude/rules/backend-standards.md`, `.claude/rules/security-standards.md` with `paths:` headers |
+| 3 | Write the skills | `.claude/skills/<name>/SKILL.md` for devil-advocate, decision-document, test, complete-milestone and complete-MVP |
+| 4 | Write the agents | `.claude/agents/code-review.md`, `.claude/agents/grade-me.md` |
+| 5 | Run devil's advocate on D-001 to D-018 | A verdict per decision. Where the verdict is "change", update the docs and the decision, and iterate |
+| 6 | Rewrite D-002 to D-018 in full format | `DECISIONS.md` with every entry in the standard format |
+| 7 | Decide workflow enforcement | A new entry in `DECISIONS.md`. Any agreed enforcement work is added to the MVP 1 plan |
+| 8 | Close the milestone | `complete-milestone-skill` passes, then merge `mvp-0` into `main` after your approval |
+
+One commit per step at least, following the git standard. Steps 1–4 are committed per file group, so the history shows each tool being added.
+
+## Verification
+
+Performance tests are out of scope (D-001). Unit and integration tests don't apply, because there's no application code.
+
+| # | What is checked | How | Why this method |
+|---|-----------------|-----|-----------------|
+| 1 | `CLAUDE.md` is loaded and says what we intend | **Manual test:** start a fresh Claude Code session in the repo, run `/memory` to confirm `CLAUDE.md` is listed, and ask Claude to state the time rule and the plan rule. **Manual review:** you read the file | Loading can only be checked in a real session. The content is a judgment call |
+| 2 | Each rule loads only for matching files | **Manual test:** deferred to MVP 1. No `.cs` or `appsettings*.json` files exist yet, so a scoped rule has nothing to match. In MVP 1, after the first `.cs` file is opened, `/memory` must list the backend and security rules. **Manual review:** you read both rules now | Path scoping can't be tested without matching files. Recorded as a deferred check, not skipped |
+| 3a | `devil-advocate` works | **Manual test:** run it on D-017 (UTC only). Expect a verdict, the alternatives, the failure modes and likely interview questions | A real decision with a known answer shows whether the output is useful |
+| 3b | `decision-document` works | **Manual test:** use it to rewrite D-002, and check the entry matches the standard format | This is the format the rest of `DECISIONS.md` will copy |
+| 3c | `test` works with nothing to test | **Manual test:** run it now. Expect "no test projects found" plus a list of all five required test categories as missing | Its job includes reporting missing categories, so an empty repo is a valid test |
+| 3d | `complete-milestone` works | **Manual test:** step 8 runs it on MVP 0 itself | Real use is the best check |
+| 3e | `complete-MVP` works | **Manual test:** a dry run now. Expect most checks to fail with clear reasons (no code, no README) | Shows it reports failures clearly, not that it passes |
+| 4a | `code-review` agent works | **Manual test:** run it on the `mvp-0` branch. Docs-only changes are still a real test of the documentation-alignment check | Its doc-alignment check is exactly what MVP 0 needs |
+| 4b | `grade-me` agent works | **Manual test:** run it now to get a baseline grade. Expect a low score and a list of likely interview questions | A baseline is useful later, to show progress |
+| 4c | Agents are really read-only | **Manual review:** each agent file's `tools:` list contains no Edit or Write tools | The tool list is what enforces read-only |
+| 5–6 | Decisions hold up, and entries follow the format | **Agent review:** devil-advocate output per decision. **Manual review:** you approve each verdict that changes something | Changes to decisions are yours to accept |
+| 8 | The milestone is complete | `complete-milestone-skill` checklist, including a `code-review` agent run on the whole branch | This is the standard gate for every milestone |
+
+## Risks
+
+- **Time.** The deadline is Sunday 6 Dec at 10:00, and building the tools takes time away from the product. *Mitigation:* keep each skill and agent short (one screen). MVP 0 should take hours, not a day.
+- **Claude reviewing its own tools.** The agents and skills are written by Claude and tested by Claude. *Mitigation:* your manual review of every file (steps 1–4) is the real check. The agent runs only show that the tools work.
+- **Devil's advocate reopens settled decisions.** *Mitigation:* a "change" verdict needs your approval. A "keep with notes" verdict only adds the notes to the decision entry.
+- **Skills don't trigger, or trigger at the wrong time.** *Mitigation:* we invoke skills explicitly with `/name` in this project, so we don't depend on Claude matching them automatically.
+- **Path-scoped rules can't be verified yet.** *Mitigation:* recorded as a deferred check in MVP 1 (see Verification, step 2).
+
+## Done criteria
+
+- [ ] `CLAUDE.md`, 2 rules, 5 skills and 2 agents exist, each reviewed by you.
+- [ ] Each verification in the table above has passed, or is recorded as deferred with a reason.
+- [ ] D-001 to D-018 have been through devil's advocate, and every entry in `DECISIONS.md` is in the full format.
+- [ ] The workflow-enforcement decision is recorded.
+- [ ] `AI_DEVELOPMENT_GUIDE.md` matches what was built, including the final names.
+- [ ] `complete-milestone-skill` passes, and `mvp-0` is merged into `main` after your approval.
+
+## Claude corrections
+
+This is where corrections are stored. Every plan has its own "Claude corrections" section (`plan-standard-rule`), and the final write-up collects them from all the plans. Corrections from the setup phase, before this plan, are recorded here so they aren't lost. Each one also led to a decision in `DECISIONS.md`.
+
+| # | What Claude got wrong | How it was caught and fixed |
+|---|----------------------|-----------------------------|
+| 1 | Said rules in `.claude/rules/` are "imported from `CLAUDE.md`" | The user asked whether rules are documented. Checking the official docs showed they load automatically and can be scoped to paths. Guide fixed (D-003) |
+| 2 | Put roles (Employee/Manager/Admin) in the security standard, which also contradicted `ARCHITECTURE.md` (`CompanyAdmin`/`Employee`) | The user flagged that roles are product design, not a security standard. Moved out (D-009) |
+| 3 | Named the time interface `IZurichClock` and hard-coded the zone | The user asked "what happens when the customer is in London?" Zone moved to the company, interface renamed `ITimeSource` (D-011) |
+| 4 | Designed storage with a time offset per record, then with `datetimeoffset` plus a UTC column | The user pointed out the offset adds nothing when the company zone is known. Switched to UTC only (D-017) |
+| 5 | Designed `complete-MVP-skill` as the per-milestone gate, and had sharing the repo happen before the grade-me loop | The user split it into `complete-milestone-skill` (per milestone) and `complete-MVP-skill` (final), with the repo shared only after grade-me (D-005, D-010) |
+
+**During MVP 0**
+
+| # | What Claude got wrong | How it was caught and fixed |
+|---|----------------------|-----------------------------|
+| 6 | The first draft of this plan scoped MVP 0 as "AI tooling" only, which didn't match milestone 0 in `PROJECT.md` (repo, docs, `CLAUDE.md`, guide). It also named the file `00-mvp-0-ai-tooling.md`, repeating the milestone number | Caught in the user's plan review. The plan is now titled "Setup", says the repo and docs were done before the plan, and is named `00-setup.md` |

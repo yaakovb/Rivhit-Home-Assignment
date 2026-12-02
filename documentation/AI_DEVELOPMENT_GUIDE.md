@@ -87,7 +87,7 @@ Rules for every change to backend code and configuration.
 
 No milestone starts without a written plan. Plans are a required deliverable.
 
-- Each plan goes in `plans/NN-short-name.md` with these sections: **Goal**, **Scope / out of scope**, **Decisions**, **Steps**, **Verification**, **Risks**, **Done criteria**, **Claude corrections**.
+- Each plan goes in `plans/NN-short-name.md`, where `NN` is the milestone number, with no milestone prefix in the name. Its title is `Plan MVP NN: <name>`, and it has these sections: **Goal**, **Scope / out of scope**, **Decisions**, **Steps**, **Verification**, **Risks**, **Done criteria**, **Claude corrections**.
 - **Decisions:** List the decisions this milestone makes. Each one goes through `devil-advocate-skill`, then `decision-document-skill`.
 - **Verification:** For every step, state *what* is checked and *how*, and why that method fits. Choose from:
   - **Unit tests:** logic in isolation, such as shift duration across a DST change.
