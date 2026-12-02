@@ -2,7 +2,7 @@
 
 - **Milestone:** MVP 0, "Setup" (milestone 0 in `documentation/PROJECT.md`: repo, docs, `CLAUDE.md`, AI development guide)
 - **Branch:** `mvp-0`
-- **Status:** in progress. Step 1 done
+- **Status:** in progress. Steps 1–2 done
 - **Date:** 2026-12-02
 
 ## Goal
@@ -71,7 +71,7 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 | # | What is checked | How | Why this method |
 |---|-----------------|-----|-----------------|
 | 1 | `CLAUDE.md` is loaded and says what we intend | **Manual test:** start a new Claude Code session in the repo and ask it about a rule that only `CLAUDE.md` contains. It must answer correctly without calling any tool. Then confirm from that session's transcript that `CLAUDE.md` was added at startup. **Manual review:** you read the file. **Result (2026-12-02): passed.** Session `07d0d12a` listed all 7 git-standard rules with no tool calls, and both new sessions' transcripts show `CLAUDE.md` loaded before the first reply | Loading can only be checked in a real session. The content is a judgment call. `/memory` in the VS Code panel didn't list `CLAUDE.md`, so it isn't used as the check |
-| 2 | Secret files are ignored, and nothing secret is already tracked | **Manual test:** `git check-ignore -v` on a sample path of each kind (`.env`, `x.pfx`, `secrets.json`, `CLAUDE.local.md`, `appsettings.Production.local.json`) must name the matching rule. `git ls-files` must list no such file | Proves the patterns actually match, rather than just looking right |
+| 2 | Secret files are ignored, and nothing secret is already tracked | **Manual test:** `git check-ignore -v` on a sample path of each kind (`.env`, `x.pfx`, `secrets.json`, `CLAUDE.local.md`, `appsettings.Production.local.json`) must name the matching rule. `git ls-files` must list no such file. Files we want committed (`.env.example`, `CLAUDE.md`, `.claude/settings.json`, `.claude/rules/*`, `appsettings.json`, `appsettings.Development.json`) must **not** be ignored. **Result (2026-12-02): passed.** All 14 secret sample paths are matched by a rule, none of the 7 wanted files is ignored, and no tracked file matches a secret pattern | Proves the patterns actually match, and aren't so broad that they hide files we need |
 | 3 | Each rule loads only for matching files | **Manual test:** deferred to MVP 1. No `.cs` or `appsettings*.json` files exist yet, so a scoped rule has nothing to match. In MVP 1, after the first `.cs` file is opened, `/memory` must list the backend and security rules. **Manual review:** you read both rules now | Path scoping can't be tested without matching files. Recorded as a deferred check, not skipped |
 | 4a | `devil-advocate` works | **Manual test:** run it on D-017 (UTC only). Expect a verdict, the alternatives, the failure modes and likely interview questions | A real decision with a known answer shows whether the output is useful |
 | 4b | `decision-document` works | **Manual test:** use it to rewrite D-002, and check the entry matches the standard format | This is the format the rest of `DECISIONS.md` will copy |

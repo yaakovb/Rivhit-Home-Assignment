@@ -16,7 +16,26 @@ build/
 .env.*
 !.env.example
 appsettings.*.local.json
+secrets.json
+
+# Certificates and private keys
+*.pfx
+*.p12
+*.pem
+*.key
+
+# Publish profiles (can hold deployment credentials)
+*.pubxml
+*.publishsettings
+
+# Local database files
+*.mdf
+*.ldf
+*.ndf
+
+# Claude Code local-only files
 .claude/settings.local.json
+CLAUDE.local.md
 
 # OS / editor
 .DS_Store
