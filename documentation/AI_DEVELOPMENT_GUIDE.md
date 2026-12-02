@@ -59,28 +59,10 @@ How the rules, skills and agents fit together. **Rules** apply at every step. **
 ## Rules
 
 ### `backend-standards`
-*Location: `.claude/rules/`, scoped to `**/*.cs`. Final globs are set once the folder layout exists.*
-
-Conventions for all ASP.NET Core and SQL Server code.
-
-- **Time:** Clock records get their time only from the external time provider (`ITimeSource`), never from `DateTime.Now`, `DateTime.UtcNow` or the browser. Store and send every instant in UTC. Convert to the company's time zone (`Company.TimeZone`) only when presenting. Never hard-code a zone. Compute durations from instants, never from local wall-clock times.
-- **Structure:** Thin controllers or endpoints, logic in services, data access through EF Core. Don't add a layer the code doesn't need.
-- **Async:** Async all the way down, and pass a `CancellationToken` through every call.
-- **Errors:** Return `ProblemDetails` with correct status codes. Never return a 200 with an error inside it.
-- **Data:** Every schema change goes through a migration. Constraints such as one open shift per employee are enforced in the database, not just in code.
-- **Logging:** Structured logs that include the tenant id and a correlation id.
+Scoped to `**/*.cs`. The external-time rule, UTC everywhere, thin endpoints, async with cancellation, `ProblemDetails` errors, migrations and database-enforced invariants. Full rule: [.claude/rules/backend-standards.md](../.claude/rules/backend-standards.md).
 
 ### `security-standards`
-*Location: `.claude/rules/`, scoped to `**/*.cs` and `**/appsettings*.json`.*
-
-Rules for every change to backend code and configuration.
-
-- **Tenant isolation:** Take the tenant from the authenticated identity, never from the request body or query string. Every tenant-owned entity has a global query filter, and a test proves company A can't read or write company B's data.
-- **Authorization:** Check authorization on the server for every endpoint, following the role model in `ARCHITECTURE.md`. A user can only act within their own role and their own company.
-- **Integrity:** Clock events are append-only. A correction is a new event with an audit trail, never an update or a delete.
-- **Secrets:** Keep secrets in user-secrets or environment variables. Nothing secret in `appsettings.json` or the repo.
-- **Input:** Validate every request DTO. Use EF and parameterized queries only.
-- **Surface:** Rate-limit the clock endpoints, use a strict CORS allow-list, enforce HTTPS, and keep PII and tokens out of logs.
+Scoped to `**/*.cs` and `**/appsettings*.json`. Tenant from the token only, server-side authorization, no hard deletes plus an audit trail, no secrets in the repo, validated input and a locked-down attack surface. Full rule: [.claude/rules/security-standards.md](../.claude/rules/security-standards.md).
 
 ### `plan-standard`
 No milestone starts without a written plan (`plans/NN-short-name.md`), and every step in it states how it's verified. Full standard: [CLAUDE.md](../CLAUDE.md#plan-standard).
