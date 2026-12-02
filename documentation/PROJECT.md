@@ -24,7 +24,7 @@ Ship a production-minded, multi-tenant time-clock SaaS (ASP.NET Core + SQL Serve
 
 | # | Milestone | Outcome |
 |---|-----------|---------|
-| 0 | Setup | Repo, docs, CLAUDE.md, skills list |
+| 0 | Setup | Repo, docs, CLAUDE.md, AI development guide (rules, skills, agents) |
 | 1 | Skeleton | Solution structure, Docker SQL Server, EF Core, health check, CI build |
 | 2 | Time source | `ITimeProvider` over external Zurich API, timeouts/retry/fallback, tests |
 | 3 | Domain + data | Tenants, employees, shifts, audit log; migrations; tenant isolation |
