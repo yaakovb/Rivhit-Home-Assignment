@@ -1,0 +1,46 @@
+---
+name: test
+description: Run the backend and frontend test suites, summarize failures with their likely cause, and report any required test category that is missing. Use before every commit and when closing a milestone.
+argument-hint: "[optional: a test project or filter]"
+---
+
+# Test
+
+Run the tests and report the results. Don't change any code. Fixing is a separate step that the user decides on.
+
+## Steps
+
+1. **Find the tests.**
+   - Backend: test projects matching `**/*Tests*.csproj`.
+   - Frontend: a `test` script in `web/package.json`.
+   - If none exist, say **"No test projects found"**, list all the required categories (below) as missing, and stop.
+2. **Check the environment.** Integration tests need SQL Server (Docker). If it isn't running, report that as an **environment problem**, not as test failures.
+3. **Run them.**
+   - Backend: `dotnet test --nologo` (pass `$ARGUMENTS` as a filter if given).
+   - Frontend: `npm test` in `web/`, in non-watch mode.
+4. **Check the required categories.** Each must have at least one test, marked with `[Trait("Category", "<name>")]`:
+   | Category | What it proves |
+   |----------|----------------|
+   | `TenantIsolation` | Company A can't read or write company B's data |
+   | `TimeSourceFailure` | Failover to the second provider; rejection when both fail; slow or invalid responses |
+   | `Dst` | A shift that crosses a DST change has the correct duration |
+   | `DoubleClock` | Clocking in twice or out twice returns `409` |
+   | `Concurrency` | Concurrent clock requests can't create two open shifts |
+
+## Output
+
+```
+## Test results
+
+**Backend:** <passed>/<total> passed, <failed> failed, <skipped> skipped
+**Frontend:** <same, or "no frontend tests">
+
+**Failures:**
+- `<test name>` (<file>:<line>): <one-line likely cause>
+
+**Required categories:**
+| Category | Tests | Status |
+|----------|-------|--------|
+
+**Verdict:** ready to commit | not ready (<reason>)
+```

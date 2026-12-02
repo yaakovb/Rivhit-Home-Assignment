@@ -75,51 +75,19 @@ One logical change per commit, one branch per milestone, merged only after `comp
 ## Skills
 
 ### `devil-advocate`
-Challenges a proposed decision before we commit to it.
-
-- **Input:** a decision from the plan's Decisions section, or any design (text or a file path).
-- **Does:** argues against it, lists the strongest alternatives, failure modes and edge cases (DST, time API outage, concurrency, tenant leaks), and the questions an interviewer would push on.
-- **Output:** a short verdict (keep, change or drop) with reasons. If the verdict is change or drop, we go back to the plan. If it's keep, the decision goes to `decision-document`.
+Argues against a decision before we commit to it, and gives a verdict: keep, keep with notes, change or drop. A change or drop needs the user's approval. Full skill: [.claude/skills/devil-advocate/SKILL.md](../.claude/skills/devil-advocate/SKILL.md).
 
 ### `decision-document`
-Adds an entry to `DECISIONS.md` in a fixed format, during the work rather than from memory at the end.
-
-- **What counts as a decision:** a real choice between alternatives that shapes the product or how we work. A **correction** fixes something Claude got wrong or missed. It goes in the plan's "Claude corrections" section, not in `DECISIONS.md`. A change to the core docs or a plan usually signals a decision, and a change only in code usually signals a correction, but that's a hint, not a rule (see `CLAUDE.md`).
-- **Entry format:** Context, Options considered, Decision, Why, Consequences, Edge cases, Not doing / limitations.
-- Checks the entry doesn't contradict the core documentation, and updates those files if it does.
+Writes a decision into `DECISIONS.md` in the standard format, including whether it was challenged. It proposes edits to contradicting docs instead of making them silently. Full skill: [.claude/skills/decision-document/SKILL.md](../.claude/skills/decision-document/SKILL.md).
 
 ### `test`
-Runs the backend and frontend test suites and summarizes failures with their likely cause.
-
-- These categories must exist: tenant isolation, time API failure or timeout, a shift that crosses a DST change, double clock-in or clock-out, and concurrent clock events.
-- Reports any required category that is missing.
+Runs the backend and frontend tests, explains failures, and reports any of the 5 required test categories that are missing (tagged with `[Trait("Category", ...)]`). Full skill: [.claude/skills/test/SKILL.md](../.claude/skills/test/SKILL.md).
 
 ### `complete-milestone`
-The checklist we pass before closing a milestone and merging its branch. Each check must pass or be recorded as a known limitation.
-
-1. Every step in the plan is done, and each step's verification passed and is recorded in the plan.
-2. The build is clean and `test` passes.
-3. `code-review` has reviewed the milestone's changes, and each finding is fixed or recorded as a known limitation.
-4. Every decision in the plan has an entry in `DECISIONS.md`.
-5. The core docs (README, `ARCHITECTURE.md`, `DATA.md`) match what was built.
-6. The plan is up to date: done criteria ticked, "Claude corrections" filled in, and any drift from the original plan noted.
-7. Commits follow `git-standard`, and the branch is pushed and merged into `main`.
+The 7-item checklist for closing a milestone, including `/test` and a `code-review` run. It only reports. Merging waits for the user's approval. Full skill: [.claude/skills/complete-milestone/SKILL.md](../.claude/skills/complete-milestone/SKILL.md).
 
 ### `complete-mvp`
-The gate we pass before calling the MVP done. It runs after the last milestone closes. Each check must pass or be recorded as a known limitation.
-
-1. Every milestone was closed with `complete-milestone`.
-2. The build is clean and `test` passes.
-3. A fresh clone plus the README steps, including database setup, runs end to end.
-4. A search for `DateTime.Now` / `UtcNow` finds no use in any clock-record path.
-5. A tenant isolation test exists and passes.
-6. `DECISIONS.md` is complete: decisions, alternatives, edge cases, what we chose not to do, known limitations.
-7. The production chapter is written: what's missing for paying customers, and what already exists in the code.
-8. Claude artifacts are present: `CLAUDE.md`, `.claude/`, and every plan in `plans/`.
-9. `code-review` has reviewed the whole repo, and no important findings are open.
-10. The git history is many meaningful commits, and everything is pushed.
-
-`grade-me` runs after this gate, and the repo is shared only once that loop is done (see Workflow).
+The 10-item final gate after the last milestone, run before `grade-me`: a fresh clone works, there's no server clock in clock records, and every deliverable is present. It only reports. Full skill: [.claude/skills/complete-mvp/SKILL.md](../.claude/skills/complete-mvp/SKILL.md).
 
 ---
 

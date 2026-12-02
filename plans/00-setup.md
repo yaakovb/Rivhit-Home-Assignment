@@ -2,7 +2,7 @@
 
 - **Milestone:** MVP 0, "Setup" (milestone 0 in `documentation/PROJECT.md`: repo, docs, `CLAUDE.md`, AI development guide)
 - **Branch:** `mvp-0`
-- **Status:** in progress. Steps 1–3 done
+- **Status:** in progress. Steps 1–4 done
 - **Date:** 2026-12-02
 
 ## Goal
@@ -47,6 +47,7 @@ These are made in this milestone. Each goes through `devil-advocate`, then `deci
 3. **What `CLAUDE.md` contains (proposal).** `CLAUDE.md` usually also lists the project's commands, such as how to build, run and test (`dotnet build`, `dotnet test`), so Claude doesn't have to guess them. There's no code yet, so there are no commands to list. In MVP 0 it holds a short project summary, the hard time rule, the two general rules (plan and git), a 5-line workflow summary and links to the docs. The commands section is added in MVP 1, when the solution exists.
 4. **Plan header format (agreed).** Plan files are named `plans/NN-short-name.md` with no milestone prefix, since the number already identifies the milestone. Inside, the title is `Plan MVP NN: <name>`. Added to `plan-standard` in the guide.
 5. **Workflow enforcement** (the open item in `DECISIONS.md`). Settled in step 8, after the devil's advocate review.
+6. **Test categories stay in the `test` skill (agreed, D-020).** The list of required test categories is development content and probably belongs in `documentation/`, but moving it now adds a document to maintain before any test exists. Kept in the skill to avoid scope creep. Recorded in full format, since `decision-document` now exists.
 
 ## Steps
 
@@ -57,8 +58,8 @@ These are made in this milestone. Each goes through `devil-advocate`, then `deci
 | 3 | Write the scoped rules | `.claude/rules/backend-standards.md`, `.claude/rules/security-standards.md` with `paths:` headers |
 | 4 | Write the skills | `.claude/skills/<name>/SKILL.md` for devil-advocate, decision-document, test, complete-milestone and complete-mvp |
 | 5 | Write the agents | `.claude/agents/code-review.md`, `.claude/agents/grade-me.md` |
-| 6 | Run devil's advocate on D-001 to D-018 | A verdict per decision. Where the verdict is "change", update the docs and the decision, and iterate |
-| 7 | Rewrite D-002 to D-018 in full format | `DECISIONS.md` with every entry in the standard format |
+| 6 | Run devil's advocate on D-001 to D-020 (D-019 and D-020 were added during MVP 0) | A verdict per decision. Where the verdict is "change", update the docs and the decision, and iterate |
+| 7 | Rewrite D-002 to D-019 in full format | `DECISIONS.md` with every entry in the standard format |
 | 8 | Decide workflow enforcement | A new entry in `DECISIONS.md`. Any agreed enforcement work is added to the MVP 1 plan |
 | 9 | Close the milestone | `complete-milestone` passes, then merge `mvp-0` into `main` after your approval |
 
@@ -73,11 +74,11 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 | 1 | `CLAUDE.md` is loaded and says what we intend | **Manual test:** start a new Claude Code session in the repo and ask it about a rule that only `CLAUDE.md` contains. It must answer correctly without calling any tool. Then confirm from that session's transcript that `CLAUDE.md` was added at startup. **Manual review:** you read the file. **Result (2026-12-02): passed.** Session `07d0d12a` listed all 7 git-standard rules with no tool calls, and both new sessions' transcripts show `CLAUDE.md` loaded before the first reply | Loading can only be checked in a real session. The content is a judgment call. `/memory` in the VS Code panel didn't list `CLAUDE.md`, so it isn't used as the check |
 | 2 | Secret files are ignored, and nothing secret is already tracked | **Manual test:** `git check-ignore -v` on a sample path of each kind (`.env`, `x.pfx`, `secrets.json`, `CLAUDE.local.md`, `appsettings.Production.local.json`) must name the matching rule. `git ls-files` must list no such file. Files we want committed (`.env.example`, `CLAUDE.md`, `.claude/settings.json`, `.claude/rules/*`, `appsettings.json`, `appsettings.Development.json`) must **not** be ignored. **Result (2026-12-02): passed.** All 14 secret sample paths are matched by a rule, none of the 7 wanted files is ignored, and no tracked file matches a secret pattern | Proves the patterns actually match, and aren't so broad that they hide files we need |
 | 3 | Each rule loads only for matching files | **Manual test:** create throwaway `RuleCheck.cs` and `appsettings.json` files, ask a new session to read them, then check its transcript: no rule at startup, and both rules loaded after the reads. **Manual review:** you read both rules. **Result (2026-12-02): passed.** Session `f55c6126` started with `CLAUDE.md` only, and both rules were added only after the files were read. **Deferred to MVP 1:** the session read both files together, so `appsettings*.json` triggering the security rule *on its own* isn't isolated. It will be checked the first time a real `appsettings.json` is opened alone | Planned as fully deferred, because no matching files existed. Throwaway files made a real test possible now. Only the isolated `appsettings` case is left |
-| 4a | `devil-advocate` works | **Manual test:** run it on D-017 (UTC only). Expect a verdict, the alternatives, the failure modes and likely interview questions | A real decision with a known answer shows whether the output is useful |
-| 4b | `decision-document` works | **Manual test:** use it to rewrite D-002, and check the entry matches the standard format | This is the format the rest of `DECISIONS.md` will copy |
-| 4c | `test` works with nothing to test | **Manual test:** run it now. Expect "no test projects found" plus a list of all five required test categories as missing | Its job includes reporting missing categories, so an empty repo is a valid test |
-| 4d | `complete-milestone` works | **Manual test:** step 9 runs it on MVP 0 itself | Real use is the best check |
-| 4e | `complete-mvp` works | **Manual test:** a dry run now. Expect most checks to fail with clear reasons (no code, no README) | Shows it reports failures clearly, not that it passes |
+| 4a | `devil-advocate` works | **Manual test:** run it on D-017 (UTC only). Expect a verdict, the alternatives, the failure modes and likely interview questions. **Manual review:** you read the skill. **Result (2026-12-03): passed.** Verdict "keep with notes", with every section of the template. It found real risks: the repeated hour when clocks fall back, EF Core returning `Kind=Unspecified`, and changes to the company's zone | A real decision with a known answer shows whether the output is useful |
+| 4b | `decision-document` works | **Manual test:** use it to record a decision, and check the entry matches the standard format. **Manual review:** you read the skill. **Result (2026-12-03): passed (partial).** Reviewed and approved. D-020 was written in the skill's format and accepted. That tested the format, but it was written in this session rather than by calling `/decision-document`, so the full skill run happens at step 7 | This is the format the rest of `DECISIONS.md` will copy |
+| 4c | `test` works with nothing to test | **Manual test:** run it now. Expect "no test projects found" plus a list of all five required test categories as missing. **Manual review:** you read the skill. **Result (2026-12-03): passed.** Reviewed and approved. The run reported "No test projects found" and listed all 5 categories as missing. Its verdict is "not ready", because the skill has no "not applicable" option. **Exception for MVP 0:** MVP 0 has no code, so the "not ready" verdict doesn't block its commits. The skill is left unchanged | Its job includes reporting missing categories, so an empty repo is a valid test |
+| 4d | `complete-milestone` works | **Manual test:** step 9 runs it on MVP 0 itself. **Manual review:** you read the skill. **Result (2026-12-03): reviewed and approved. Run at step 9** | Real use is the best check |
+| 4e | `complete-mvp` works | **Manual test:** a dry run now. Expect most checks to fail with clear reasons (no code, no README). **Manual review:** you read the skill. **Result (2026-12-03): passed.** Reviewed and approved. The dry run failed 9 of 10 checks, each with a clear reason (no code, README, tests, production chapter or agents). Check 4 passed only because there's no code yet, and the evidence said so | Shows it reports failures clearly, not that it passes |
 | 5a | `code-review` agent works | **Manual test:** run it on the `mvp-0` branch. Docs-only changes are still a real test of the documentation-alignment check | Its doc-alignment check is exactly what MVP 0 needs |
 | 5b | `grade-me` agent works | **Manual test:** run it now to get a baseline grade. Expect a low score and a list of likely interview questions | A baseline is useful later, to show progress |
 | 5c | Agents are really read-only | **Manual review:** each agent file's `tools:` list contains no Edit or Write tools | The tool list is what enforces read-only |
@@ -88,7 +89,7 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 
 - **Time.** The deadline is Sunday 6 Dec at 10:00, and building the tools takes time away from the product. *Mitigation:* keep each skill and agent short (one screen). MVP 0 should take hours, not a day.
 - **Claude reviewing its own tools.** The agents and skills are written by Claude and tested by Claude. *Mitigation:* your manual review of every file (steps 1–5) is the real check. The agent runs only show that the tools work.
-- **Devil's advocate reopens settled decisions.** *Mitigation:* a "change" verdict needs your approval. A "keep with notes" verdict only adds the notes to the decision entry.
+- **Devil's advocate reopens settled decisions.** *Mitigation:* a "change" verdict needs your approval. A "keep with notes" verdict changes nothing; its note goes in the one-line memo in the decision's "Challenged" field.
 - **Skills don't trigger, or trigger at the wrong time.** *Mitigation:* we invoke skills explicitly with `/name` in this project, so we don't depend on Claude matching them automatically.
 - **Path-scoped rules can't be verified yet.** *Mitigation:* recorded as a deferred check in MVP 1 (see Verification, step 3).
 
@@ -96,7 +97,7 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 
 - [ ] `CLAUDE.md`, the hardened `.gitignore`, 2 rules, 5 skills and 2 agents exist, each reviewed by you.
 - [ ] Each verification in the table above has passed, or is recorded as deferred with a reason.
-- [ ] D-001 to D-018 have been through devil's advocate, and every entry in `DECISIONS.md` is in the full format.
+- [ ] D-001 to D-020 have been through devil's advocate, and every entry in `DECISIONS.md` is in the full format.
 - [ ] The workflow-enforcement decision is recorded.
 - [ ] `AI_DEVELOPMENT_GUIDE.md` matches what was built, including the final names.
 - [ ] `complete-milestone` passes, and `mvp-0` is merged into `main` after your approval.

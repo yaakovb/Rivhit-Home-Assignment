@@ -13,7 +13,7 @@ These were made before `decision-document-skill` existed. They'll be rewritten i
 - **D-002, AI setup structure:** We work with Claude Code through rules, skills and agents, all described in `documentation/AI_DEVELOPMENT_GUIDE.md`, which replaced the earlier `SKILLS.md`. Skills for running the app locally and for migrations are dropped for now.
 - **D-003, Where rules live:** General rules (`plan-standard-rule`, `git-standard-rule`) go in `CLAUDE.md`. Code-specific rules (`backend-standards-rule`, `security-standards-rule`) go in `.claude/rules/`, each scoped to matching file paths.
 - **D-004, `CLAUDE.md` over `AGENTS.md`:** The brief names `CLAUDE.md`, and it's the file Claude Code reads first. `AGENTS.md` only matters if other AI tools are used, and they aren't.
-- **D-005, Workflow:** Each milestone goes plan → identify decisions → devil's advocate → record → build/test/commit → `complete-milestone-skill`. Before submission: `complete-MVP-skill` → `grade-me-agent`, repeated until no red flags are left.
+- **D-005, Workflow:** Each milestone goes plan → identify decisions → devil's advocate → record → build/test/commit → `complete-milestone-skill`. Before submission: `complete-MVP-skill` → `grade-me-agent`, repeated until no red flags are left. The devil's advocate is a working tool, not a deliverable: its full output isn't kept, and only a one-line memo goes into the decision's "Challenged" field.
 - **D-006, Decision vs. correction:** A decision is a choice between alternatives and goes in this file. A correction fixes something Claude got wrong or missed, and goes in the plan's "Claude corrections" section. Where the change lands (docs or plan vs. code) is a hint, not a rule. We judge by substance.
 - **D-007, Verification for every step:** Each plan step states what is checked and how: unit tests, integration tests, agent review, manual review or a manual test.
 - **D-008, Git standard:** One logical change per commit, one branch per milestone, docs updated in the same commit as the code they describe, and a `Co-Authored-By: Claude` trailer on AI-assisted commits.
@@ -25,7 +25,7 @@ These were made before `decision-document-skill` existed. They'll be rewritten i
 - **D-014, Forgotten clock-outs are flagged:** A shift left open past a threshold is flagged for the manager. The threshold is decided in the plan.
 - **D-015, Corrections out of scope for now:** Manager corrections, including an API to fix a forgotten clock-out, are out of scope. A stretch goal if time allows, otherwise a known limitation.
 - **D-016, Single button, two endpoints:** The UI shows one button driven by `GET /api/shifts/current`. The backend keeps separate clock-in and clock-out endpoints, so a double click returns `409` instead of clocking in and then straight back out.
-- **D-017, UTC only:** Every instant is stored (`datetime2`, columns named `...Utc`) and sent over the API as UTC. No offset is stored or sent, because local time is derived when presenting, from the instant plus `Company.TimeZone`. This replaces the earlier design, which stored a `datetimeoffset` plus a separate UTC column.
+- **D-017, UTC only:** Every instant is stored (`datetime2`, columns named `...Utc`) and sent over the API as UTC. No offset is stored or sent, because local time is derived when presenting, from the instant plus `Company.TimeZone`. This replaces the earlier design, which stored a `datetimeoffset` plus a separate UTC column. *Challenged 2026-12-03, keep with notes: use a provider answer with an offset (the repeated October hour is ambiguous), set `Kind=Utc` on read, block or snapshot company zone changes, log the provider's raw answer.*
 - **D-018, Display time zone comes from the company:** The UI shows times in the company's time zone, returned by the API, and formats them with the browser's locale. The browser's own time zone is never used, for display or for records, so employee and manager see the same times. A company with sites in several time zones would need the zone moved to a site. That's a production-chapter item.
 - **D-019, Update the shift row, with an audit trail (not append-only):** Clock-out updates the existing `Shift` row, protected by `rowversion`, and every change to a shift writes a `ShiftAuditEntry` with before and after values. Shifts are never hard-deleted. We rejected append-only clock events: they guarantee history can't be rewritten, but every report would have to pair clock-in and clock-out events, which is harder to query and to explain.
 
@@ -47,3 +47,17 @@ These were made before `decision-document-skill` existed. They'll be rewritten i
 - **Consequences:** We have no measured throughput or latency. This includes the extra time each clock event takes while it waits for the external time API.
 - **Edge cases:** Concurrent clock-ins for the same employee are still tested, as a correctness test in `test-skill`, not as a performance test.
 - **Not doing / limitations:** No load tests, benchmarks or capacity numbers. This gap goes in the production chapter.
+
+## D-020: The required test categories stay in the `test` skill for now
+
+- **Date:** 2026-12-03
+- **Context:** `.claude/skills/test/SKILL.md` lists the five required test categories (`TenantIsolation`, `TimeSourceFailure`, `Dst`, `DoubleClock`, `Concurrency`). That list is development content: it will change as the product grows, and it arguably belongs in `documentation/` rather than in a tool's instructions.
+- **Options considered:**
+  1. Keep the list in the skill.
+  2. Move it to a document (for example a testing section in `documentation/`) and have the skill point to it.
+- **Decision:** Option 1. The categories stay in the `test` skill.
+- **Why:** To avoid scope creep in MVP 0. A new testing document is one more file to write, review and keep in sync, before there's any code or test to describe. The list is short and currently has a single reader, the skill.
+- **Consequences:** Changing a required category means editing the skill. Anyone looking for the testing strategy in `documentation/` won't find the list there.
+- **Edge cases:** If the categories start being referenced elsewhere (a plan, `complete-milestone`, the README), two copies could drift apart. That's the signal to move the list to `documentation/`.
+- **Not doing / limitations:** No separate testing document for now. Known limitation: the list probably belongs in `documentation/`, and should move there once it grows or gains a second reader.
+- **Challenged:** Not challenged yet. Made by the user during MVP 0 step 4. It's included in the step 6 devil's advocate review.
