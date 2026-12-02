@@ -83,35 +83,10 @@ Rules for every change to backend code and configuration.
 - **Surface:** Rate-limit the clock endpoints, use a strict CORS allow-list, enforce HTTPS, and keep PII and tokens out of logs.
 
 ### `plan-standard`
-*Location: `CLAUDE.md`. Applies to all work.*
-
-No milestone starts without a written plan. Plans are a required deliverable.
-
-- Each plan goes in `plans/NN-short-name.md`, where `NN` is the milestone number, with no milestone prefix in the name. Its title is `Plan MVP NN: <name>`, and it has these sections: **Goal**, **Scope / out of scope**, **Decisions**, **Steps**, **Verification**, **Risks**, **Done criteria**, **Claude corrections**.
-- **Decisions:** List the decisions this milestone makes. Each one goes through `devil-advocate`, then `decision-document`.
-- **Verification:** For every step, state *what* is checked and *how*, and why that method fits. Choose from:
-  - **Unit tests:** logic in isolation, such as shift duration across a DST change.
-  - **Integration tests:** API plus a real database, such as tenant isolation or the constraint that allows only one open shift.
-  - **Agent review:** `code-review`, or `devil-advocate` for design steps.
-  - **Manual review:** you read the diff, the design or the doc.
-  - **Manual (human) test:** clicking through the UI, or calling the API by hand.
-
-  Performance tests are out of scope (see `DECISIONS.md`). A step isn't done until its verification has passed. Record the result in the plan.
-- Fill in "Claude corrections" during the work, logging where Claude was wrong and how it was fixed. The brief asks for this explicitly.
-- If the plan changes during the work, update it. Don't let it drift from what was actually built.
+No milestone starts without a written plan (`plans/NN-short-name.md`), and every step in it states how it's verified. Full standard: [CLAUDE.md](../CLAUDE.md#plan-standard).
 
 ### `git-standard`
-*Location: `CLAUDE.md`. Applies to all work.*
-
-The commit history is a graded deliverable, so it has to read as a clear record of the work.
-
-- **One logical change per commit.** Every commit builds and passes tests.
-- **Commit as you go.** Never save work up for one big commit at the end.
-- **Message format:** a short imperative summary line (72 characters at most). If the reason isn't obvious, add a body explaining why.
-- **Docs travel with code.** When a change affects the README, `DECISIONS.md`, `ARCHITECTURE.md` or `DATA.md`, update them in the same commit.
-- **AI attribution:** Commits written with Claude carry a `Co-Authored-By: Claude` trailer, so the history shows where the AI was used.
-- **Branches:** One branch per milestone, merged into `main` once `complete-milestone` passes.
-- **Never commit** secrets, `.env` files, build output or local settings files.
+One logical change per commit, one branch per milestone, merged only after `complete-milestone` passes and the user approves. Full standard: [CLAUDE.md](../CLAUDE.md#git-standard).
 
 ---
 
@@ -127,7 +102,7 @@ Challenges a proposed decision before we commit to it.
 ### `decision-document`
 Adds an entry to `DECISIONS.md` in a fixed format, during the work rather than from memory at the end.
 
-- **What counts as a decision:** any new entry in, or change to, the core documentation (`PROJECT.md`, `ARCHITECTURE.md`, `DATA.md`, this guide) or a plan. A change made only in code is a **correction**, not a decision. It goes in the plan's "Claude corrections" section, not in `DECISIONS.md`.
+- **What counts as a decision:** a real choice between alternatives that shapes the product or how we work. A **correction** fixes something Claude got wrong or missed. It goes in the plan's "Claude corrections" section, not in `DECISIONS.md`. A change to the core docs or a plan usually signals a decision, and a change only in code usually signals a correction, but that's a hint, not a rule (see `CLAUDE.md`).
 - **Entry format:** Context, Options considered, Decision, Why, Consequences, Edge cases, Not doing / limitations.
 - Checks the entry doesn't contradict the core documentation, and updates those files if it does.
 

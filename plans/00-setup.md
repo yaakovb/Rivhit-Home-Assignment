@@ -2,7 +2,7 @@
 
 - **Milestone:** MVP 0, "Setup" (milestone 0 in `documentation/PROJECT.md`: repo, docs, `CLAUDE.md`, AI development guide)
 - **Branch:** `mvp-0`
-- **Status:** in progress. Step 1 waiting for verification
+- **Status:** in progress. Step 1 done
 - **Date:** 2026-12-02
 
 ## Goal
@@ -70,7 +70,7 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 
 | # | What is checked | How | Why this method |
 |---|-----------------|-----|-----------------|
-| 1 | `CLAUDE.md` is loaded and says what we intend | **Manual test:** start a fresh Claude Code session in the repo, run `/memory` to confirm `CLAUDE.md` is listed, and ask Claude to state the time rule and the plan rule. **Manual review:** you read the file | Loading can only be checked in a real session. The content is a judgment call |
+| 1 | `CLAUDE.md` is loaded and says what we intend | **Manual test:** start a new Claude Code session in the repo and ask it about a rule that only `CLAUDE.md` contains. It must answer correctly without calling any tool. Then confirm from that session's transcript that `CLAUDE.md` was added at startup. **Manual review:** you read the file. **Result (2026-12-02): passed.** Session `07d0d12a` listed all 7 git-standard rules with no tool calls, and both new sessions' transcripts show `CLAUDE.md` loaded before the first reply | Loading can only be checked in a real session. The content is a judgment call. `/memory` in the VS Code panel didn't list `CLAUDE.md`, so it isn't used as the check |
 | 2 | Secret files are ignored, and nothing secret is already tracked | **Manual test:** `git check-ignore -v` on a sample path of each kind (`.env`, `x.pfx`, `secrets.json`, `CLAUDE.local.md`, `appsettings.Production.local.json`) must name the matching rule. `git ls-files` must list no such file | Proves the patterns actually match, rather than just looking right |
 | 3 | Each rule loads only for matching files | **Manual test:** deferred to MVP 1. No `.cs` or `appsettings*.json` files exist yet, so a scoped rule has nothing to match. In MVP 1, after the first `.cs` file is opened, `/memory` must list the backend and security rules. **Manual review:** you read both rules now | Path scoping can't be tested without matching files. Recorded as a deferred check, not skipped |
 | 4a | `devil-advocate` works | **Manual test:** run it on D-017 (UTC only). Expect a verdict, the alternatives, the failure modes and likely interview questions | A real decision with a known answer shows whether the output is useful |
@@ -119,3 +119,5 @@ This is where corrections are stored. Every plan has its own "Claude corrections
 |---|----------------------|-----------------------------|
 | 6 | The first draft of this plan scoped MVP 0 as "AI tooling" only, which didn't match milestone 0 in `PROJECT.md` (repo, docs, `CLAUDE.md`, guide). It also named the file `00-mvp-0-ai-tooling.md`, repeating the milestone number | Caught in the user's plan review. The plan is now titled "Setup", says the repo and docs were done before the plan, and is named `00-setup.md` |
 | 7 | The plan had no step to back the git standard's "never commit secrets" with a hardened `.gitignore`. Claude wrote the rule but didn't plan the change that enforces it | Caught by the user during step 1. Added as step 2, with `git check-ignore` as its verification |
+| 8 | Defined "decision vs. correction" purely by where the change lands (docs or plan = decision, code = correction), turning the user's rule of thumb into a hard rule | The user clarified it's an indicator, not a rule. Adding the `.gitignore` step edits the plan but is a correction. The definition was reworded in `CLAUDE.md`, the guide and `DECISIONS.md` |
+| 9 | Specified `/memory` as the check that `CLAUDE.md` is loaded, without knowing how `/memory` behaves in the VS Code panel. It didn't list the file even though the file was loaded | The user ran the check and reported it failing. The session transcripts showed the file was loaded. The check was replaced with a behavioral test plus a transcript check |

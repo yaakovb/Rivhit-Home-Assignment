@@ -2,7 +2,7 @@
 
 The main decisions made in this project: the alternatives we considered, why we chose what we chose, edge cases, what we chose not to do, and known limitations.
 
-A **decision** is any new entry in, or change to, the core documentation or a plan. Changes made only in code are corrections and are logged in each plan's "Claude corrections" section.
+A **decision** is a real choice between alternatives that shapes the product or how we work. A **correction** fixes something Claude got wrong or missed, and it's logged in the plan's "Claude corrections" section instead. A change to the core docs or a plan usually signals a decision, and a change only in code usually signals a correction, but that's a hint, not a rule.
 
 ---
 
@@ -14,7 +14,7 @@ These were made before `decision-document-skill` existed. They'll be rewritten i
 - **D-003, Where rules live:** General rules (`plan-standard-rule`, `git-standard-rule`) go in `CLAUDE.md`. Code-specific rules (`backend-standards-rule`, `security-standards-rule`) go in `.claude/rules/`, each scoped to matching file paths.
 - **D-004, `CLAUDE.md` over `AGENTS.md`:** The brief names `CLAUDE.md`, and it's the file Claude Code reads first. `AGENTS.md` only matters if other AI tools are used, and they aren't.
 - **D-005, Workflow:** Each milestone goes plan → identify decisions → devil's advocate → record → build/test/commit → `complete-milestone-skill`. Before submission: `complete-MVP-skill` → `grade-me-agent`, repeated until no red flags are left.
-- **D-006, Decision vs. correction:** A change to the core docs or a plan is a decision and goes in this file. A change made only in code is a correction and goes in the plan's "Claude corrections" section.
+- **D-006, Decision vs. correction:** A decision is a choice between alternatives and goes in this file. A correction fixes something Claude got wrong or missed, and goes in the plan's "Claude corrections" section. Where the change lands (docs or plan vs. code) is a hint, not a rule. We judge by substance.
 - **D-007, Verification for every step:** Each plan step states what is checked and how: unit tests, integration tests, agent review, manual review or a manual test.
 - **D-008, Git standard:** One logical change per commit, one branch per milestone, docs updated in the same commit as the code they describe, and a `Co-Authored-By: Claude` trailer on AI-assisted commits.
 - **D-009, Roles belong to the architecture:** The role model is defined in `ARCHITECTURE.md`, not in the security standard. The standard only requires that every endpoint checks authorization on the server.
