@@ -17,7 +17,7 @@ A multi-tenant time-clock SaaS where employees clock in and out of shifts. Each 
 
 Full version: [documentation/AI_DEVELOPMENT_GUIDE.md](documentation/AI_DEVELOPMENT_GUIDE.md).
 
-1. **Each milestone:** plan → identify decisions → `/devil-advocate` on each → `/decision-document` → build, test, commit, repeated for each step → close with `/complete-milestone`, which includes the `code-review` agent.
+1. **Each milestone:** plan → identify decisions → `/decision-document` → build, test, commit, repeated for each step → close with `/complete-milestone`, which includes the `code-review` agent. `code-review` also critiques the milestone's decisions. `/devil-advocate` is optional, for a deep challenge of one decision when the user asks.
 2. **Before submission:** `/complete-mvp` → `grade-me` agent, repeated until no red flags are left → only then share the repo.
 3. **The user decides.** Propose options with a recommendation. Don't make decisions on your own, and don't move on to the next step or phase until the user approves.
 4. **Agent model:** Before running any agent (`code-review`, `grade-me`), ask the user whether to run it on Fable or Opus. Fable costs extra, and the user decides whether to pay for it. For `code-review`, recommend one based on the milestone and its scope, but never choose yourself. Pass the choice as the agent's model. The agent files default to Opus.

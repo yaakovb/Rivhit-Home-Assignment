@@ -2,7 +2,7 @@
 
 - **Milestone:** MVP 0, "Setup" (milestone 0 in `documentation/PROJECT.md`: repo, docs, `CLAUDE.md`, AI development guide)
 - **Branch:** `mvp-0`
-- **Status:** in progress. Steps 1–5 done
+- **Status:** in progress. Steps 1–5 and 7 done, step 6 cancelled (D-026)
 - **Date:** 2026-12-02
 
 ## Goal
@@ -19,7 +19,7 @@ The workflow is plan → identify decisions → devil's advocate → record → 
 So MVP 0 runs in this order:
 
 1. **Finish the repo setup and build the AI tools first** (steps 1–5).
-2. **Then go back** and run the workflow on the decisions already made: devil's advocate on D-001 to D-020 and on this plan's own decisions, then record them all in the full format (steps 6–7).
+2. **Then go back** and bring the earlier decisions under the workflow (steps 6–7). *Changed after step 5 (D-026):* the devil's advocate review is dropped and the full-format rewrite moves to MVP 8, so step 6 is cancelled and step 7 shrinks to short entries and name fixes.
 3. **Then continue as normal:** settle the open enforcement question and close the milestone (steps 8–9).
 
 ## Scope
@@ -30,25 +30,27 @@ So MVP 0 runs in this order:
 - `.claude/rules/`: the backend and security standards, each scoped to file paths.
 - `.claude/skills/`: devil-advocate, decision-document, test, complete-milestone, complete-MVP.
 - `.claude/agents/`: code-review and grade-me.
-- Devil's advocate review of D-001 to D-020 and of this plan's decisions 1–4 and 7, then a full-format entry for each.
+- A short `DECISIONS.md` entry for each of this plan's decisions (D-021 to D-026), and current tool names throughout. *Originally:* a devil's advocate review and a full-format rewrite of every decision, moved out by D-026.
 - A decision on the open question: how much of the workflow to enforce with tools.
 
 **Out of scope**
 - Any application code, solution structure or CI. CI belongs to MVP 1 ("Skeleton") if the enforcement decision keeps it.
 - `.claude/settings.json` (permissions). It was suggested but not decided. It can be added later without affecting anything here.
 - The threshold for flagging a forgotten clock-out. That belongs to the plan for the clock-in/out milestone.
+- The full-format rewrite of `DECISIONS.md` (MVP 8, D-026).
 
 ## Decisions
 
-These are made in this milestone. Each goes through `devil-advocate` (step 6) and gets a full entry in `DECISIONS.md` (step 7): decisions 1–4 and 7 become D-021 to D-025, decision 5 is settled in step 8, and decision 6 is already D-020.
+These are made in this milestone, and each has an entry in `DECISIONS.md`: decisions 1–4 and 7 are D-021 to D-025 (short entries, step 7), decision 5 is settled in step 8, decision 6 is D-020, and decision 8 is D-026. The `code-review` run that closes the milestone critiques them all.
 
 1. **File naming (agreed).** No `-skill`, `-agent` or `-rule` suffix in file or folder names, because the folder already says what each file is (`.claude/skills/`, `.claude/agents/`, `.claude/rules/`). So we get `/devil-advocate`, `code-review` and `backend-standards.md`. The guide is updated to the same names.
 2. **Read-only agents (agreed, revised in step 5).** Both agents get Read, Grep, Glob and Bash, so they can run `git log`, `git diff` and the tests themselves. Read-only is **stated in each agent's instructions, not enforced**: Bash can't be limited to specific commands in an agent's `tools:` list, so an agent could still write. Alternatives rejected: no Bash (the caller would pass in the diff and the log), project deny rules in `.claude/settings.json` (they also block the main session and can't cover every way to write), and a per-agent allowlist hook (an extra script to maintain). Known limitation.
 3. **What `CLAUDE.md` contains (agreed, built in step 1).** `CLAUDE.md` usually also lists the project's commands, such as how to build, run and test (`dotnet build`, `dotnet test`), so Claude doesn't have to guess them. There's no code yet, so there are no commands to list. In MVP 0 it holds a short project summary, the hard time rule, the two general rules (plan and git), a 5-line workflow summary and links to the docs. The commands section is added in MVP 1, when the solution exists.
 4. **Plan header format (agreed).** Plan files are named `plans/NN-short-name.md` with no milestone prefix, since the number already identifies the milestone. Inside, the title is `Plan MVP NN: <name>`. Added to `plan-standard` in the guide.
-5. **Workflow enforcement** (the open item in `DECISIONS.md`). Settled in step 8, after the devil's advocate review.
+5. **Workflow enforcement** (the open item in `DECISIONS.md`). Settled in step 8.
 6. **Test categories stay in the `test` skill (agreed, D-020).** The list of required test categories is development content and probably belongs in `documentation/`, but moving it now adds a document to maintain before any test exists. Kept in the skill to avoid scope creep. Recorded in full format, since `decision-document` now exists.
 7. **The user chooses each agent run's model (agreed).** Before every agent run, Claude asks whether to use Claude Fable 5.2 or Opus 5.5. Fable is more capable but isn't in the user's plan; it can be paid for separately, and the user decides each time whether it's worth it. For `code-review`, Claude recommends a model based on the milestone and its scope, but never chooses. The agent files default to Opus 5.5 (`model: opus`, default effort), and the choice is passed as the model when the agent runs. The rule is in `CLAUDE.md` ("Agent model") and in `complete-milestone`. Alternatives: always Opus (no extra cost, but weaker reviews where they matter most), or always Fable (best reviews, paid on every run). A faster model such as Sonnet would review less thoroughly.
+8. **Ship the product before polishing the process (agreed after step 5, D-026).** The `grade-me` baseline scored 2 of 5: strong process, no code with 2.5 days left. So the devil's advocate is dropped as a workflow step, the `code-review` agent critiques each milestone's decisions instead, and `/devil-advocate` stays available on request. The full-format rewrite of `DECISIONS.md` moves to MVP 8. Steps 6 and 7 change accordingly.
 
 ## Steps
 
@@ -59,8 +61,8 @@ These are made in this milestone. Each goes through `devil-advocate` (step 6) an
 | 3 | Write the scoped rules | `.claude/rules/backend-standards.md`, `.claude/rules/security-standards.md` with `paths:` headers |
 | 4 | Write the skills | `.claude/skills/<name>/SKILL.md` for devil-advocate, decision-document, test, complete-milestone and complete-mvp |
 | 5 | Write the agents | `.claude/agents/code-review.md`, `.claude/agents/grade-me.md` |
-| 6 | Run devil's advocate on D-001 to D-020 (D-019 and D-020 were added during MVP 0; D-017 is already done) and on plan decisions 1–4 and 7 | A verdict per decision. Where the verdict is "change", update the docs and the decision, and iterate |
-| 7 | Rewrite D-002 to D-019 in full format, record plan decisions 1–4 and 7 as D-021 to D-025, and replace the old suffixed names (`test-skill`, `grade-me-agent`…) everywhere in `DECISIONS.md`, D-001 included | `DECISIONS.md` with every entry in the standard format and the current names |
+| 6 | ~~Run devil's advocate on D-001 to D-020 and on plan decisions 1–4 and 7~~ **Cancelled (D-026).** The `code-review` run in step 9 critiques the decisions instead | — |
+| 7 | Record plan decisions 1–4, 7 and 8 as short entries D-021 to D-026, and replace the old suffixed names (`test-skill`, `grade-me-agent`…) everywhere in `DECISIONS.md`. *Originally* also a full-format rewrite of D-002 to D-019, moved to MVP 8 (D-026) | `DECISIONS.md` with an entry for every decision and the current names |
 | 8 | Decide workflow enforcement | A new entry in `DECISIONS.md`. Any agreed enforcement work is added to the MVP 1 plan |
 | 9 | Close the milestone | `complete-milestone` passes, then merge `mvp-0` into `main` after your approval |
 
@@ -83,14 +85,14 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 | 5a | `code-review` agent works | **Manual test:** run it on the `mvp-0` branch. Docs-only changes are still a real test of the documentation-alignment check. **Manual review:** you read the agent file. **Result (2026-12-03): passed.** Ran on Opus (your choice, after the recommendation). It used the template and found 2 important and 14 minor findings, including a `complete-milestone` gate that could never pass. No files were changed | Its doc-alignment check is exactly what MVP 0 needs |
 | 5b | `grade-me` agent works | **Manual test:** run it now to get a baseline grade. Expect a low score and a list of likely interview questions. **Result (2026-12-03): passed.** Ran on Opus (your choice). Overall 2 of 5: Claude artifacts 4, commit history 3, code, README, production chapter and live-change readiness 1. Its top red flag, no code with 2.5 days left and process outweighing product, led to dropping the devil's advocate from the workflow and deferring the `DECISIONS.md` rewrite to MVP 8 | A baseline is useful later, to show progress |
 | 5c | Agents are as read-only as the tools allow | **Manual review:** each agent file's `tools:` list is exactly Read, Grep, Glob, Bash (no Edit, Write, Agent or Skill), and its instructions state the Bash limits and that read-only isn't enforced. **Manual test:** the transcripts of the 5a and 5b runs show Claude asked which model to use first, and the agent ran on the model the user chose (decision 7). **Result (2026-12-03): passed.** Both files list exactly Read, Grep, Glob, Bash and state the limitation. You reviewed both files (and caught a formatting bug in `grade-me`). Claude asked before 5a and 5b, and both ran on Opus as chosen. Neither run changed a file | The tool list removes the editing tools. Bash can still write, so the instructions and the stated limitation are the rest of the check (decision 2) |
-| 6–7 | Decisions hold up, and entries follow the format | **Agent review:** devil-advocate output per decision. **Manual review:** you approve each verdict that changes something | Changes to decisions are yours to accept |
+| 7 | Every plan decision has an entry, and no old names are left | **Manual test:** search `DECISIONS.md` for `-skill`, `-agent`, `-rule` and `complete-MVP` (no hits expected), and check D-020 to D-026 exist. **Manual review:** you read the new entries. Whether the decisions *hold up* is checked by the `code-review` run in step 9 (D-026) | A search proves the names are gone. The critique belongs to the review that closes the milestone. **Result (2026-12-03): search passed.** The only hit is D-021, which names the suffixes on purpose. D-020 to D-026 exist. Your review of the new entries is pending |
 | 9 | The milestone is complete | `complete-milestone` checklist, including a `code-review` agent run on the whole branch | This is the standard gate for every milestone |
 
 ## Risks
 
 - **Time.** The deadline is Sunday 6 Dec at 10:00, and building the tools takes time away from the product. *Mitigation:* keep each skill and agent short (one screen). MVP 0 should take hours, not a day.
 - **Claude reviewing its own tools.** The agents and skills are written by Claude and tested by Claude. *Mitigation:* your manual review of every file (steps 1–5) is the real check. The agent runs only show that the tools work.
-- **Devil's advocate reopens settled decisions.** *Mitigation:* a "change" verdict needs your approval. A "keep with notes" verdict changes nothing; its note goes in the one-line memo in the decision's "Challenged" field.
+- **Decisions are no longer challenged one by one** (D-026). *Mitigation:* the `code-review` run that closes each milestone critiques its decisions, and `/devil-advocate` is still available for one that needs a deep challenge.
 - **Skills don't trigger, or trigger at the wrong time.** *Mitigation:* we invoke skills explicitly with `/name` in this project, so we don't depend on Claude matching them automatically.
 - **Path-scoped rules are only partly verified.** Verification 3 passed, except that `appsettings*.json` triggering the security rule on its own isn't isolated yet. *Mitigation:* recorded as a deferred check in MVP 1 (see Verification, step 3).
 
@@ -98,7 +100,7 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 
 - [ ] `CLAUDE.md`, the hardened `.gitignore`, 2 rules, 5 skills and 2 agents exist, each reviewed by you.
 - [ ] Each verification in the table above has passed, or is recorded as deferred with a reason.
-- [ ] D-001 to D-020 and plan decisions 1–4 and 7 have been through devil's advocate, and every entry in `DECISIONS.md` (D-001 to D-025) is in the full format.
+- [ ] Every decision in this plan has an entry in `DECISIONS.md` (D-020 to D-026), with the current tool names. The full-format rewrite is in MVP 8 (D-026).
 - [ ] The workflow-enforcement decision is recorded.
 - [ ] `AI_DEVELOPMENT_GUIDE.md` matches what was built, including the final names.
 - [ ] `complete-milestone` passes, and `mvp-0` is merged into `main` after your approval.
@@ -115,6 +117,7 @@ Findings from the step 5 `code-review` run that belong to a later milestone. Eac
 | No rule loads for `web/**`, `docker-compose*.yml` or `launchSettings.json` | MVP 1, Skeleton | Extend the rules' `paths:` to cover them, so the browser-clock ban, CORS, token storage and the SQL Server SA password are covered |
 | The `test` skill checks "SQL Server running" | MVP 1, Skeleton | With Testcontainers, check that Docker is running instead |
 | Isolated `appsettings*.json` rule-loading check | MVP 1, Skeleton | See Verification, step 3 |
+| Full-format rewrite of every `DECISIONS.md` entry | MVP 8, Docs & submission | Rewrite D-002 to D-026 with `/decision-document` (D-026) |
 
 ## Claude corrections
 

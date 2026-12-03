@@ -32,7 +32,7 @@ Write the decision in `$ARGUMENTS` into `DECISIONS.md`, in the standard format, 
 - **Consequences:** <what this makes easier or harder>
 - **Edge cases:** <the edge cases it touches, and how they're handled>
 - **Not doing / limitations:** <what we chose not to do, known limits, production-chapter items>
-- **Challenged:** <the devil's advocate memo (date, verdict, one short note), or "not challenged" with the reason>
+- **Challenged:** <one line: the code-review critique or devil's advocate memo (date, verdict, short note), or "not challenged yet">
 ```
 
 Use `D-001` in `DECISIONS.md` as the reference example. Keep each field to 1–3 sentences.

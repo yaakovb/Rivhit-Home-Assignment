@@ -23,34 +23,33 @@ How the rules, skills and agents fit together. **Rules** apply at every step. **
         │
    2. Identify decisions      listed in the plan's Decisions section
         │
-   3. Challenge               devil-advocate ──► a decision changes? ──► back to 1
-        │ decisions hold
-   4. Record                  decision-document
+   3. Record                  decision-document
         │
-   5. Build → Test → Commit   test, git-standard      (repeat for each step)
+   4. Build → Test → Commit   test, git-standard      (repeat for each step)
         │
-   6. Close                   complete-milestone (includes code-review)
+   5. Close                   complete-milestone (code-review checks the code and critiques the decisions)
 
  Before submission
-   7. MVP gate                complete-mvp
+   6. MVP gate                complete-mvp
         │
-   8. Outside view            grade-me ──► red flags? ──► fix, then back to 7 or to a milestone
+   7. Outside view            grade-me ──► red flags? ──► fix, then back to 6 or to a milestone
         │ no red flags left
-   9. Share                   give the reviewer access to the repo and submit
+   8. Share                   give the reviewer access to the repo and submit
 ```
 
 ### Each milestone
 1. **Plan:** Write `plans/NN-short-name.md` following `plan-standard`. No code until it exists.
 2. **Identify decisions:** List the decisions this milestone makes in the plan's **Decisions** section.
-3. **Challenge:** Run `devil-advocate` on each decision. If one changes, update the plan and challenge it again. Iterate until the decisions hold.
-4. **Record:** Run `decision-document` for each decision, so `DECISIONS.md` grows as we go.
-5. **Build → Test → Commit:** For each step, write the code following the scoped rules, run its verification (`test` and anything else the plan lists), and commit following `git-standard`. Repeat until every step is done.
-6. **Close:** Run `complete-milestone`. The milestone closes and merges only when its checklist passes.
+3. **Record:** Run `decision-document` for each decision, so `DECISIONS.md` grows as we go.
+4. **Build → Test → Commit:** For each step, write the code following the scoped rules, run its verification (`test` and anything else the plan lists), and commit following `git-standard`. Repeat until every step is done.
+5. **Close:** Run `complete-milestone`. Its `code-review` run also critiques the milestone's decisions. The milestone closes and merges only when its checklist passes.
+
+`devil-advocate` is no longer a workflow step. It was dropped in MVP 0 to save time for the product, and is kept for a deep challenge of a single decision when the user asks for one.
 
 ### Before submission
-7. **MVP gate:** Run `complete-mvp`. Every check passes or is recorded as a known limitation.
-8. **Outside view:** Run `grade-me`. Fix its red flags, then run the gate again, or go back to a milestone if one needs more work. Repeat until no red flags are left.
-9. **Share:** Only now give the reviewer access to the repo and submit.
+6. **MVP gate:** Run `complete-mvp`. Every check passes or is recorded as a known limitation.
+7. **Outside view:** Run `grade-me`. Fix its red flags, then run the gate again, or go back to a milestone if one needs more work. Repeat until no red flags are left.
+8. **Share:** Only now give the reviewer access to the repo and submit.
 
 `grade-me` can also run mid-project, for a quick check on how the work looks from the outside.
 
@@ -75,7 +74,7 @@ One logical change per commit, one branch per milestone, merged only after `comp
 ## Skills
 
 ### `devil-advocate`
-Argues against a decision before we commit to it, and gives a verdict: keep, keep with notes, change or drop. A change or drop needs the user's approval. Full skill: [.claude/skills/devil-advocate/SKILL.md](../.claude/skills/devil-advocate/SKILL.md).
+Optional, not a workflow step. Argues against one decision in depth, and gives a verdict: keep, keep with notes, change or drop. A change or drop needs the user's approval. Full skill: [.claude/skills/devil-advocate/SKILL.md](../.claude/skills/devil-advocate/SKILL.md).
 
 ### `decision-document`
 Writes a decision into `DECISIONS.md` in the standard format, including whether it was challenged. It proposes edits to contradicting docs instead of making them silently. Full skill: [.claude/skills/decision-document/SKILL.md](../.claude/skills/decision-document/SKILL.md).
@@ -96,7 +95,7 @@ The 10-item final gate after the last milestone, run before `grade-me`: a fresh 
 Before every agent run, Claude asks whether to use Claude Fable 5.2 (stronger, paid separately) or Opus 5.5 (the default). For `code-review` it recommends one based on the milestone's scope, and the user decides (`CLAUDE.md`, "Agent model"). Both can use Read, Grep, Glob and Bash. **Read-only is stated in their instructions, not enforced:** Bash can't be limited to specific commands in an agent's tool list, so an agent could still write. This is a known limitation (plan 00, decision 2).
 
 ### `code-review`
-Reviews a diff, a branch or the whole repo for correctness, security, the standards (above all the time rule and tenant isolation) and whether the docs match the code. Findings are ranked by severity, each with a concrete failure scenario. Full agent: [.claude/agents/code-review.md](../.claude/agents/code-review.md).
+Reviews a diff, a branch or the whole repo for correctness, security, the standards (above all the time rule and tenant isolation) and whether the docs match the code. It also critiques the decisions in its scope. Findings are ranked by severity, each with a concrete failure scenario. Full agent: [.claude/agents/code-review.md](../.claude/agents/code-review.md).
 
 ### `grade-me`
 Grades the repo the way the Rivhit interviewer will see it: each deliverable in the brief plus the senior-level signals, with red flags, likely Teams questions and the 3 fixes that would raise the grade most. Full agent: [.claude/agents/grade-me.md](../.claude/agents/grade-me.md).

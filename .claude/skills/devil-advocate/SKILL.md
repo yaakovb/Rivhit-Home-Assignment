@@ -1,6 +1,6 @@
 ---
 name: devil-advocate
-description: Challenge a proposed decision or design before it is adopted. Use on each decision in a plan's Decisions section, on a DECISIONS.md entry, or when the user asks to stress-test a choice.
+description: Challenge one decision or design in depth. Optional and not part of the standard workflow (the code-review agent critiques decisions). Use only when the user asks to stress-test a choice.
 argument-hint: "[decision id (e.g. D-017), plan path, or the decision in words]"
 ---
 

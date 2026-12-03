@@ -32,7 +32,7 @@ Ship a production-minded, multi-tenant time-clock SaaS (ASP.NET Core + SQL Serve
 | 5 | Auth | Login, roles (CompanyAdmin / Employee), tenant from token |
 | 6 | Frontend | Minimal React UI over the API |
 | 7 | Hardening | Edge-case tests, logging, error handling (ProblemDetails) |
-| 8 | Docs & submission | README, DECISIONS.md, production chapter, final review |
+| 8 | Docs & submission | README, DECISIONS.md (every entry rewritten in the full format, D-026), production chapter, final review |
 
 Deadline: **Sunday 2026-12-06 10:00**.
 
