@@ -10,7 +10,7 @@ Conventions for the React app in `web/`. The UI is simple on purpose; the backen
 ## Time (the brief's hard constraint)
 
 - **Never** use the browser's clock for a clock record. No `new Date()`, `Date.now()` or `performance.now()` value is ever sent to the API. A clock-in or clock-out request carries no timestamp; the server takes the time from `ITimeSource`.
-- Show every time in the **company's** time zone, which the API returns (D-018), formatted with the browser's locale (`Intl.DateTimeFormat` with `timeZone`). Never in the browser's own zone.
+- Show every time in the **company's** time zone, which the API returns (D-018), formatted with the browser's locale (`Intl.DateTimeFormat` with `timeZone`), never in the browser's own zone.
 - Times from the API are UTC (ISO 8601 with `Z`). Don't compute durations in the browser from formatted local times.
 
 ## Clock button
@@ -20,6 +20,6 @@ Conventions for the React app in `web/`. The UI is simple on purpose; the backen
 
 ## Security
 
-- Keep the access token in memory, not in `localStorage` or `sessionStorage`. The final choice is made with auth in milestone 5.
+- Until milestone 5 decides token storage, keep the access token in memory, not in `localStorage` or `sessionStorage`.
 - The UI hiding a button is not authorization; the server checks every request (`security-standards`).
 - No personal data or tokens in `console.log`.

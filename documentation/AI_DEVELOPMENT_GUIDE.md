@@ -61,7 +61,7 @@ How the rules, skills and agents fit together. **Rules** apply at every step. **
 Scoped to `**/*.cs`. The external-time rule, UTC everywhere, thin endpoints, async with cancellation, `ProblemDetails` errors, migrations and database-enforced invariants. Full rule: [.claude/rules/backend-standards.md](../.claude/rules/backend-standards.md).
 
 ### `security-standards`
-Scoped to `**/*.cs`, `**/appsettings*.json`, `**/docker-compose*.yml`, `**/launchSettings.json` and `**/.env.example`. Tenant from the token only, server-side authorization, no hard deletes plus an audit trail, no secrets in the repo, validated input and a locked-down attack surface. Full rule: [.claude/rules/security-standards.md](../.claude/rules/security-standards.md).
+Scoped to `**/*.cs`, `**/appsettings*.json`, `**/docker-compose*.y*ml`, `**/launchSettings.json` and `**/.env.example`. Tenant from the token only, server-side authorization, no hard deletes plus an audit trail, no secrets in the repo, validated input and a locked-down attack surface. Full rule: [.claude/rules/security-standards.md](../.claude/rules/security-standards.md).
 
 ### `frontend-standards`
 Scoped to `web/**` (D-036). No browser clock in any request, times shown in the company's zone, the single clock button's `409` and `503` handling, and the token kept out of browser storage. Full rule: [.claude/rules/frontend-standards.md](../.claude/rules/frontend-standards.md).
