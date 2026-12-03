@@ -1,12 +1,12 @@
 ---
 name: complete-milestone
 description: Check everything that must be true before a milestone is closed and its branch merged, including a code-review agent run. Use at the end of every milestone.
-argument-hint: "[milestone number; defaults to the current mvp-N branch]"
+argument-hint: "[milestone number; defaults to the current milestone-N branch]"
 ---
 
 # Complete milestone
 
-Go through the checklist for the milestone in `$ARGUMENTS`, or the one named by the current `mvp-N` branch. Gather evidence for every item. **Report only.** Don't tick boxes, merge or fix anything. The user decides what happens next.
+Go through the checklist for the milestone in `$ARGUMENTS`, or the one named by the current `milestone-N` branch. Gather evidence for every item. **Report only.** Don't tick boxes, merge or fix anything. The user decides what happens next.
 
 ## Steps
 
@@ -29,7 +29,7 @@ Go through the checklist for the milestone in `$ARGUMENTS`, or the one named by 
 ## Output
 
 ```
-## Complete milestone: MVP NN
+## Complete milestone NN
 
 | # | Check | Status | Evidence |
 |---|-------|--------|----------|
@@ -39,4 +39,4 @@ Status is one of: pass | fail | accepted limitation | not applicable
 **Verdict:** ready to merge | not ready (<what's missing>)
 ```
 
-If the verdict is "ready to merge", ask the user for approval. Merge `mvp-N` into `main` only after the user says so.
+If the verdict is "ready to merge", ask the user for approval. Merge `milestone-N` into `main` only after the user says so.

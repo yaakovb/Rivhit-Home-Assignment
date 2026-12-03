@@ -6,14 +6,14 @@ A **decision** is a real choice between alternatives that shapes the product or 
 
 ---
 
-## Recorded briefly (setup phase and MVP 0)
+## Recorded briefly (setup phase and milestone 0)
 
-These are short on purpose. They'll be rewritten in the full format in MVP 8 (Docs & submission), so that MVP 0's time goes into the product (D-026).
+These are short on purpose. They'll be rewritten in the full format in milestone 8 (Docs & submission), so that milestone 0's time goes into the product (D-026).
 
 - **D-002, AI setup structure:** We work with Claude Code through rules, skills and agents, all described in `documentation/AI_DEVELOPMENT_GUIDE.md`, which replaced the earlier `SKILLS.md`. Skills for running the app locally and for migrations are dropped for now.
 - **D-003, Where rules live:** General rules (`plan-standard`, `git-standard`) go in `CLAUDE.md`. Code-specific rules (`backend-standards`, `security-standards`) go in `.claude/rules/`, each scoped to matching file paths.
 - **D-004, `CLAUDE.md` over `AGENTS.md`:** The brief names `CLAUDE.md`, and it's the file Claude Code reads first. `AGENTS.md` only matters if other AI tools are used, and they aren't.
-- **D-005, Workflow:** Each milestone goes plan → identify decisions → record → build/test/commit → `complete-milestone`, whose `code-review` run also critiques the decisions. Before submission: `complete-mvp` → `grade-me`, repeated until no red flags are left. The devil's advocate was a workflow step until MVP 0 (D-026). Its full output was never kept, only a one-line memo in the decision's "Challenged" field.
+- **D-005, Workflow:** Each milestone goes plan → identify decisions → record → build/test/commit → `complete-milestone`, whose `code-review` run also critiques the decisions. Before submission: `complete-mvp` → `grade-me`, repeated until no red flags are left. The devil's advocate was a workflow step until milestone 0 (D-026). Its full output was never kept, only a one-line memo in the decision's "Challenged" field.
 - **D-006, Decision vs. correction:** A decision is a choice between alternatives and goes in this file. A correction fixes something Claude got wrong or missed, and goes in the plan's "Claude corrections" section. Where the change lands (docs or plan vs. code) is a hint, not a rule. We judge by substance.
 - **D-007, Verification for every step:** Each plan step states what is checked and how: unit tests, integration tests, agent review, manual review or a manual test.
 - **D-008, Git standard:** One logical change per commit, one branch per milestone, docs updated in the same commit as the code they describe, and a `Co-Authored-By: Claude` trailer on AI-assisted commits.
@@ -30,11 +30,12 @@ These are short on purpose. They'll be rewritten in the full format in MVP 8 (Do
 - **D-019, Update the shift row, with an audit trail (not append-only):** Clock-out updates the existing `Shift` row, protected by `rowversion`, and every change to a shift writes a `ShiftAuditEntry` with before and after values. Shifts are never hard-deleted. We rejected append-only clock events: they guarantee history can't be rewritten, but every report would have to pair clock-in and clock-out events, which is harder to query and to explain.
 - **D-021, No type suffixes in tool names:** Rules, skills and agents are named without `-rule`, `-skill` or `-agent`, because the folder already says what each is (`/devil-advocate`, `code-review`, `backend-standards.md`).
 - **D-022, Agents are read-only by instruction, not enforcement:** Both agents can use Read, Grep, Glob and Bash. Bash can't be narrowed to specific commands in an agent's tool list, so read-only is stated in the instructions only. Rejected: no Bash, project deny rules (they also block the main session), and a per-agent allowlist hook (an extra script). Known limitation.
-- **D-023, What `CLAUDE.md` holds:** A short project summary, the time rule, the workflow, the plan and git standards, and a map of the repo. Build, run and test commands are added in MVP 1, when the solution exists.
-- **D-024, Plan file names and titles:** Plans are `plans/NN-short-name.md` with no milestone prefix, titled `Plan MVP NN: <name>`.
+- **D-023, What `CLAUDE.md` holds:** A short project summary, the time rule, the workflow, the plan and git standards, and a map of the repo. Build, run and test commands are added in milestone 1, when the solution exists.
+- **D-024, Plan file names and titles:** Plans are `plans/NN-short-name.md` with no milestone prefix, titled `Plan Milestone NN: <name>`.
 - **D-025, The user picks each agent run's model:** Before every agent run, Claude asks whether to use Fable or Opus, and recommends one for `code-review` based on the scope. The agents default to Opus.
-- **D-026, Ship the product before polishing the process:** After the `grade-me` baseline (2 of 5: strong process, no code with 2.5 days left), the devil's advocate was dropped as a workflow step. Decisions are still critiqued manually by the user when they're proposed and approved; the `code-review` agent checks them again at each milestone's close, and `/devil-advocate` stays available on request. The full-format rewrite of this file moves to MVP 8. Rejected: challenging and rewriting every decision before any code (the original MVP 0 plan).
-- **D-027, Workflow enforcement: CI only:** A CI run (GitHub Actions) builds and runs the tests on every push, set up in MVP 1. Everything else in the workflow stays in `CLAUDE.md`, the skills and the checklists. Rejected: hooks and analyzers that force workflow steps, because they cost time before the deadline, and the judgment steps (plans, decisions, reviews) can't be checked by a tool anyway.
+- **D-026, Ship the product before polishing the process:** After the `grade-me` baseline (2 of 5: strong process, no code with 2.5 days left), the devil's advocate was dropped as a workflow step. Decisions are still critiqued manually by the user when they're proposed and approved; the `code-review` agent checks them again at each milestone's close, and `/devil-advocate` stays available on request. The full-format rewrite of this file moves to milestone 8. Rejected: challenging and rewriting every decision before any code (the original milestone 0 plan).
+- **D-027, Workflow enforcement: CI only:** A CI run (GitHub Actions) builds and runs the tests on every push, set up in milestone 1. Everything else in the workflow stays in `CLAUDE.md`, the skills and the checklists. Rejected: hooks and analyzers that force workflow steps, because they cost time before the deadline, and the judgment steps (plans, decisions, reviews) can't be checked by a tool anyway.
+- **D-028, Milestone vs. MVP:** A *milestone* is a stage of the project (milestone 0, Setup, to milestone 8, Docs & submission). The *MVP* is the product we deliver at the end. `/complete-milestone` closes each milestone and `/complete-mvp` checks the whole product once. Plans are titled `Plan Milestone NN` and branches are named `milestone-N`. Until this decision, the docs and branches called milestones "MVP N", and commits made before it still do.
 
 ---
 
@@ -60,8 +61,8 @@ These are short on purpose. They'll be rewritten in the full format in MVP 8 (Do
   1. Keep the list in the skill.
   2. Move it to a document (for example a testing section in `documentation/`) and have the skill point to it.
 - **Decision:** Option 1. The categories stay in the `test` skill.
-- **Why:** To avoid scope creep in MVP 0. A new testing document is one more file to write, review and keep in sync, before there's any code or test to describe. The list is short and currently has a single reader, the skill.
+- **Why:** To avoid scope creep in milestone 0. A new testing document is one more file to write, review and keep in sync, before there's any code or test to describe. The list is short and currently has a single reader, the skill.
 - **Consequences:** Changing a required category means editing the skill. Anyone looking for the testing strategy in `documentation/` won't find the list there.
 - **Edge cases:** If the categories start being referenced elsewhere (a plan, `complete-milestone`, the README), two copies could drift apart. That's the signal to move the list to `documentation/`.
 - **Not doing / limitations:** No separate testing document for now. Known limitation: the list probably belongs in `documentation/`, and should move there once it grows or gains a second reader.
-- **Challenged:** Not challenged yet. Made by the user during MVP 0 step 4. The `code-review` run that closes MVP 0 critiques it (D-026).
+- **Challenged:** Not challenged yet. Made by the user during milestone 0 step 4. The `code-review` run that closes milestone 0 critiques it (D-026).

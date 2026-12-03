@@ -5,7 +5,7 @@
 A multi-tenant time-clock SaaS where employees clock in and out of shifts. Each company manages its own employees, and payroll is calculated from the data we store, so it must be accurate and traceable. The stack is mandatory: **ASP.NET Core, SQL Server and React** (a simple UI; the focus is the backend).
 
 - Brief: [ASSIGNMENT.md](ASSIGNMENT.md). Deadline: **Sunday 2026-12-06 10:00**.
-- Status: MVP 0 (setup). There's no application code yet. Build, run and test commands are added here in MVP 1.
+- Status: milestone 0 (setup). There's no application code yet. Build, run and test commands are added here in milestone 1.
 
 ## The time rule (the brief's hard constraint)
 
@@ -27,7 +27,7 @@ Full version: [documentation/AI_DEVELOPMENT_GUIDE.md](documentation/AI_DEVELOPME
 
 No milestone starts without a written plan. Plans are a graded deliverable.
 
-- File: `plans/NN-short-name.md`, where `NN` is the milestone number. Title: `Plan MVP NN: <name>`.
+- File: `plans/NN-short-name.md`, where `NN` is the milestone number. Title: `Plan Milestone NN: <name>`.
 - Sections: **Goal**, **Scope / out of scope**, **Decisions**, **Steps**, **Verification**, **Risks**, **Done criteria**, **Claude corrections**.
 - **Verification:** For every step, state what is checked, how, and why that method fits: unit tests, integration tests (against a real SQL Server), agent review, manual review, or a manual test. Performance tests are out of scope (D-001). A step isn't done until its verification has passed, and the result is recorded in the plan.
 - **Claude corrections:** Log, as it happens, every time Claude got something wrong and how it was fixed. The brief asks for this explicitly.
@@ -42,7 +42,7 @@ The commit history is a graded deliverable, so it must read as a clear record of
 - Message: a short imperative summary line (72 characters at most), plus a body explaining *why* when that isn't obvious.
 - Docs travel with code: when a change affects the README, `DECISIONS.md` or `documentation/`, update them in the same commit.
 - AI-assisted commits end with a `Co-Authored-By: Claude` trailer.
-- One branch per milestone (`mvp-N`), merged into `main` only after `/complete-milestone` passes **and the user approves**.
+- One branch per milestone (`milestone-N`), merged into `main` only after `/complete-milestone` passes **and the user approves**.
 - Never commit secrets, `.env` files, build output or local settings files.
 
 ## Where things are
