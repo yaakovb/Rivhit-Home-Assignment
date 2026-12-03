@@ -105,6 +105,14 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 - [x] `AI_DEVELOPMENT_GUIDE.md` matches what was built, including the final names.
 - [ ] `complete-milestone` passes, and `mvp-0` is merged into `main` after your approval.
 
+## Closing review (step 9)
+
+`/complete-milestone` ran on 2026-12-03, and `code-review` ran on Opus (your choice). It found 2 important and 10 minor findings. Fixed: the unticked done criteria, and 4b is now recorded as deferred. Accepted as limitations, so as not to spend time fitting the process:
+- **`/test` fails when a required test category is missing.** For MVP 0 the testing check is ignored under the exception in 4c. Later milestones will hit the same issue until all 5 categories exist (MVP 4), and each plan deals with it as its own exception.
+- **Step 8 has no row in the Verification table.** Its check was your approval of D-027.
+
+The other minor findings were not acted on.
+
 ## Deferred to later milestones
 
 Findings from the step 5 `code-review` run that belong to a later milestone. Each must appear in that milestone's plan.
