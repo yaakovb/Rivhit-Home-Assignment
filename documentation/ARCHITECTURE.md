@@ -62,8 +62,8 @@ This is a light clean architecture. It is kept small enough to explain and modif
 - The backend keeps **two explicit endpoints** (`clock-in`, `clock-out`) rather than a single toggle endpoint. The button calls the endpoint that matches what it displayed. If the state changed in the meantime, for example after a double click or on a second device, the server returns `409` and the UI refreshes. A toggle endpoint would turn a double click into a clock-in followed by an immediate clock-out.
 
 ### Forgotten clock-outs
-- A shift left open longer than a threshold is **flagged for the manager**. The threshold is to be decided in the plan.
-- **Out of scope for now:** an API for the manager to fix the shift, and manager corrections in general. This is a stretch goal if time allows. Until then it's listed as a known limitation.
+- A shift left open longer than a threshold is **flagged for the company admin** (`CompanyAdmin`). The threshold is to be decided in the plan.
+- **Out of scope for now:** an API for the company admin to fix the shift, and admin corrections in general. This is a stretch goal if time allows. Until then it's listed as a known limitation.
 
 ### Auth & roles
 - ASP.NET Core Identity + JWT bearer.
@@ -79,5 +79,5 @@ This is a light clean architecture. It is kept small enough to explain and modif
 - **Why the company has a zone:** The UTC instant is enough for durations. Payroll and display also need local time: which calendar day a shift belongs to, and night or Sunday rules, which follow the local clock.
 - **Everything is UTC.** The database stores every instant as UTC (`datetime2`, in columns named `...Utc`), and the API sends and receives UTC (ISO 8601 with `Z`). No offset is stored or sent, because local time can always be derived from the instant and the company's zone.
 - Compute durations from absolute instants. Never subtract local wall-clock times, because DST would break it.
-- **Display:** The API also returns the company's `timeZone`. The UI converts each time to that zone, and formats it with the browser's locale (date format and language). The browser's own time zone is never used, so the employee and the manager always see the same times.
+- **Display:** The API also returns the company's `timeZone`. The UI converts each time to that zone, and formats it with the browser's locale (date format and language). The browser's own time zone is never used, so the employee and the company admin always see the same times.
 - Record which provider produced the timestamp, for audit and payroll disputes.

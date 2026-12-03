@@ -17,7 +17,7 @@ Run the final checklist. Gather evidence for every item. **Report only.** Don't 
 6. **`DECISIONS.md` complete:** every entry is in the full format and covers decisions, alternatives, edge cases, what we chose not to do, and known limitations. No brief entries remain.
 7. **Production chapter:** written, covering what's missing for paying customers and what already exists in the code.
 8. **Claude artifacts:** `CLAUDE.md`, `.claude/` (rules, skills, agents) and every plan in `plans/`, each with its "Claude corrections" section.
-9. **Whole-repo review:** the `code-review` agent has reviewed the whole repo, and no important finding is open.
+9. **Whole-repo review:** run the `code-review` agent on the whole repo. First ask the user whether to run it on Fable or Opus, with a recommendation (see "Agent model" in `CLAUDE.md`). Never choose yourself. Passes when no important finding is open.
 10. **Git history:** many meaningful commits following the git standard, and everything is pushed.
 
 ## Output

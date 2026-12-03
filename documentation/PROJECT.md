@@ -4,7 +4,7 @@ Status: **planning** — this document is the working plan and will be updated a
 
 ## Goal
 
-Ship a production-minded, multi-tenant time-clock SaaS (ASP.NET Core + SQL Server + React) where every clock event is timestamped by an external `Europe/Zurich` time API. See [../ASSIGNMENT.md](../ASSIGNMENT.md).
+Ship a production-minded, multi-tenant time-clock SaaS (ASP.NET Core + SQL Server + React) where every clock event is timestamped by an external time API, for the company's time zone (the first customer is in `Europe/Zurich`). See [../ASSIGNMENT.md](../ASSIGNMENT.md).
 
 ## Deliverables checklist
 
@@ -49,9 +49,10 @@ See `DECISIONS.md` for each one.
 
 - **Time providers:** two external providers, a primary and a failover. If a call fails, we switch to the other. The exact providers are chosen during development.
 - **Time API down:** if both providers fail, the clock action is rejected.
-- **Forgotten clock-outs:** flagged for the manager.
+- **Forgotten clock-outs:** flagged for the company admin (`CompanyAdmin`).
 - **Manual corrections, including the API to fix a forgotten clock-out:** out of scope for now. A stretch goal if time allows.
 
 ## Open questions
 
 - The threshold for flagging a forgotten clock-out (to decide in the plan).
+- How much of the AI workflow to enforce with tools (CI, hooks, analyzers). Decided in MVP 0, step 8.

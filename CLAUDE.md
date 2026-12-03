@@ -10,7 +10,7 @@ A multi-tenant time-clock SaaS where employees clock in and out of shifts. Each 
 ## The time rule (the brief's hard constraint)
 
 - Every clock-in and clock-out time comes **only** from the external time API, through `ITimeSource`, for the company's time zone (`Company.TimeZone`; the first customer uses `Europe/Zurich`).
-- **Never** use `DateTime.Now`, `DateTime.UtcNow` or the browser's clock for a clock record. There is no fallback to the server clock. If both time providers fail, the action is rejected.
+- **Never** use `DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow` or the browser's clock for a clock record. There is no fallback to the server clock. If both time providers fail, the action is rejected.
 - Store and send every instant in **UTC**. Convert to the company's time zone only when presenting.
 
 ## Workflow
@@ -20,7 +20,8 @@ Full version: [documentation/AI_DEVELOPMENT_GUIDE.md](documentation/AI_DEVELOPME
 1. **Each milestone:** plan → identify decisions → `/devil-advocate` on each → `/decision-document` → build, test, commit, repeated for each step → close with `/complete-milestone`, which includes the `code-review` agent.
 2. **Before submission:** `/complete-mvp` → `grade-me` agent, repeated until no red flags are left → only then share the repo.
 3. **The user decides.** Propose options with a recommendation. Don't make decisions on your own, and don't move on to the next step or phase until the user approves.
-4. **Decision vs. correction:** A decision is a real choice between alternatives that shapes the product or how we work. It's recorded in `DECISIONS.md`. A correction fixes something Claude got wrong or missed, and it's logged in the plan's "Claude corrections" section. **Where the change lands is a hint, not a rule.** A change to the core docs or a plan *usually* means a decision, and a change only in code *usually* means a correction. Judge by substance: adding a missing `.gitignore` step to a plan is a correction, even though it edits a plan.
+4. **Agent model:** Before running any agent (`code-review`, `grade-me`), ask the user whether to run it on Fable or Opus. Fable costs extra, and the user decides whether to pay for it. For `code-review`, recommend one based on the milestone and its scope, but never choose yourself. Pass the choice as the agent's model. The agent files default to Opus.
+5. **Decision vs. correction:** A decision is a real choice between alternatives that shapes the product or how we work. It's recorded in `DECISIONS.md`. A correction fixes something Claude got wrong or missed, and it's logged in the plan's "Claude corrections" section. **Where the change lands is a hint, not a rule.** A change to the core docs or a plan *usually* means a decision, and a change only in code *usually* means a correction. Judge by substance: adding a missing `.gitignore` step to a plan is a correction, even though it edits a plan.
 
 ## Plan standard
 
@@ -56,3 +57,5 @@ The commit history is a graded deliverable, so it must read as a clear record of
 | `DECISIONS.md` | Every decision, with alternatives and limitations |
 | `plans/` | One plan per milestone |
 | `.claude/rules/` | Backend and security standards, loaded for matching files |
+| `.claude/skills/` | devil-advocate, decision-document, test, complete-milestone, complete-mvp |
+| `.claude/agents/` | code-review, grade-me |

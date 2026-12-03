@@ -2,11 +2,11 @@
 
 How we use Claude Code on this project: the **rules** it always follows, the **skills** we invoke for repeated workflows, and the **agents** we use for independent review.
 
-Status: **planned**. None of these files exist yet.
+Status: **built** in MVP 0 (`plans/00-setup.md`). Every rule, skill and agent below exists, and each section links to its file.
 
 | Type | Lives in | Loaded |
 |------|----------|--------|
-| General rules | `CLAUDE.md` (repo root) | Always, in every session. Holds the rules that apply to all work: `plan-standard` and `git-standard` |
+| General rules | `CLAUDE.md` (repo root) | Always, in every session. Holds the rules that apply to all work: the time rule, the workflow (including which model an agent runs on), `plan-standard` and `git-standard` |
 | Scoped rules | `.claude/rules/*.md` | Loaded by Claude Code automatically. A `paths:` header limits each one to matching files, so it loads only when Claude reads or edits those files: `backend-standards`, `security-standards` |
 | Skills | `.claude/skills/<name>/SKILL.md` | When invoked (`/<name>`) or when the task matches |
 | Agents | `.claude/agents/<name>.md` | When delegated to. Each runs in its own context, so it reviews without the bias of the session that wrote the code |
@@ -93,20 +93,10 @@ The 10-item final gate after the last milestone, run before `grade-me`: a fresh 
 
 ## Agents
 
-### `code-review`
-A read-only reviewer for a diff, a branch or the whole repo.
+Before every agent run, Claude asks whether to use Claude Fable 5.2 (stronger, paid separately) or Opus 5.5 (the default). For `code-review` it recommends one based on the milestone's scope, and the user decides (`CLAUDE.md`, "Agent model"). Both can use Read, Grep, Glob and Bash. **Read-only is stated in their instructions, not enforced:** Bash can't be limited to specific commands in an agent's tool list, so an agent could still write. This is a known limitation (plan 00, decision 2).
 
-- **Correctness:** bugs, race conditions, broken edge cases.
-- **Security:** checks against `security-standards`, with tenant isolation first.
-- **Standards:** checks against `backend-standards`, especially the external-time rule.
-- **Documentation alignment:** README, `DECISIONS.md`, `ARCHITECTURE.md`, `DATA.md` and the plans match what the code actually does.
-- **Anything else:** dead code, missing tests, unclear naming, things that would be hard to explain or change live.
-- **Output:** findings ranked by severity, each with its file and line and a concrete failure scenario. It doesn't fix anything.
+### `code-review`
+Reviews a diff, a branch or the whole repo for correctness, security, the standards (above all the time rule and tenant isolation) and whether the docs match the code. Findings are ranked by severity, each with a concrete failure scenario. Full agent: [.claude/agents/code-review.md](../.claude/agents/code-review.md).
 
 ### `grade-me`
-Reviews the repo the way the interviewer will see it.
-
-- **Reads:** `ASSIGNMENT.md`, the code, the git log, the docs and the `.claude/` folder.
-- **Scores:** each deliverable in the brief (code, commit history, README, `DECISIONS.md`, production chapter, Claude artifacts) and the senior-level signals (production thinking, multi-tenancy, handling of the time constraint).
-- **Output:** a grade per area, the top strengths, the red flags, the questions likely to come up in the Teams meeting, and how ready the code is for live changes.
-- Read-only and blunt. It's useful at any stage, not just at the end.
+Grades the repo the way the Rivhit interviewer will see it: each deliverable in the brief plus the senior-level signals, with red flags, likely Teams questions and the 3 fixes that would raise the grade most. Full agent: [.claude/agents/grade-me.md](../.claude/agents/grade-me.md).

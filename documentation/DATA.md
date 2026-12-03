@@ -69,6 +69,6 @@ erDiagram
 - Clock in while a shift is already open, or clock out with no open shift.
 - Two concurrent clock-in requests (double click, two devices).
 - Shift crossing midnight or a DST change (last Sunday of March / October).
-- Forgotten clock-out (very long open shift). It's flagged for the manager. Fixing it through an API is out of scope for now.
+- Forgotten clock-out (very long open shift). It's flagged for the company admin (`CompanyAdmin`). Fixing it through an API is out of scope for now.
 - External time API down, slow, or returning an unexpected value. We fail over to the second provider, and reject the action if both fail.
 - Employee deactivated while a shift is open.
