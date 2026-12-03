@@ -48,7 +48,7 @@ It's built and proven in isolation: no database, no endpoint. The tests replace 
 
 Proposals with a recommendation. **Nothing is agreed until you decide.** Each agreed decision is recorded in full format with `/decision-document` in step 0, together with the rewrites of D-011, D-012, D-013 and D-017.
 
-**P1. Which providers (primary and secondary).** A research subagent tested seven candidates live on 2026-12-03 (Claude spot-checked the two recommended ones the same evening). Only two work today without a key; worldtimeapi.org was unreachable and has a long outage history; TimeZoneDB and API Ninjas forbid commercial use on their free tiers; Abstract's IANA support is unverified.
+**P1. Which providers (primary and secondary).** A research subagent tested seven candidates live on 2026-12-03 (full report: [`documentation/TIME_PROVIDERS.md`](../documentation/TIME_PROVIDERS.md)) (Claude spot-checked the two recommended ones the same evening). Only two work today without a key; worldtimeapi.org was unreachable and has a long outage history; TimeZoneDB and API Ninjas forbid commercial use on their free tiers; Abstract's IANA support is unverified.
 
 | Provider | Key | Commercial use | Answer | Measured |
 |----------|-----|----------------|--------|----------|

@@ -69,6 +69,7 @@ The commit history is a graded deliverable, so it must read as a clear record of
 | `documentation/PROJECT.md` | Deliverables, milestones, open questions |
 | `documentation/ARCHITECTURE.md` | Components, the clock flow, the time-handling rules, roles |
 | `documentation/DATA.md` | Schema, constraints, edge cases |
+| `documentation/TIME_PROVIDERS.md` | Research on the external time providers (milestone 2, P1) |
 | `documentation/AI_DEVELOPMENT_GUIDE.md` | Rules, skills, agents and the workflow |
 | `DECISIONS.md` | Every decision, with alternatives and limitations |
 | `plans/` | One plan per milestone |
