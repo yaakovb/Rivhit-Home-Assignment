@@ -58,6 +58,6 @@ The commit history is a graded deliverable, so it must read as a clear record of
 | `documentation/AI_DEVELOPMENT_GUIDE.md` | Rules, skills, agents and the workflow |
 | `DECISIONS.md` | Every decision, with alternatives and limitations |
 | `plans/` | One plan per milestone |
-| `.claude/rules/` | Backend and security standards, loaded for matching files |
+| `.claude/rules/` | Backend, security and frontend standards, loaded for matching files |
 | `.claude/skills/` | devil-advocate, decision-document, test, complete-milestone, complete-mvp |
 | `.claude/agents/` | code-review, grade-me |

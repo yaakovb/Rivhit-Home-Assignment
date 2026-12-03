@@ -7,7 +7,7 @@ Status: **built** in milestone 0 (`plans/00-setup.md`). Every rule, skill and ag
 | Type | Lives in | Loaded |
 |------|----------|--------|
 | General rules | `CLAUDE.md` (repo root) | Always, in every session. Holds the rules that apply to all work: the time rule, the workflow (including which model an agent runs on), `plan-standard` and `git-standard` |
-| Scoped rules | `.claude/rules/*.md` | Loaded by Claude Code automatically. A `paths:` header limits each one to matching files, so it loads only when Claude reads or edits those files: `backend-standards`, `security-standards` |
+| Scoped rules | `.claude/rules/*.md` | Loaded by Claude Code automatically. A `paths:` header limits each one to matching files, so it loads only when Claude reads or edits those files: `backend-standards`, `security-standards`, `frontend-standards` |
 | Skills | `.claude/skills/<name>/SKILL.md` | When invoked (`/<name>`) or when the task matches |
 | Agents | `.claude/agents/<name>.md` | When delegated to. Each runs in its own context, so it reviews without the bias of the session that wrote the code |
 
@@ -61,7 +61,10 @@ How the rules, skills and agents fit together. **Rules** apply at every step. **
 Scoped to `**/*.cs`. The external-time rule, UTC everywhere, thin endpoints, async with cancellation, `ProblemDetails` errors, migrations and database-enforced invariants. Full rule: [.claude/rules/backend-standards.md](../.claude/rules/backend-standards.md).
 
 ### `security-standards`
-Scoped to `**/*.cs` and `**/appsettings*.json`. Tenant from the token only, server-side authorization, no hard deletes plus an audit trail, no secrets in the repo, validated input and a locked-down attack surface. Full rule: [.claude/rules/security-standards.md](../.claude/rules/security-standards.md).
+Scoped to `**/*.cs`, `**/appsettings*.json`, `**/docker-compose*.yml`, `**/launchSettings.json` and `**/.env.example`. Tenant from the token only, server-side authorization, no hard deletes plus an audit trail, no secrets in the repo, validated input and a locked-down attack surface. Full rule: [.claude/rules/security-standards.md](../.claude/rules/security-standards.md).
+
+### `frontend-standards`
+Scoped to `web/**` (D-036). No browser clock in any request, times shown in the company's zone, the single clock button's `409` and `503` handling, and the token kept out of browser storage. Full rule: [.claude/rules/frontend-standards.md](../.claude/rules/frontend-standards.md).
 
 ### `plan-standard`
 No milestone starts without a written plan (`plans/NN-short-name.md`), and every step in it states how it's verified. Full standard: [CLAUDE.md](../CLAUDE.md#plan-standard).
