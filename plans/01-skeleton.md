@@ -49,7 +49,7 @@ From the "Deferred to later milestones" table in `plans/00-setup.md`. Each is in
 | `CLAUDE.md` commands (D-023) | Step 8 |
 | Verification 4b: a real `/decision-document` run | Step 0: the first decision from this plan is recorded with the skill |
 
-**Exception for `/test` in milestone 1:** all five required categories (`TenantIsolation`, `TimeSourceFailure`, `Dst`, `DoubleClock`, `Concurrency`) are expected to be missing. They arrive in milestones 2–4. A "not ready" verdict caused only by missing categories doesn't block this milestone's commits or its close. A failing or skipped test does.
+**Exception for `/test` in milestone 1:** all five required categories (`TenantIsolation`, `TimeSourceFailure`, `Dst`, `DoubleClock`, `Concurrency`) are expected to be missing. They arrive in milestones 2–4. A "not ready" verdict caused only by missing required categories doesn't block this milestone's commits or its close. Only missing required categories are excused: every test outside them, such as the `Health` tests, must still pass, and a failing or skipped test blocks.
 
 ## Decisions
 
@@ -125,7 +125,7 @@ One commit per step at least, following the git standard. Each commit builds and
 | 3 | Time-rule analyzer | `BannedApiAnalyzers` and `BannedSymbols.txt` wired through `Directory.Build.props` for `src/` only (P2) |
 | 4 | Local SQL Server | `docker-compose.yml` with SQL Server 2022, the SA password read from a git-ignored `.env`, a committed `.env.example`. The API's connection string comes from user-secrets or an environment variable, never from `appsettings*.json` |
 | 5 | EF Core and health check | `TimeClockDbContext` (empty) in Infrastructure, registered in the API. `/health` returns `Healthy` with a database check, `Unhealthy` (`503`) when the database can't be reached |
-| 6 | Integration test harness | A `WebApplicationFactory` fixture over a Testcontainers SQL Server (P3). Tests: `/health` is `Healthy` against a real SQL Server; `Unhealthy` with a connection string pointing nowhere |
+| 6 | Integration test harness | A `WebApplicationFactory` fixture over a Testcontainers SQL Server (P3). Tests: `/health` is `Healthy` against a real SQL Server; `Unhealthy` with a connection string pointing nowhere. Both tagged `[Trait("Category", "Health")]` |
 | 7 | CI | `.github/workflows/ci.yml`: on push and pull request, set up .NET from `global.json`, restore, build (warnings as errors), test (Docker is available on GitHub's Ubuntu runners), and the SQL clock check from P2 |
 | 8 | Docs | `CLAUDE.md`: commands section (build, run, test, start the database) and status. A short `README.md`: prerequisites, start the database, set the connection string, run, test. `ARCHITECTURE.md` and `PROJECT.md` updated where the build differs from the proposal |
 | 9 | Close the milestone | `/complete-milestone` passes, then `milestone-1` is merged into `main` after your approval |
@@ -143,8 +143,8 @@ Performance tests are out of scope (D-001).
 | 4 | The database runs locally without a secret in the repo | **Manual test:** `docker compose up -d` with a `.env` copied from `.env.example`; the container becomes healthy. `git check-ignore .env` names the rule; `git grep` finds no password | Proves both that it works and that the secret stays out of git |
 | 5a | The security rule loads for `appsettings*.json` on its own (deferred check 3 from milestone 0) | **Manual test:** in a new Claude Code session, read only `src/TimeClock.Api/appsettings.json`, then check the transcript: `security-standards` loads, `backend-standards` doesn't | Rule loading can only be checked in a real session. This isolates the case milestone 0 couldn't |
 | 5b | `/health` reflects the database | **Integration test** (step 6) | Needs a real SQL Server to mean anything |
-| 6 | The test harness uses a real SQL Server | **Integration tests:** the two `/health` tests pass via `dotnet test`. **Manual test:** `docker ps` during the run shows the Testcontainers SQL Server | This harness is what milestones 2–4 build their tenant, concurrency and double-clock tests on |
-| 7 | CI catches failures | **Manual test:** the first push runs green. Then, on a throwaway branch: a failing test turns it red, and a `GETUTCDATE()` in `src/` turns it red. The branch is deleted | A CI that has never failed hasn't been shown to check anything |
+| 6 | The test harness uses a real SQL Server | **Integration tests:** the two `/health` tests pass via `dotnet test`. **Manual test:** `docker ps` during the run shows the Testcontainers SQL Server. `/test` reports 2/2 passed, `Health` with 2 tests, the 5 required categories missing, and the verdict "not ready (missing categories)", which doesn't block under the milestone 1 exception | This harness is what milestones 2–4 build their tenant, concurrency and double-clock tests on |
+| 7 | CI catches failures | **Manual test:** the first push runs green, and the CI log shows the same 2 `Health` tests run and pass, as on every push. Then, on a throwaway branch: a failing test turns it red, and a `GETUTCDATE()` in `src/` turns it red. The branch is deleted | A CI that has never failed hasn't been shown to check anything |
 | 8 | The docs let someone run the project from scratch | **Manual test:** follow the README on a clean clone, step by step: database up, API on `/health` returns `Healthy`, tests pass. **Manual review:** you read `CLAUDE.md` and the README | The brief grades local run instructions, including database setup |
 | 9 | The milestone is complete | `/complete-milestone` checklist, including a `code-review` agent run on the branch (model chosen by you) | The standard gate for every milestone |
 
