@@ -44,7 +44,7 @@ How the rules, skills and agents fit together. **Rules** apply at every step. **
 4. **Build → Test → Commit:** For each step, write the code following the scoped rules, run its verification (`test` and anything else the plan lists), and commit following `git-standard`. Repeat until every step is done.
 5. **Close:** Run `complete-milestone`. Its `code-review` run also critiques the milestone's decisions. The milestone closes and merges only when its checklist passes.
 
-`devil-advocate` is no longer a workflow step. It was dropped in MVP 0 to save time for the product, and is kept for a deep challenge of a single decision when the user asks for one.
+`devil-advocate` is no longer a workflow step. Decisions are critiqued manually by the user when they're proposed and approved, and `code-review` checks them again at the close. It was dropped in MVP 0 to save time for the product, and is kept for a deep challenge of a single decision when the user asks for one.
 
 ### Before submission
 6. **MVP gate:** Run `complete-mvp`. Every check passes or is recorded as a known limitation.
