@@ -86,6 +86,7 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 | 5b | `grade-me` agent works | **Manual test:** run it now to get a baseline grade. Expect a low score and a list of likely interview questions. **Result (2026-12-03): passed.** Ran on Opus (your choice). Overall 2 of 5: Claude artifacts 4, commit history 3, code, README, production chapter and live-change readiness 1. Its top red flag, no code with 2.5 days left and process outweighing product, led to dropping the devil's advocate from the workflow and deferring the `DECISIONS.md` rewrite to MVP 8 | A baseline is useful later, to show progress |
 | 5c | Agents are as read-only as the tools allow | **Manual review:** each agent file's `tools:` list is exactly Read, Grep, Glob, Bash (no Edit, Write, Agent or Skill), and its instructions state the Bash limits and that read-only isn't enforced. **Manual test:** the transcripts of the 5a and 5b runs show Claude asked which model to use first, and the agent ran on the model the user chose (decision 7). **Result (2026-12-03): passed.** Both files list exactly Read, Grep, Glob, Bash and state the limitation. You reviewed both files (and caught a formatting bug in `grade-me`). Claude asked before 5a and 5b, and both ran on Opus as chosen. Neither run changed a file | The tool list removes the editing tools. Bash can still write, so the instructions and the stated limitation are the rest of the check (decision 2) |
 | 7 | Every plan decision has an entry, and no old names are left | **Manual test:** search `DECISIONS.md` for `-skill`, `-agent`, `-rule` and `complete-MVP` (no hits expected), and check D-020 to D-026 exist. **Manual review:** you read the new entries. Whether the decisions *hold up* is checked by the `code-review` run in step 9 (D-026) | A search proves the names are gone. The critique belongs to the review that closes the milestone. **Result (2026-12-03): search passed.** The only hit is D-021, which names the suffixes on purpose. D-020 to D-026 exist (and D-027 from step 8). **Manual review passed:** you reviewed and approved D-021 to D-027 |
+| 8 | The enforcement decision is recorded and consistent | **Manual review:** you approve D-027. **Manual test:** `DECISIONS.md` has no "Open, not yet decided" item left, and `PROJECT.md` lists enforcement as answered. **Result (2026-12-03): passed.** You approved D-027 (commit `fe06bb0`), the open section is gone, and `PROJECT.md` lists it as answered | A decision is yours to approve. The search shows no doc still treats it as open |
 | 9 | The milestone is complete | `complete-milestone` checklist, including a `code-review` agent run on the whole branch | This is the standard gate for every milestone |
 
 ## Risks
@@ -107,10 +108,8 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 
 ## Closing review (step 9)
 
-`/complete-milestone` ran on 2026-12-03, and `code-review` ran on Opus (your choice). It found 2 important and 10 minor findings. Fixed: the unticked done criteria, and 4b is now recorded as deferred. Accepted as limitations, so as not to spend time fitting the process:
+`/complete-milestone` ran on 2026-12-03, and `code-review` ran on Opus (your choice). It found 2 important and 10 minor findings. Fixed: the unticked done criteria, 4b is now recorded as deferred, and step 8 has its verification row. Accepted as a limitation, so as not to spend time fitting the process:
 - **`/test` fails when a required test category is missing.** For MVP 0 the testing check is ignored under the exception in 4c. Later milestones will hit the same issue until all 5 categories exist (MVP 4), and each plan deals with it as its own exception.
-- **Step 8 has no row in the Verification table.** Its check was your approval of D-027.
-
 The other minor findings were not acted on.
 
 ## Deferred to later milestones
