@@ -13,7 +13,8 @@ services:
       # From the git-ignored .env file. Never written in this file.
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env (see .env.example)}
     ports:
-      - "${SQL_PORT:-1433}:1433"
+      # Bound to this machine only, so nobody else on the network can reach the SA login.
+      - "127.0.0.1:${SQL_PORT:-1433}:1433"
     volumes:
       - sqlserver-data:/var/opt/mssql
     healthcheck:

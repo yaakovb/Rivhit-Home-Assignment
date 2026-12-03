@@ -28,7 +28,7 @@ docker compose ps             # wait until the container shows "healthy"
 dotnet user-secrets set "ConnectionStrings:TimeClock" "Server=localhost,1433;Database=TimeClock;User Id=sa;Password=<your password>;TrustServerCertificate=True" --project src/TimeClock.Api
 ```
 
-Outside development, set the `ConnectionStrings__TimeClock` environment variable instead.
+If you changed `SQL_PORT` in `.env`, use that port instead of `1433`. A wrong port also gives the 503 described below, so check it first. Outside development, set the `ConnectionStrings__TimeClock` environment variable instead.
 
 **3. Run the API.**
 
