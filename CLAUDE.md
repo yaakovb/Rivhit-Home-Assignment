@@ -5,12 +5,27 @@
 A multi-tenant time-clock SaaS where employees clock in and out of shifts. Each company manages its own employees, and payroll is calculated from the data we store, so it must be accurate and traceable. The stack is mandatory: **ASP.NET Core, SQL Server and React** (a simple UI; the focus is the backend).
 
 - Brief: [ASSIGNMENT.md](ASSIGNMENT.md). Deadline: **Sunday 2026-12-06 10:00**.
-- Status: milestone 0 (setup). There's no application code yet. Build, run and test commands are added here in milestone 1.
+- Status: milestone 1 (Skeleton). The solution, local SQL Server, `/health`, the test harness and CI exist. There's no product logic yet.
+
+## Commands
+
+Run from the repo root. Needs the .NET 10 SDK (`global.json`) and Docker running. Full setup: [README.md](README.md).
+
+| What | Command |
+|------|---------|
+| Build | `dotnet build TimeClock.slnx` (warnings are errors) |
+| Test, all | `dotnet test` (integration tests start their own SQL Server with Testcontainers) |
+| Test, one category | `dotnet test --filter-trait "Category=Health"` (the Microsoft.Testing.Platform runner, not VSTest's `--filter`) |
+| Start the local database | `docker compose up -d` (needs `.env`, copied from `.env.example`) |
+| Stop the local database | `docker compose down` |
+| Run the API | `dotnet run --project src/TimeClock.Api --launch-profile http`, then `http://localhost:5168/health` (`503` until milestone 3 creates the database) |
+| Set the connection string | `dotnet user-secrets set "ConnectionStrings:TimeClock" "<connection string>" --project src/TimeClock.Api` |
 
 ## The time rule (the brief's hard constraint)
 
 - Every clock-in and clock-out time comes **only** from the external time API, through `ITimeSource`, for the company's time zone (`Company.TimeZone`; the first customer uses `Europe/Zurich`).
-- **Never** use `DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow` or the browser's clock for a clock record. There is no fallback to the server clock. If both time providers fail, the action is rejected.
+- **Never** use `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `TimeProvider.System`, `TimeProvider.GetUtcNow()`, `TimeProvider.GetLocalNow()`, a SQL clock function (`SYSUTCDATETIME()`, `GETUTCDATE()`, `GETDATE()`, `SYSDATETIME()`, `SYSDATETIMEOFFSET()`, `CURRENT_TIMESTAMP`), or the browser's clock for a clock record. There is no fallback to the server clock. If both time providers fail, the action is rejected.
+- The build enforces this (D-031, added in milestone 1 steps 3 and 7): a banned-API analyzer makes the .NET calls build errors in every project except the tests, and CI fails on a SQL clock function in any `.cs` or `.sql` file outside `tests/`.
 - Store and send every instant in **UTC**. Convert to the company's time zone only when presenting.
 
 ## Workflow
@@ -57,6 +72,6 @@ The commit history is a graded deliverable, so it must read as a clear record of
 | `documentation/AI_DEVELOPMENT_GUIDE.md` | Rules, skills, agents and the workflow |
 | `DECISIONS.md` | Every decision, with alternatives and limitations |
 | `plans/` | One plan per milestone |
-| `.claude/rules/` | Backend and security standards, loaded for matching files |
+| `.claude/rules/` | Backend, security and frontend standards, loaded for matching files |
 | `.claude/skills/` | devil-advocate, decision-document, test, complete-milestone, complete-mvp |
 | `.claude/agents/` | code-review, grade-me |

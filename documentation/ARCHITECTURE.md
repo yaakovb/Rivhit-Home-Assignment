@@ -18,7 +18,7 @@ Status: **proposed** — initial design, to be refined as we build.
 
 The browser never sends a timestamp. The client sends a request to clock in or clock out, and the server gets the time from the external API, for the company's time zone.
 
-## Solution layout (proposed)
+## Solution layout
 
 ```
 src/
@@ -33,6 +33,8 @@ tests/
 ```
 
 This is a light clean architecture. It is kept small enough to explain and modify live in the interview.
+
+Built in milestone 1, except `web/` (milestone 6). References point inward only: Api → Application and Infrastructure; Infrastructure → Application; Application → Domain. Shared build settings are in `Directory.Build.props`. Warnings as errors and the banned-API analyzer (every project except the tests) are enforced in `Directory.Build.targets`, which a project file can't override (D-031, D-035). Package versions are in `Directory.Packages.props`. Tests use xUnit v3 with Shouldly (D-034) on the Microsoft.Testing.Platform runner (`global.json`).
 
 ## Key components
 
@@ -70,7 +72,7 @@ This is a light clean architecture. It is kept small enough to explain and modif
 - Roles: `CompanyAdmin` (manages employees, views all shifts in their company) and `Employee` (clocks in/out, views own shifts).
 
 ### Cross-cutting
-- `ProblemDetails` for errors, structured logging (Serilog), health checks (`/health` incl. DB and time API).
+- `ProblemDetails` for errors, structured logging (Serilog), health checks (`/health`: the database since milestone 1, the time API from milestone 2).
 - Configuration via `appsettings` + environment variables; no secrets in the repo.
 
 ## Time handling rules

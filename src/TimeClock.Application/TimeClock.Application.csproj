@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\TimeClock.Domain\TimeClock.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

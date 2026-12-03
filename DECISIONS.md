@@ -66,4 +66,107 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Changing a required category means editing the skill. Anyone looking for the testing strategy in `documentation/` won't find the list there.
 - **Edge cases:** If the categories start being referenced elsewhere (a plan, `complete-milestone`, the README), two copies could drift apart. That's the signal to move the list to `documentation/`.
 - **Not doing / limitations:** No separate testing document for now. Known limitation: the list probably belongs in `documentation/`, and should move there once it grows or gains a second reader.
-- **Challenged:** 2026-12-03, keep with notes: the trigger has fired, because the categories are referenced in `code-review`, `complete-mvp` and plan 00. Move the list to `documentation/` in milestone 1.
+- **Challenged:** 2026-12-03, keep with notes: the trigger has fired, because the categories are referenced in `code-review`, `complete-mvp` and plan 00. Move the list to `documentation/` in milestone 1. *Revisited 2026-12-03 (milestone 1 plan, P7):* the user kept the list in the skill for milestone 1 and postponed the move to a later milestone, at the latest milestone 8. The drift risk is accepted until then.
+
+## D-030: Target .NET 10
+
+- **Date:** 2026-12-03
+- **Context:** Milestone 1 creates the solution, so a runtime has to be chosen. The product is meant to run in production for paying customers.
+- **Options considered:**
+  1. .NET 10 (LTS, supported until November 2028).
+  2. .NET 8 (LTS, out of support since November 2026).
+  3. .NET 9 (STS, out of support since November 2026).
+- **Decision:** Option 1, .NET 10. A `global.json` pins the SDK feature band.
+- **Why:** It's the only supported version today. Starting a new product on an unsupported runtime would be a production-chapter red flag on day one.
+- **Consequences:** Every machine building the code (the user's machine, CI) needs the .NET 10 SDK. We get the current defaults, such as `.slnx` solution files.
+- **Edge cases:** A newer SDK patch on a developer machine is allowed by the `global.json` roll-forward, so a patch release doesn't break the build.
+- **Not doing / limitations:** No multi-targeting. Libraries that lag behind .NET 10 would have to be replaced, not worked around.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep.
+
+## D-031: Enforce the time rule at build time with a banned-API analyzer and a CI SQL check
+
+- **Date:** 2026-12-03
+- **Context:** The brief's hard constraint is that clock records never use the server's clock. Until now it was enforced only by the rules and the `code-review` agent. D-027 left code analyzers for the time rule open for milestone 1.
+- **Options considered:**
+  1. `Microsoft.CodeAnalysis.BannedApiAnalyzers` in every `src/` project with warnings as errors, plus a CI step that fails on SQL clock functions in `src/`.
+  2. The analyzer only.
+  3. No tooling: the rule and `code-review` only.
+- **Decision:** Option 1. `BannedSymbols.txt` bans `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `TimeProvider.System`, `TimeProvider.GetUtcNow()` and `TimeProvider.GetLocalNow()`. CI fails if `src/` contains `SYSUTCDATETIME`, `GETUTCDATE`, `GETDATE`, `SYSDATETIME`, `SYSDATETIMEOFFSET` or `CURRENT_TIMESTAMP`.
+- **Why:** A build error can't be missed or argued with, unlike a review comment. The analyzer can't see SQL in migrations or `HasDefaultValueSql`, so a simple `grep` covers that gap. The cost is one package, one text file and one CI step.
+- **Consequences:** Any non-test code that needs the current time must go through `ITimeSource` or an explicit, commented `#pragma`. The rule is now checked on every build, locally and in CI. Scope widened at the milestone 1 close (code review): the analyzer applies to every project except the test projects, so a new project anywhere fails closed, and the CI search covers every `.cs` and `.sql` file outside `tests/`. It's wired in `Directory.Build.targets`, so a project file can't remove it with `NoWarn`.
+- **Edge cases:** Test projects aren't covered, because tests build fixed instants and never write a real clock record. A non-record need for the current time (JWT expiry, rate limiting) is decided in the milestone that needs it, as an explicit `#pragma`. Framework code isn't analyzed.
+- **Not doing / limitations:** The analyzer catches direct calls only, not reflection or a time passed in from outside; the review still covers those. The SQL check is a text search, so it can be fooled by unusual formatting, and its case-insensitive whole-word match also flags a C# name such as `GetDate()` (a false positive; rename it). An `.editorconfig` severity or `[SuppressMessage]` can still silence RS0030; the review and `complete-mvp` search for those.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes. Ban `TimeProvider.GetUtcNow` and `GetLocalNow` (done); make the analyzer's scope fail closed (done: every project except tests); treat any RS0030 suppression as a review finding (done); the grep can flag C# names like `GetDate()` (noted under limitations).
+
+## D-032: Integration tests run against SQL Server in Testcontainers
+
+- **Date:** 2026-12-03
+- **Context:** The tests that matter most (tenant isolation, double clock-in, concurrency) depend on SQL Server's own behaviour, so they need a real database. `ARCHITECTURE.md` proposed Testcontainers.
+- **Options considered:**
+  1. Testcontainers (`Testcontainers.MsSql`): each run starts its own SQL Server container.
+  2. A shared SQL Server: `docker-compose` locally, a service container in CI.
+  3. SQLite or the EF Core in-memory provider.
+- **Decision:** Option 1, Testcontainers.
+- **Why:** The same setup works locally and in CI, with nothing to start by hand and no state left between runs. Option 3 doesn't enforce filtered unique indexes, `rowversion` or SQL Server's concurrency behaviour, which are exactly what the tests must prove.
+- **Consequences:** Docker must be running wherever the tests run. GitHub's Ubuntu runners have it. The first run pulls the SQL Server image (about 1.5 GB).
+- **Edge cases:** If Docker isn't running, `/test` reports an environment problem, not test failures. SQL Server images are x64 only, so on Apple Silicon they run under emulation, more slowly.
+- **Not doing / limitations:** No in-memory test database, even for speed. Integration tests are slower than unit tests; logic that doesn't need the database is tested with unit tests.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes. Pin the SQL Server image tag before milestone 4; the `Concurrency` and `DoubleClock` tests each use their own database.
+
+## D-033: Minimal APIs, grouped per feature
+
+- **Date:** 2026-12-03
+- **Context:** The skeleton sets the style every endpoint will follow. The API is small, and it must be easy to explain and change live in the interview.
+- **Options considered:**
+  1. Minimal APIs, grouped per feature (`MapGroup("/api/shifts")`).
+  2. MVC controllers.
+- **Decision:** Option 1, Minimal APIs.
+- **Why:** About six endpoints, so less ceremony means less code to read and change. It's the current default for new ASP.NET Core APIs. Controllers mainly pay off with many endpoints that share filters.
+- **Consequences:** Endpoints are thin functions that call application services, as `backend-standards` requires. Validation and authorization are attached per group or per endpoint.
+- **Edge cases:** Shared behaviour (authorization, rate limiting, the tenant) is attached to the route group, so a new endpoint in the group can't miss it.
+- **Not doing / limitations:** No controllers or MVC filters. If the API grew a lot, endpoint files would need a clear per-feature structure to stay readable.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep. Check in milestone 4 that auth and the tenant are attached to the `MapGroup`.
+
+## D-034: xUnit v3 with Shouldly for tests
+
+- **Date:** 2026-12-03
+- **Context:** The test projects need a framework and an assertion style. The `test` skill already relies on xUnit traits (`[Trait("Category", …)]`) for the required test categories.
+- **Options considered:**
+  1. xUnit v3 with its built-in `Assert`.
+  2. xUnit v3 with FluentAssertions (version 8 needs a paid licence for commercial use).
+  3. xUnit v3 with Shouldly.
+  4. NUnit or MSTest.
+- **Decision:** Option 3, xUnit v3 with Shouldly. Claude recommended option 1; the user chose Shouldly.
+- **Why:** Shouldly gives clearer failure messages, which helps when a test fails in CI or live in the interview, for one extra package with a free licence. xUnit keeps the trait convention the `test` skill already uses.
+- **Consequences:** One more test dependency. Tests read as `result.ShouldBe(expected)`.
+- **Edge cases:** Required categories are still marked with `[Trait("Category", "<name>")]`, unchanged.
+- **Not doing / limitations:** No FluentAssertions, because of its commercial licence.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep.
+
+## D-035: Shared build settings and central package versions
+
+- **Date:** 2026-12-03
+- **Context:** Six projects need the same target framework, nullable setting, warnings as errors and the time-rule analyzer (D-031), and the same package versions.
+- **Options considered:**
+  1. `Directory.Build.props` and `Directory.Packages.props` at the repo root.
+  2. Settings and versions repeated in each `.csproj`.
+- **Decision:** Option 1.
+- **Why:** One place to change a setting or a version. No project can quietly drop the analyzer or warnings as errors: they're enforced in `Directory.Build.targets`, which is imported after the project file, so a `.csproj` can't override them (added at the milestone 1 close, after the code review showed a `NoWarn` in a `.csproj` could).
+- **Consequences:** Project files stay short. Adding a package means adding its version to `Directory.Packages.props`.
+- **Edge cases:** The test projects (names ending in `Tests`) are the only ones exempt from the analyzer. An `.editorconfig` can still lower a diagnostic's severity; the review checks for that.
+- **Not doing / limitations:** No per-project version overrides unless there's a stated reason.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes. A `.csproj` could override the props, so the enforcement moved to `Directory.Build.targets` (done).
+
+## D-036: A frontend rule, and the security rule covering config files
+
+- **Date:** 2026-12-03
+- **Context:** Both scoped rules load only for C# and `appsettings*.json`. So nothing reminded Claude of the time rule in the browser, or of secrets in `docker-compose*.yml` and `launchSettings.json` (milestone 0 deferred item).
+- **Options considered:**
+  1. A new short `.claude/rules/frontend-standards.md` scoped to `web/**`, and add `docker-compose*.yml`, `**/launchSettings.json` and `.env.example` to `security-standards`' paths.
+  2. Extend the two existing rules' paths to `web/**` as well.
+- **Decision:** Option 1.
+- **Why:** `backend-standards` is about C# (async, EF Core, `ProblemDetails`), so loading it for React files would mostly be noise. The browser-clock ban had no home for frontend files. The new rule is about ten lines and mainly restates the time rule for the browser.
+- **Consequences:** Three scoped rules instead of two. `CLAUDE.md` and `AI_DEVELOPMENT_GUIDE.md` list the new rule.
+- **Edge cases:** The frontend rule covers display too: times are shown in the company's zone (D-018), never the browser's.
+- **Not doing / limitations:** No frontend linting for the time rule; the browser has no analyzer equivalent in this milestone.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep.

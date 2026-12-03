@@ -1,0 +1,74 @@
+# Time Clock
+
+A multi-tenant time-clock SaaS: employees clock in and out of shifts, and each company manages its own employees. Every clock time comes from an external time API for the company's time zone, never from the server or browser clock. Built with ASP.NET Core (.NET 10), SQL Server and React.
+
+**Status:** milestone 1 (Skeleton). The solution, the local database, the `/health` endpoint, the test harness and CI are in place. The clock-in/out features arrive in milestones 2–6 ([plans](plans/), [project plan](documentation/PROJECT.md)).
+
+## Prerequisites
+
+- [.NET SDK 10.0.404](https://dotnet.microsoft.com/download/dotnet/10.0) or a later 10.0.4xx patch (pinned in `global.json`)
+- [Docker](https://www.docker.com/products/docker-desktop/), running. It hosts the local SQL Server, and the integration tests start their own SQL Server container.
+
+## Run locally
+
+All commands run from the repository root.
+
+**1. Start SQL Server.** Copy `.env.example` to `.env` (git-ignored) and set `MSSQL_SA_PASSWORD` to a strong password: at least 8 characters, using three of upper case, lower case, digits and symbols.
+
+```bash
+cp .env.example .env          # PowerShell: Copy-Item .env.example .env
+# edit .env and set MSSQL_SA_PASSWORD
+docker compose up -d
+docker compose ps             # wait until the container shows "healthy"
+```
+
+**2. Give the API its connection string.** It's kept in .NET user-secrets, never in `appsettings*.json`. Use the same password as in `.env`:
+
+```bash
+dotnet user-secrets set "ConnectionStrings:TimeClock" "Server=localhost,1433;Database=TimeClock;User Id=sa;Password=<your password>;TrustServerCertificate=True" --project src/TimeClock.Api
+```
+
+If you changed `SQL_PORT` in `.env`, use that port instead of `1433`. A wrong port also gives the 503 described below, so check it first. Outside development, set the `ConnectionStrings__TimeClock` environment variable instead.
+
+**3. Run the API.**
+
+```bash
+dotnet run --project src/TimeClock.Api --launch-profile http
+```
+
+Then open <http://localhost:5168/health>. It returns `Unhealthy` (HTTP 503) until milestone 3. The API checks its own `TimeClock` database, which the first migration creates in milestone 3. A 503 here means the check works. Once the database exists, it returns `Healthy` (200).
+
+Stop the database with `docker compose down`. Add `-v` to delete its data as well.
+
+## Test
+
+```bash
+dotnet test
+```
+
+Docker must be running. The integration tests start their own SQL Server container with [Testcontainers](https://dotnet.testcontainers.org/), so they don't need the database from step 1. The first run pulls the SQL Server image (about 1.5 GB).
+
+To run one category: `dotnet test --filter-trait "Category=Health"`.
+
+## CI
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request. It first fails if `src/` contains a SQL clock function such as `GETUTCDATE()`. Then it builds with warnings as errors and runs all tests, including the integration tests against a real SQL Server.
+
+## The time rule
+
+Clock times come only from the external time API, through `ITimeSource`. The server clock is kept out at build time: `DateTime.Now`, `DateTime.UtcNow` and the other server-clock APIs are build errors in every project except the tests (`BannedSymbols.txt`, `Directory.Build.targets`), and CI rejects SQL clock functions outside `tests/`. See [`CLAUDE.md`](CLAUDE.md) and decision D-031 in [`DECISIONS.md`](DECISIONS.md).
+
+## Repository layout
+
+| Path | What |
+|------|------|
+| `src/TimeClock.Api` | ASP.NET Core host: endpoints, DI, `/health` |
+| `src/TimeClock.Application` | Use cases and interfaces |
+| `src/TimeClock.Domain` | Entities and invariants |
+| `src/TimeClock.Infrastructure` | EF Core `DbContext`, later the external time clients |
+| `tests/TimeClock.UnitTests` | Unit tests (xUnit v3, Shouldly) |
+| `tests/TimeClock.IntegrationTests` | Integration tests against a real SQL Server (Testcontainers) |
+| `documentation/` | [Architecture](documentation/ARCHITECTURE.md), [data model](documentation/DATA.md), [project plan](documentation/PROJECT.md), [AI development guide](documentation/AI_DEVELOPMENT_GUIDE.md) |
+| `DECISIONS.md` | Every decision, with alternatives and limitations |
+| `plans/` | One plan per milestone, each with its Claude corrections |
+| `CLAUDE.md`, `.claude/` | How Claude Code works on this repo: rules, skills, agents |

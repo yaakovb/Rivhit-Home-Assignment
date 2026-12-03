@@ -2,6 +2,9 @@
 paths:
   - "**/*.cs"
   - "**/appsettings*.json"
+  - "**/docker-compose*.y*ml"
+  - "**/launchSettings.json"
+  - "**/.env.example"
 ---
 
 # Security standards
@@ -27,6 +30,7 @@ Rules for every change to backend code and configuration. If a task would break 
 ## Secrets
 
 - Secrets go in .NET user-secrets (development) or environment variables. Never in `appsettings*.json` or anywhere in the repo.
+- The SQL Server SA password in `docker-compose*.yml` must be read from the git-ignored `.env`. `.env.example` must hold placeholder values only, and `launchSettings.json` must hold no connection string with a password.
 - `.gitignore` already covers the usual secret files. Don't weaken it.
 
 ## Input

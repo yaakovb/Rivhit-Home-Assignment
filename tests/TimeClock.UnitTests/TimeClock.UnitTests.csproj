@@ -1,0 +1,24 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- No unit tests until milestone 2, and the test platform fails a run with zero
+         tests (exit code 8). Remove this when the first unit test arrives. -->
+    <TestingPlatformCommandLineArguments>$(TestingPlatformCommandLineArguments) --ignore-exit-code 8</TestingPlatformCommandLineArguments>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Shouldly" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Shouldly" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TimeClock.Domain\TimeClock.Domain.csproj" />
+    <ProjectReference Include="..\..\src\TimeClock.Application\TimeClock.Application.csproj" />
+  </ItemGroup>
+
+</Project>

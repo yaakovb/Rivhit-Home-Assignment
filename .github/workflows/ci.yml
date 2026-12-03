@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The time rule (D-031): the analyzer can't see SQL, so this check fails the build
+      # on a SQL clock function (migrations, HasDefaultValueSql, raw SQL) in any .cs or
+      # .sql file outside tests/, the same scope as the analyzer.
+      - name: No SQL clock functions outside the tests
+        run: |
+          pattern='\b(SYSUTCDATETIME|GETUTCDATE|GETDATE|SYSDATETIME|SYSDATETIMEOFFSET|CURRENT_TIMESTAMP)\b'
+          if git grep -n -i -E "$pattern" -- '*.cs' '*.sql' ':!tests/'; then
+            echo "::error::SQL clock function found outside tests/. Clock times come only from ITimeSource (CLAUDE.md, D-031)."
+            exit 1
+          fi
+
+      # Installs the SDK pinned in global.json, the same one used locally (D-030).
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore TimeClock.slnx
+
+      # Warnings are errors (Directory.Build.props), and the banned-API analyzer
+      # makes server-clock calls a build error in every project except the tests (D-031).
+      - name: Build
+        run: dotnet build TimeClock.slnx --configuration Release --no-restore
+
+      # Integration tests start their own SQL Server with Testcontainers (D-032);
+      # Docker is preinstalled on GitHub's Ubuntu runners.
+      - name: Test
+        run: dotnet test --solution TimeClock.slnx --configuration Release --no-build
