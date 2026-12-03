@@ -1,5 +1,7 @@
 <Project>
-  <!-- Shared by every project (D-035). A project can't quietly drop these. -->
+  <!-- Shared defaults for every project (D-035). The settings a project must not
+       drop (warnings as errors, the time-rule analyzer) are enforced again in
+       Directory.Build.targets, which is imported after the project file. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>latest</LangVersion>
@@ -10,16 +12,7 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
 
-  <!-- The time rule at build time (D-031): server-clock APIs are a build error (RS0030)
-       in src/ only. Tests build fixed instants and never write a real clock record. -->
-  <PropertyGroup>
-    <IsSrcProject>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)').StartsWith('$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', 'src'))'))</IsSrcProject>
-  </PropertyGroup>
-  <ItemGroup Condition="'$(IsSrcProject)' == 'true'">
-    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
-    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
-  </ItemGroup>
-
+  <!-- Test projects are the only ones exempt from the time-rule analyzer (D-031). -->
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('Tests'))">
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>

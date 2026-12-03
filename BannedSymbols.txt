@@ -1,5 +1,6 @@
 # The time rule (CLAUDE.md, D-031): clock times come only from ITimeSource,
-# never from the server clock. Applies to src/ projects; tests are not covered.
+# never from the server clock. Applies to every project except the tests
+# (Directory.Build.targets).
 # A legitimate non-clock-record use needs an explicit #pragma with a comment,
 # decided in the milestone that needs it.
 P:System.DateTime.Now;Server clock. Clock times come only from ITimeSource (CLAUDE.md, D-031)

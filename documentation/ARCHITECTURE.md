@@ -34,7 +34,7 @@ tests/
 
 This is a light clean architecture. It is kept small enough to explain and modify live in the interview.
 
-Built in milestone 1, except `web/` (milestone 6). References point inward only: Api → Application and Infrastructure; Infrastructure → Application; Application → Domain. Shared build settings are in `Directory.Build.props`, with warnings as errors and the banned-API analyzer for `src/` (D-031, D-035). Package versions are in `Directory.Packages.props`. Tests use xUnit v3 with Shouldly (D-034) on the Microsoft.Testing.Platform runner (`global.json`).
+Built in milestone 1, except `web/` (milestone 6). References point inward only: Api → Application and Infrastructure; Infrastructure → Application; Application → Domain. Shared build settings are in `Directory.Build.props`. Warnings as errors and the banned-API analyzer (every project except the tests) are enforced in `Directory.Build.targets`, which a project file can't override (D-031, D-035). Package versions are in `Directory.Packages.props`. Tests use xUnit v3 with Shouldly (D-034) on the Microsoft.Testing.Platform runner (`global.json`).
 
 ## Key components
 

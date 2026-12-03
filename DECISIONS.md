@@ -93,9 +93,9 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
   3. No tooling: the rule and `code-review` only.
 - **Decision:** Option 1. `BannedSymbols.txt` bans `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `TimeProvider.System`, `TimeProvider.GetUtcNow()` and `TimeProvider.GetLocalNow()`. CI fails if `src/` contains `SYSUTCDATETIME`, `GETUTCDATE`, `GETDATE`, `SYSDATETIME`, `SYSDATETIMEOFFSET` or `CURRENT_TIMESTAMP`.
 - **Why:** A build error can't be missed or argued with, unlike a review comment. The analyzer can't see SQL in migrations or `HasDefaultValueSql`, so a simple `grep` covers that gap. The cost is one package, one text file and one CI step.
-- **Consequences:** Any code in `src/` that needs the current time must go through `ITimeSource` or an explicit, commented `#pragma`. The rule is now checked on every build, locally and in CI.
+- **Consequences:** Any non-test code that needs the current time must go through `ITimeSource` or an explicit, commented `#pragma`. The rule is now checked on every build, locally and in CI. Scope widened at the milestone 1 close (code review): the analyzer applies to every project except the test projects, so a new project anywhere fails closed, and the CI search covers every `.cs` and `.sql` file outside `tests/`. It's wired in `Directory.Build.targets`, so a project file can't remove it with `NoWarn`.
 - **Edge cases:** Test projects aren't covered, because tests build fixed instants and never write a real clock record. A non-record need for the current time (JWT expiry, rate limiting) is decided in the milestone that needs it, as an explicit `#pragma`. Framework code isn't analyzed.
-- **Not doing / limitations:** The analyzer catches direct calls only, not reflection or a time passed in from outside; the review still covers those. The SQL check is a text search, so it can be fooled by unusual formatting.
+- **Not doing / limitations:** The analyzer catches direct calls only, not reflection or a time passed in from outside; the review still covers those. The SQL check is a text search, so it can be fooled by unusual formatting, and its case-insensitive whole-word match also flags a C# name such as `GetDate()` (a false positive; rename it). An `.editorconfig` severity or `[SuppressMessage]` can still silence RS0030; the review and `complete-mvp` search for those.
 - **Challenged:** Not challenged yet. Proposed in the milestone 1 plan (P2) and approved by the user.
 
 ## D-032: Integration tests run against SQL Server in Testcontainers
@@ -151,9 +151,9 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
   1. `Directory.Build.props` and `Directory.Packages.props` at the repo root.
   2. Settings and versions repeated in each `.csproj`.
 - **Decision:** Option 1.
-- **Why:** One place to change a setting or a version. No project can quietly drop the analyzer or warnings as errors, because they aren't in the project file to remove.
+- **Why:** One place to change a setting or a version. No project can quietly drop the analyzer or warnings as errors: they're enforced in `Directory.Build.targets`, which is imported after the project file, so a `.csproj` can't override them (added at the milestone 1 close, after the code review showed a `NoWarn` in a `.csproj` could).
 - **Consequences:** Project files stay short. Adding a package means adding its version to `Directory.Packages.props`.
-- **Edge cases:** Settings for `src/` only, such as the analyzer, are applied by a condition on the project path, so the test projects don't get them.
+- **Edge cases:** The test projects (names ending in `Tests`) are the only ones exempt from the analyzer. An `.editorconfig` can still lower a diagnostic's severity; the review checks for that.
 - **Not doing / limitations:** No per-project version overrides unless there's a stated reason.
 - **Challenged:** Not challenged yet. Proposed in the milestone 1 plan (P6) and approved by the user.
 

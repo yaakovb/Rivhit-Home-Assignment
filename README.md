@@ -56,7 +56,7 @@ To run one category: `dotnet test --filter-trait "Category=Health"`.
 
 ## The time rule
 
-Clock times come only from the external time API, through `ITimeSource`. The server clock is enforced out of `src/` at build time: `DateTime.Now`, `DateTime.UtcNow` and the other server-clock APIs are build errors there (`BannedSymbols.txt`), and CI rejects SQL clock functions. See [`CLAUDE.md`](CLAUDE.md) and decision D-031 in [`DECISIONS.md`](DECISIONS.md).
+Clock times come only from the external time API, through `ITimeSource`. The server clock is kept out at build time: `DateTime.Now`, `DateTime.UtcNow` and the other server-clock APIs are build errors in every project except the tests (`BannedSymbols.txt`, `Directory.Build.targets`), and CI rejects SQL clock functions outside `tests/`. See [`CLAUDE.md`](CLAUDE.md) and decision D-031 in [`DECISIONS.md`](DECISIONS.md).
 
 ## Repository layout
 
