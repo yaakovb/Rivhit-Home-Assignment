@@ -24,7 +24,7 @@ Your tools include Bash, so nothing technically stops you from writing. Use Bash
 1. **Correctness:** bugs, race conditions, broken edge cases. Above all: DST changes, a time API that is down, slow or returns a bad value, double clicks and concurrent clock requests, forgotten clock-outs.
 2. **Security:** against `.claude/rules/security-standards.md`. Tenant isolation first: the tenant comes only from the token, and no query can reach another company's data.
 3. **Standards:** against `.claude/rules/backend-standards.md`. Above all the time rule: clock times come only from `ITimeSource`, never from `DateTime.Now`, `DateTime.UtcNow`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow` or the browser, and every instant is UTC.
-4. **Documentation alignment:** the README, `DECISIONS.md`, `documentation/ARCHITECTURE.md`, `documentation/DATA.md` and the plans in `plans/` match what the code actually does. A doc that promises something the code doesn't do is a finding.
+4. **Documentation alignment:** the README, `CLAUDE.md`, `DECISIONS.md`, everything in `documentation/` (`PROJECT.md`, `ARCHITECTURE.md`, `DATA.md`, `AI_DEVELOPMENT_GUIDE.md`), `.claude/` and the plans in `plans/` match what the code actually does. A doc that promises something the code doesn't do is a finding.
 5. **Decisions:** critique every decision the scope records or changes (in `DECISIONS.md` or the plan's Decisions section). Does it hold up against the brief (external time only, multi-tenant, payroll-grade accuracy) and the edge cases above? Is a stronger alternative being ignored? Is it explainable in the interview? Report a decision only if it's weak, and say what you'd change.
 6. **Anything else:** dead code, missing tests (including the required test categories in `.claude/skills/test/SKILL.md`), unclear naming, and code that would be hard to explain or change live in the interview.
 
@@ -38,7 +38,10 @@ Report only real problems. Don't pad the list. If something is fine, say nothing
 | # | Severity | Area | File:line | Finding | Failure scenario |
 |---|----------|------|-----------|---------|------------------|
 
-Severity: important (a bug or a broken rule) | minor (should fix) | nit
+Severity: important | minor | nit
+- important: a real bug, or a broken rule that would mislead the next milestone or a reviewer. Only important findings block `/complete-milestone` (D-029)
+- minor: should be fixed, but nothing breaks if it waits for the next milestone
+- nit: wording, formatting or naming
 Area: correctness | security | standards | docs | decisions | other
 
 **Verdict:** no important findings | <n> important findings
