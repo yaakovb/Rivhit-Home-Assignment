@@ -2,7 +2,7 @@
 
 - **Milestone:** 0, "Setup" (milestone 0 in `documentation/PROJECT.md`: repo, docs, `CLAUDE.md`, AI development guide)
 - **Branch:** `milestone-0`
-- **Status:** in progress. Steps 1–5, 7 and 8 done, step 6 cancelled (D-026). Step 9 left
+- **Status:** done (2026-12-03). Steps 1–5 and 7–9 done, step 6 cancelled (D-026). Merged into `main` after the fifth closing review
 - **Date:** 2026-12-02
 
 ## Goal
@@ -106,11 +106,11 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 - [x] Every decision in this plan has an entry in `DECISIONS.md` (D-020 to D-029), with the current tool names. The full-format rewrites are spread over the milestones that build each decision (D-026).
 - [x] The workflow-enforcement decision is recorded (D-027).
 - [x] `AI_DEVELOPMENT_GUIDE.md` matches what was built, including the final names.
-- [ ] `complete-milestone` passes, and `milestone-0` is merged into `main` after your approval.
+- [x] `complete-milestone` passes, and `milestone-0` is merged into `main` after your approval.
 
 ## Closing review (step 9)
 
-`/complete-milestone` ran four times on 2026-12-03, each time with `code-review` on Opus (your choice).
+`/complete-milestone` ran five times on 2026-12-03, each time with `code-review` on Opus (your choice).
 
 **First run:** 2 important and 10 minor findings. Fixed: the unticked done criteria, 4b recorded as deferred, and step 8's verification row. The `/test` gate failing on missing categories is accepted as a limitation and carried into later plans (deferred table). The other minor findings were superseded by the second run, which re-reported the ones that still applied.
 
@@ -133,6 +133,8 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 **Third run** (after the milestone/MVP rename, D-028): no important findings, 5 minor and 2 nits. Fixed: the rename had turned the old spelling `complete-MVP` into the correct name in two lines that describe the old spelling (#1); the missing Claude correction for the "MVP N" naming (#3); the plan's decision map stopping at D-026 (#6); the workflow description in the opening (#7). Recommendations accepted: full-format rewrites spread over the milestones that build each decision (#2); provider retry deferred to milestone 2 (#4); audit timestamp source deferred to milestone 3 (#5).
 
 **Fourth run:** no important findings, 4 minor and 1 nit. Check 6 failed because the third run's fix left four plan lines saying the rewrites happen in milestone 8. Fixed: those lines (#1); the `decision-document` description and the missing write-back of critiques into "Challenged", now needed from milestone 1 on (#2); `PROJECT.md` reading as if code analyzers were rejected (#3); the D-017 notes split between milestones 2 and 3 (#4); the run count here (#5). After this run you decided that minor findings no longer block the gate (D-029).
+
+**Fifth run:** no important findings, 3 minor and 4 nits, so the gate passed under D-029 and you approved the merge. The 7 findings are fixed on a separate branch, `milestone-0-review-fixes`, for your review.
 
 ## Deferred to later milestones
 
