@@ -6,6 +6,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\TimeClock.Application\TimeClock.Application.csproj" />
     <ProjectReference Include="..\TimeClock.Infrastructure\TimeClock.Infrastructure.csproj" />
   </ItemGroup>
