@@ -63,7 +63,7 @@ Written as proposals with a recommendation, then decided by you on 2026-12-03. E
 *Recommendation: .NET 10.* It's the only supported version today. A `global.json` pins the SDK feature band, so CI and your machine build with the same SDK.
 
 **P2. Enforcing the time rule at build time (agreed).** **Decided: option 1, as recommended.**
-1. `Microsoft.CodeAnalysis.BannedApiAnalyzers` in every `src/` project, with a `BannedSymbols.txt` (`DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `TimeProvider.System`), and warnings as errors. Plus a CI step that fails if `src/` contains a SQL clock function (`SYSUTCDATETIME`, `GETUTCDATE`, `GETDATE`, `SYSDATETIME`, `SYSDATETIMEOFFSET`, `CURRENT_TIMESTAMP`), because the analyzer can't see SQL in migrations or `HasDefaultValueSql`.
+1. `Microsoft.CodeAnalysis.BannedApiAnalyzers` in every `src/` project, with a `BannedSymbols.txt` (`DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `TimeProvider.System`, `TimeProvider.GetUtcNow()`, `TimeProvider.GetLocalNow()`), and warnings as errors. Plus a CI step that fails if `src/` contains a SQL clock function (`SYSUTCDATETIME`, `GETUTCDATE`, `GETDATE`, `SYSDATETIME`, `SYSDATETIMEOFFSET`, `CURRENT_TIMESTAMP`), because the analyzer can't see SQL in migrations or `HasDefaultValueSql`.
 2. Analyzer only, with no SQL check.
 3. No tooling. Rely on the rule and on `code-review` (the current state).
 

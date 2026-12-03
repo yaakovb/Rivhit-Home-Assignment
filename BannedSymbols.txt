@@ -8,3 +8,6 @@ P:System.DateTime.Today;Server clock. Clock times come only from ITimeSource (CL
 P:System.DateTimeOffset.Now;Server clock. Clock times come only from ITimeSource (CLAUDE.md, D-031)
 P:System.DateTimeOffset.UtcNow;Server clock. Clock times come only from ITimeSource (CLAUDE.md, D-031)
 P:System.TimeProvider.System;Server clock. Clock times come only from ITimeSource (CLAUDE.md, D-031)
+# Any TimeProvider instance (one injected from DI is usually TimeProvider.System) reads the server clock.
+M:System.TimeProvider.GetUtcNow;Server clock. Clock times come only from ITimeSource (CLAUDE.md, D-031)
+M:System.TimeProvider.GetLocalNow;Server clock. Clock times come only from ITimeSource (CLAUDE.md, D-031)

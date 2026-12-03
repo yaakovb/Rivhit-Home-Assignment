@@ -24,7 +24,7 @@ Run from the repo root. Needs the .NET 10 SDK (`global.json`) and Docker running
 ## The time rule (the brief's hard constraint)
 
 - Every clock-in and clock-out time comes **only** from the external time API, through `ITimeSource`, for the company's time zone (`Company.TimeZone`; the first customer uses `Europe/Zurich`).
-- **Never** use `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `TimeProvider.System`, a SQL clock function (`SYSUTCDATETIME()`, `GETUTCDATE()`, `GETDATE()`, `SYSDATETIME()`, `SYSDATETIMEOFFSET()`, `CURRENT_TIMESTAMP`), or the browser's clock for a clock record. There is no fallback to the server clock. If both time providers fail, the action is rejected.
+- **Never** use `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `TimeProvider.System`, `TimeProvider.GetUtcNow()`, `TimeProvider.GetLocalNow()`, a SQL clock function (`SYSUTCDATETIME()`, `GETUTCDATE()`, `GETDATE()`, `SYSDATETIME()`, `SYSDATETIMEOFFSET()`, `CURRENT_TIMESTAMP`), or the browser's clock for a clock record. There is no fallback to the server clock. If both time providers fail, the action is rejected.
 - The build enforces this (D-031, added in milestone 1 steps 3 and 7): a banned-API analyzer makes the .NET calls build errors in `src/`, and CI fails on a SQL clock function in `src/`.
 - Store and send every instant in **UTC**. Convert to the company's time zone only when presenting.
 
