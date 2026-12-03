@@ -10,12 +10,13 @@ Status: **proposed** — initial design, to be refined as we build.
 │  (simple UI) │              │                            │             └──────────────┘
 └──────────────┘              │  Auth (JWT) → TenantContext│
                               │  Clock service             │   HTTPS     ┌──────────────────────┐
-                              │  ITimeProvider ────────────┼───────────▶ │ External Time API    │
-                              └────────────────────────────┘             │ (Europe/Zurich)      │
+                              │  ITimeSource ──────────────┼───────────▶ │ External Time APIs   │
+                              └────────────────────────────┘             │ primary + failover   │
+                                                                         │ (company time zone)  │
                                                                          └──────────────────────┘
 ```
 
-The browser never sends a timestamp. The client sends a request to clock in or clock out, and the server gets the time from the external API.
+The browser never sends a timestamp. The client sends a request to clock in or clock out, and the server gets the time from the external API, for the company's time zone.
 
 ## Solution layout (proposed)
 
@@ -35,11 +36,13 @@ This is a light clean architecture. It is kept small enough to explain and modif
 
 ## Key components
 
-### External time provider
-- Interface `IZurichClock` (or similar) that returns an absolute instant **plus** the Zurich offset.
-- Implementation via typed `HttpClient` + resilience pipeline (timeout, limited retry, circuit breaker).
-- **No fallback to the server clock.** If the API fails, the clock event fails with a clear error (`503`), or we fail over to a second external provider.
-- Sanity check: the response must parse and the zone must be `Europe/Zurich`. If anything is off, the response is rejected.
+### External time source
+- Interface `ITimeSource`, which takes a time zone (e.g. `Europe/Zurich`) and returns an absolute instant in UTC. The provider is queried for the company's zone, as the brief requires, and its answer is converted to UTC. Nothing in the code is tied to Zurich. The zone comes from the company (`Company.TimeZone`), so a customer in London is a data change, not a code change.
+- **Two external providers:** a primary and a failover. If a call to the primary fails (error, timeout or an invalid response), we switch to the failover. The exact providers are chosen during development.
+- Implementation: a typed `HttpClient` per provider, with a timeout and a circuit breaker.
+- **No fallback to the server clock.** If both providers fail, the clock action is **rejected** with a clear error (`503`). The UI tells the user to try again.
+- Sanity check: the response must parse, and its zone must match the requested zone. Otherwise the response is rejected and treated as a failure.
+- Each record stores which provider produced its timestamp.
 
 ### Multi-tenancy
 - Shared database, shared schema, and a `CompanyId` column on every tenant-owned table.
@@ -53,6 +56,15 @@ This is a light clean architecture. It is kept small enough to explain and modif
 4. A **filtered unique index** (`EmployeeId WHERE ClockOutUtc IS NULL`) guarantees at most one open shift even under races.
 5. Clock out closes the open shift. It rejects the request if the instant is not after the clock-in.
 
+### Current shift and the single button
+- `GET /api/shifts/current` returns the employee's open shift, or nothing if there isn't one.
+- The UI shows **one button**. It reads "Clock in" or "Clock out" depending on that state.
+- The backend keeps **two explicit endpoints** (`clock-in`, `clock-out`) rather than a single toggle endpoint. The button calls the endpoint that matches what it displayed. If the state changed in the meantime, for example after a double click or on a second device, the server returns `409` and the UI refreshes. A toggle endpoint would turn a double click into a clock-in followed by an immediate clock-out.
+
+### Forgotten clock-outs
+- A shift left open longer than a threshold is **flagged for the company admin** (`CompanyAdmin`). The threshold is to be decided in the plan.
+- **Out of scope for now:** an API for the company admin to fix the shift, and admin corrections in general. This is a stretch goal if time allows. Until then it's listed as a known limitation.
+
 ### Auth & roles
 - ASP.NET Core Identity + JWT bearer.
 - Roles: `CompanyAdmin` (manages employees, views all shifts in their company) and `Employee` (clocks in/out, views own shifts).
@@ -63,7 +75,9 @@ This is a light clean architecture. It is kept small enough to explain and modif
 
 ## Time handling rules
 
-- Store instants as `datetimeoffset` with the Zurich offset received from the API. Also keep the UTC value for querying.
+- Each company has a time zone (`Company.TimeZone`, an IANA name such as `Europe/Zurich`). The first customer uses `Europe/Zurich`, as the brief requires.
+- **Why the company has a zone:** The UTC instant is enough for durations. Payroll and display also need local time: which calendar day a shift belongs to, and night or Sunday rules, which follow the local clock.
+- **Everything is UTC.** The database stores every instant as UTC (`datetime2`, in columns named `...Utc`), and the API sends and receives UTC (ISO 8601 with `Z`). No offset is stored or sent, because local time can always be derived from the instant and the company's zone.
 - Compute durations from absolute instants. Never subtract local wall-clock times, because DST would break it.
-- Present times in Zurich local time in the UI.
+- **Display:** The API also returns the company's `timeZone`. The UI converts each time to that zone, and formats it with the browser's locale (date format and language). The browser's own time zone is never used, so the employee and the company admin always see the same times.
 - Record which provider produced the timestamp, for audit and payroll disputes.

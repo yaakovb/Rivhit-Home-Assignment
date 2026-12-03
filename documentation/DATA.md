@@ -13,8 +13,8 @@ erDiagram
     Company {
         guid Id PK
         string Name
-        string TimeZone "Europe/Zurich"
-        datetimeoffset CreatedAt
+        string TimeZone "IANA name, e.g. Europe/Zurich"
+        datetime2 CreatedAtUtc
     }
     Employee {
         guid Id PK
@@ -28,10 +28,8 @@ erDiagram
         guid Id PK
         guid CompanyId FK
         guid EmployeeId FK
-        datetimeoffset ClockIn "Zurich offset, from external API"
-        datetime2 ClockInUtc
+        datetime2 ClockInUtc "UTC instant, from external API"
         string ClockInSource "time provider id"
-        datetimeoffset ClockOut "nullable"
         datetime2 ClockOutUtc "nullable"
         string ClockOutSource "nullable"
         rowversion RowVersion
@@ -44,7 +42,7 @@ erDiagram
         guid ActorEmployeeId
         string Before "json"
         string After "json"
-        datetimeoffset At
+        datetime2 AtUtc
     }
 ```
 
@@ -71,6 +69,6 @@ erDiagram
 - Clock in while a shift is already open, or clock out with no open shift.
 - Two concurrent clock-in requests (double click, two devices).
 - Shift crossing midnight or a DST change (last Sunday of March / October).
-- Forgotten clock-out (very long open shift).
-- External time API down, slow, or returning an unexpected value.
+- Forgotten clock-out (very long open shift). It's flagged for the company admin (`CompanyAdmin`). Fixing it through an API is out of scope for now.
+- External time API down, slow, or returning an unexpected value. We fail over to the second provider, and reject the action if both fail.
 - Employee deactivated while a shift is open.

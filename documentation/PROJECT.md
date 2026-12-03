@@ -4,13 +4,13 @@ Status: **planning** — this document is the working plan and will be updated a
 
 ## Goal
 
-Ship a production-minded, multi-tenant time-clock SaaS (ASP.NET Core + SQL Server + React) where every clock event is timestamped by an external `Europe/Zurich` time API. See [../ASSIGNMENT.md](../ASSIGNMENT.md).
+Ship a production-minded, multi-tenant time-clock SaaS (ASP.NET Core + SQL Server + React) where every clock event is timestamped by an external time API, for the company's time zone (the first customer is in `Europe/Zurich`). See [../ASSIGNMENT.md](../ASSIGNMENT.md).
 
 ## Deliverables checklist
 
 - [ ] Backend API (ASP.NET Core)
 - [ ] SQL Server schema + migrations + seed data
-- [ ] Simple React UI (login, clock in/out, my shifts, admin employee list)
+- [ ] Simple React UI (login, a single clock in/out button driven by the current shift, my shifts, admin employee list)
 - [ ] Automated tests (unit + integration, incl. time/DST edge cases)
 - [ ] `README.md` — local run instructions incl. DB setup
 - [ ] `DECISIONS.md` — decisions, alternatives, edge cases, non-goals, limitations
@@ -24,15 +24,15 @@ Ship a production-minded, multi-tenant time-clock SaaS (ASP.NET Core + SQL Serve
 
 | # | Milestone | Outcome |
 |---|-----------|---------|
-| 0 | Setup | Repo, docs, CLAUDE.md, skills list |
+| 0 | Setup | Repo, docs, CLAUDE.md, AI development guide (rules, skills, agents) |
 | 1 | Skeleton | Solution structure, Docker SQL Server, EF Core, health check, CI build |
-| 2 | Time source | `ITimeProvider` over external Zurich API, timeouts/retry/fallback, tests |
+| 2 | Time source | `ITimeSource` over two external providers (primary + failover), using the company's time zone; reject when both fail; tests |
 | 3 | Domain + data | Tenants, employees, shifts, audit log; migrations; tenant isolation |
 | 4 | Clock in/out API | Endpoints, validation, idempotency, concurrency safety |
 | 5 | Auth | Login, roles (CompanyAdmin / Employee), tenant from token |
 | 6 | Frontend | Minimal React UI over the API |
 | 7 | Hardening | Edge-case tests, logging, error handling (ProblemDetails) |
-| 8 | Docs & submission | README, DECISIONS.md, production chapter, final review |
+| 8 | Docs & submission | README, DECISIONS.md (process decisions rewritten in the full format; product decisions are rewritten in the milestones that build them, D-026), production chapter, final review |
 
 Deadline: **Sunday 2026-12-06 10:00**.
 
@@ -43,9 +43,16 @@ Deadline: **Sunday 2026-12-06 10:00**.
 - Record decisions in `DECISIONS.md` as they are made, not at the end.
 - Log notable Claude Code corrections (where it got something wrong and we fixed it) for the final write-up.
 
+## Answered questions
+
+See `DECISIONS.md` for each one.
+
+- **Time providers:** two external providers, a primary and a failover. If a call fails, we switch to the other. The exact providers are chosen during development.
+- **Time API down:** if both providers fail, the clock action is rejected.
+- **Forgotten clock-outs:** flagged for the company admin (`CompanyAdmin`).
+- **Manual corrections, including the API to fix a forgotten clock-out:** out of scope for now. A stretch goal if time allows.
+- **Workflow enforcement:** CI build and test only, set up in milestone 1. No hooks that force workflow steps. Code analyzers for the time rule (a banned-API analyzer) are a separate question, open for milestone 1.
+
 ## Open questions
 
-- Which external time API is primary, and do we add a second provider as failover?
-- Policy when the time API is down: reject the clock event, or accept it as "pending" and stamp it once the API recovers?
-- How to handle forgotten clock-outs (auto-close? flag for manager?)
-- Manual corrections by a manager: in scope, or only documented as a production gap?
+- The threshold for flagging a forgotten clock-out (to decide in the plan).

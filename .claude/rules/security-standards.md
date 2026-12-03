@@ -1,0 +1,42 @@
+---
+paths:
+  - "**/*.cs"
+  - "**/appsettings*.json"
+---
+
+# Security standards
+
+Rules for every change to backend code and configuration. If a task would break one of these, stop and ask the user instead of working around it.
+
+## Tenant isolation
+
+- Take the tenant (`CompanyId`) **only** from the authenticated identity. Never from the request body, route or query string.
+- Every tenant-owned entity has an EF Core global query filter on `CompanyId`.
+- An integration test must prove that company A can't read or write company B's data.
+
+## Authorization
+
+- Check authorization on the server for every endpoint. The UI hiding a button is not a check.
+- Follow the role model in `documentation/ARCHITECTURE.md`. Roles are defined there, not here. A user can only act within their own role and their own company.
+
+## Integrity
+
+- Shifts are never hard-deleted. Payroll data must stay traceable.
+- Every change to a shift, including clock-out, writes a `ShiftAuditEntry` (see `documentation/DATA.md`).
+
+## Secrets
+
+- Secrets go in .NET user-secrets (development) or environment variables. Never in `appsettings*.json` or anywhere in the repo.
+- `.gitignore` already covers the usual secret files. Don't weaken it.
+
+## Input
+
+- Validate every request DTO.
+- Data access through EF Core or parameterized queries only. Never build SQL from strings.
+
+## Attack surface
+
+- Rate-limit the clock endpoints.
+- Use a strict CORS allow-list, never `AllowAnyOrigin` with credentials.
+- Enforce HTTPS.
+- Keep personal data (names, emails) and tokens out of logs and error responses.
