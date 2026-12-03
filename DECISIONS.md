@@ -91,7 +91,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
   1. `Microsoft.CodeAnalysis.BannedApiAnalyzers` in every `src/` project with warnings as errors, plus a CI step that fails on SQL clock functions in `src/`.
   2. The analyzer only.
   3. No tooling: the rule and `code-review` only.
-- **Decision:** Option 1. `BannedSymbols.txt` bans `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow` and `TimeProvider.System`. CI fails if `src/` contains `SYSUTCDATETIME`, `GETUTCDATE`, `GETDATE`, `SYSDATETIME` or `CURRENT_TIMESTAMP`.
+- **Decision:** Option 1. `BannedSymbols.txt` bans `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow` and `TimeProvider.System`. CI fails if `src/` contains `SYSUTCDATETIME`, `GETUTCDATE`, `GETDATE`, `SYSDATETIME`, `SYSDATETIMEOFFSET` or `CURRENT_TIMESTAMP`.
 - **Why:** A build error can't be missed or argued with, unlike a review comment. The analyzer can't see SQL in migrations or `HasDefaultValueSql`, so a simple `grep` covers that gap. The cost is one package, one text file and one CI step.
 - **Consequences:** Any code in `src/` that needs the current time must go through `ITimeSource` or an explicit, commented `#pragma`. The rule is now checked on every build, locally and in CI.
 - **Edge cases:** Test projects aren't covered, because tests build fixed instants and never write a real clock record. A non-record need for the current time (JWT expiry, rate limiting) is decided in the milestone that needs it, as an explicit `#pragma`. Framework code isn't analyzed.

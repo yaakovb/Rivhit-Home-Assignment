@@ -10,7 +10,7 @@ Conventions for all ASP.NET Core and SQL Server code. If a task would break one 
 ## Time (the brief's hard constraint)
 
 - Clock-in and clock-out times come **only** from the external time providers, through `ITimeSource`, for the company's time zone (`Company.TimeZone`).
-- **Never** use `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `TimeProvider.System`, a SQL clock function (`SYSUTCDATETIME()`, `GETUTCDATE()`, `GETDATE()`, `SYSDATETIME()`, `CURRENT_TIMESTAMP`), or a time sent by the client for a clock record. The analyzer and the CI check enforce this in `src/` (D-031, from milestone 1 steps 3 and 7); never silence them without an explicit, commented `#pragma` the user approved. There is no fallback to the server clock. If both providers fail, reject the action with `503`.
+- **Never** use `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `TimeProvider.System`, a SQL clock function (`SYSUTCDATETIME()`, `GETUTCDATE()`, `GETDATE()`, `SYSDATETIME()`, `SYSDATETIMEOFFSET()`, `CURRENT_TIMESTAMP`), or a time sent by the client for a clock record. The analyzer and the CI check enforce this in `src/` (D-031, from milestone 1 steps 3 and 7); never silence them without an explicit, commented `#pragma` the user approved. There is no fallback to the server clock. If both providers fail, reject the action with `503`.
 - Store and send every instant in **UTC** (`datetime2` columns named `...Utc`). Convert to the company's time zone only when presenting. Never hard-code a zone.
 - Compute durations from UTC instants, never from local wall-clock times, so DST changes can't distort them.
 

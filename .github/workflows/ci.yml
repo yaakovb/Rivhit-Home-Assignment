@@ -26,7 +26,7 @@ jobs:
       # if src/ contains a SQL clock function (migrations, HasDefaultValueSql, raw SQL).
       - name: No SQL clock functions in src/
         run: |
-          pattern='\b(SYSUTCDATETIME|GETUTCDATE|GETDATE|SYSDATETIME|CURRENT_TIMESTAMP)\b'
+          pattern='\b(SYSUTCDATETIME|GETUTCDATE|GETDATE|SYSDATETIME|SYSDATETIMEOFFSET|CURRENT_TIMESTAMP)\b'
           if git grep -n -i -E "$pattern" -- src/; then
             echo "::error::SQL clock function found in src/. Clock times come only from ITimeSource (CLAUDE.md, D-031)."
             exit 1
