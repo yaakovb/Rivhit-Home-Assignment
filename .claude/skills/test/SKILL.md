@@ -14,7 +14,7 @@ Run the tests and report the results. Don't change any code. Fixing is a separat
    - Backend: test projects matching `**/*Tests*.csproj`.
    - Frontend: a `test` script in `web/package.json`.
    - If none exist, say **"No test projects found"**, list all the required categories (below) as missing, and stop.
-2. **Check the environment.** Integration tests need SQL Server (Docker). If it isn't running, report that as an **environment problem**, not as test failures.
+2. **Check the environment.** Integration tests start their own SQL Server through Testcontainers (D-032), so they need Docker, not a running SQL Server. Run `docker info`; if it fails, report an **environment problem** (Docker isn't running), not test failures.
 3. **Run them.**
    - Backend: `dotnet test --nologo` (pass `$ARGUMENTS` as a filter if given).
    - Frontend: `npm test` in `web/`, in non-watch mode.
