@@ -66,4 +66,4 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Changing a required category means editing the skill. Anyone looking for the testing strategy in `documentation/` won't find the list there.
 - **Edge cases:** If the categories start being referenced elsewhere (a plan, `complete-milestone`, the README), two copies could drift apart. That's the signal to move the list to `documentation/`.
 - **Not doing / limitations:** No separate testing document for now. Known limitation: the list probably belongs in `documentation/`, and should move there once it grows or gains a second reader.
-- **Challenged:** Not challenged yet. Made by the user during milestone 0 step 4. The `code-review` run that closes milestone 0 critiques it (D-026).
+- **Challenged:** 2026-12-03, keep with notes: the trigger has fired, because the categories are referenced in `code-review`, `complete-mvp` and plan 00. Move the list to `documentation/` in milestone 1.

@@ -28,9 +28,10 @@ Full version: [documentation/AI_DEVELOPMENT_GUIDE.md](documentation/AI_DEVELOPME
 No milestone starts without a written plan. Plans are a graded deliverable.
 
 - File: `plans/NN-short-name.md`, where `NN` is the milestone number. Title: `Plan Milestone NN: <name>`.
-- Sections: **Goal**, **Scope / out of scope**, **Decisions**, **Steps**, **Verification**, **Risks**, **Done criteria**, **Claude corrections**.
+- Sections: **Goal**, **Scope / out of scope**, **Decisions**, **Steps**, **Verification**, **Risks**, **Done criteria**, **Deferred to later milestones**, **Claude corrections**.
 - **Verification:** For every step, state what is checked, how, and why that method fits: unit tests, integration tests (against a real SQL Server), agent review, manual review, or a manual test. Performance tests are out of scope (D-001). A step isn't done until its verification has passed, and the result is recorded in the plan.
 - **Claude corrections:** Log, as it happens, every time Claude got something wrong and how it was fixed. The brief asks for this explicitly.
+- **Deferred items:** a new plan takes into its scope every item that earlier plans deferred to its milestone, or re-defers it with a reason. Items this milestone defers go in its own "Deferred to later milestones" table, with the milestone each moves to.
 - Keep the plan up to date. If the work changes, the plan changes with it.
 
 ## Git standard
