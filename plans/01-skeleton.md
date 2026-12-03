@@ -2,7 +2,7 @@
 
 - **Milestone:** 1, "Skeleton" (`documentation/PROJECT.md`: solution structure, Docker SQL Server, EF Core, health check, CI build)
 - **Branch:** `milestone-1`, from `main` after the milestone 0 review fixes were merged
-- **Status:** proposals decided (2026-12-03). Next: step 0, recording the decisions, after your go-ahead
+- **Status:** in progress. Step 0 done (2026-12-03); step 1 next, then steps 2–9 on your machine
 - **Date:** 2026-12-03
 
 ## Goal
@@ -53,7 +53,7 @@ From the "Deferred to later milestones" table in `plans/00-setup.md`. Each is in
 
 ## Decisions
 
-Written as proposals with a recommendation, then decided by you on 2026-12-03. Each **agreed** decision that adds something new is recorded in full format with `/decision-document` (D-030 onwards) in step 0, before the code it shapes. P7 keeps an existing decision (D-020), so it gets no new entry; only D-020's "Challenged" line is updated.
+Written as proposals with a recommendation, then decided by you on 2026-12-03. Each **agreed** decision that adds something new is recorded in full format with `/decision-document` (D-030 onwards) in step 0, before the code it shapes. P7 keeps an existing decision (D-020), so it gets no new entry; only D-020's "Challenged" line is updated. **Recorded (step 0):** P1 is D-030, P2 D-031, P3 D-032, P4 D-033, P5 D-034, P6 D-035, P8 D-036.
 
 **P1. .NET version (agreed).** **Decided: .NET 10, as recommended.**
 1. .NET 10 (LTS, supported until November 2028).
@@ -138,7 +138,7 @@ Performance tests are out of scope (D-001).
 
 | # | What is checked | How | Why this method |
 |---|-----------------|-----|-----------------|
-| 0 | Every agreed decision has a full-format entry, and `/decision-document` produces the standard format (verification 4b from milestone 0) | **Agent test:** the local agent runs `/decision-document` for each entry and checks it against the format in the skill. **Manual review:** you read and approve each entry | The skill has never been run for real. A decision is yours to approve |
+| 0 | Every agreed decision has a full-format entry, and `/decision-document` produces the standard format (verification 4b from milestone 0) | **Agent test:** the local agent runs `/decision-document` for each entry and checks it against the format in the skill. **Manual review:** you read and approve each entry | The skill has never been run for real. A decision is yours to approve. **Result (2026-12-03): agent test passed.** `/decision-document` was run for P1–P6 and P8, giving D-030 to D-036; a script checked that each entry has the skill's nine fields in order. D-020's "Challenged" line was updated for P7. This also closes milestone 0's verification 4b. **Your review of the entries: pending** |
 | 1 | The workflow fixes are complete and consistent | **Agent test:** a subagent searches the repo for each banned name; every list (`backend-standards`, `CLAUDE.md`, `code-review`, `complete-mvp`) has the same entries. **Agent review:** the same subagent reviews the diff for gaps and wording | Inconsistent lists were the main finding of milestone 0's reviews. A search proves consistency; the wording is a judgment call |
 | 2 | The solution builds cleanly with the intended structure | **Agent test:** the local agent runs `dotnet build` with no warnings, and `dotnet list reference` per project matches the dependency direction in step 2 (Domain references nothing) | The build is the check. The reference list proves the layering, which the compiler doesn't |
 | 3 | The analyzer blocks the server clock in `src/` and doesn't touch the tests | **Agent test:** the local agent adds `DateTime.UtcNow` to a `src/` file: the build fails with `RS0030`. Add each other banned symbol in turn: same result. Add one to a test project: the build passes. Revert, not committed. CI (step 7) then builds with the same settings | A deliberate violation is the only way to prove the analyzer is active, not just installed |
@@ -161,7 +161,7 @@ Performance tests are out of scope (D-001).
 ## Done criteria
 
 - [x] Every proposal is decided (2026-12-03).
-- [ ] Each agreed decision has a full-format entry in `DECISIONS.md`, and D-020's "Challenged" line is updated.
+- [x] Each agreed decision has a full-format entry in `DECISIONS.md` (D-030 to D-036), and D-020's "Challenged" line is updated. Your review of the entries is pending.
 - [ ] Every item deferred to milestone 1 is done or re-deferred with a reason.
 - [ ] The solution builds with no warnings, and the analyzer is proven to block the server clock.
 - [ ] `/health` integration tests pass against a real SQL Server, locally and in CI.
