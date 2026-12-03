@@ -151,7 +151,7 @@ Performance tests are out of scope (D-001).
 ## Risks
 
 - **Time.** Three days left and seven milestones to go. *Mitigation:* nothing in this milestone is product logic; it should take a few hours. If it runs long, step 8's README stays minimal and is finished in milestone 8.
-- **Where the code is built.** The cloud session this plan was written in has no .NET SDK, no running Docker, and its network blocks the .NET download. *Mitigation:* build and test on your machine, with CI as the shared check, or widen the cloud environment's network before building there. Decide before step 2.
+- **Where the code is built.** The cloud session this plan was written in has no .NET SDK, no running Docker, and its network blocks the .NET download. **Decided (2026-12-03): you build and test locally**, on your machine with the .NET 10 SDK and Docker, and CI is the shared check. The cloud environment is left as it is. From step 2 on, every verification that needs a build, SQL Server or Docker is run on your machine or in CI.
 - **SQL Server image.** Large, slow to pull, and emulated on Apple Silicon. *Mitigation:* pull it once before the first test run; CI runs on x64. If it's too slow locally, the integration tests still run in CI.
 - **The analyzer gets in the way later.** Milestone 5 (JWT expiry) or 7 (logging) may need the current time for something that isn't a clock record. *Mitigation:* an explicit `#pragma` with a comment, decided in that milestone (P2 edge cases).
 - **Scope creep from the deferred items.** Ten small workflow items could eat the milestone. *Mitigation:* they're grouped into step 1, and none of them adds a new tool.
