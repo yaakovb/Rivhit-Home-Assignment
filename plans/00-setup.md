@@ -19,7 +19,7 @@ When this plan was written, the workflow was plan → identify decisions → dev
 So milestone 0 runs in this order:
 
 1. **Finish the repo setup and build the AI tools first** (steps 1–5).
-2. **Then go back** and bring the earlier decisions under the workflow (steps 6–7). *Changed after step 5 (D-026):* the devil's advocate review is dropped and the full-format rewrite moves to milestone 8, so step 6 is cancelled and step 7 shrinks to short entries and name fixes.
+2. **Then go back** and bring the earlier decisions under the workflow (steps 6–7). *Changed after step 5 (D-026):* the devil's advocate review is dropped and the full-format rewrites move to the milestones that build each decision, so step 6 is cancelled and step 7 shrinks to short entries and name fixes.
 3. **Then continue as normal:** settle the open enforcement question and close the milestone (steps 8–9).
 
 ## Scope
@@ -30,18 +30,18 @@ So milestone 0 runs in this order:
 - `.claude/rules/`: the backend and security standards, each scoped to file paths.
 - `.claude/skills/`: devil-advocate, decision-document, test, complete-milestone, complete-mvp.
 - `.claude/agents/`: code-review and grade-me.
-- A short `DECISIONS.md` entry for each of this plan's decisions (D-020 to D-028), and current tool names throughout. *Originally:* a devil's advocate review and a full-format rewrite of every decision, moved out by D-026.
+- A short `DECISIONS.md` entry for each of this plan's decisions (D-020 to D-029), and current tool names throughout. *Originally:* a devil's advocate review and a full-format rewrite of every decision, moved out by D-026.
 - A decision on the open question: how much of the workflow to enforce with tools.
 
 **Out of scope**
 - Any application code, solution structure or CI. CI belongs to milestone 1 ("Skeleton") if the enforcement decision keeps it.
 - `.claude/settings.json` (permissions). It was suggested but not decided. It can be added later without affecting anything here.
 - The threshold for flagging a forgotten clock-out. That belongs to the plan for the clock-in/out milestone.
-- The full-format rewrite of `DECISIONS.md` (milestone 8, D-026).
+- The full-format rewrite of `DECISIONS.md`: each decision in the milestone that builds it, the process decisions in milestone 8 (D-026).
 
 ## Decisions
 
-These are made in this milestone, and each has an entry in `DECISIONS.md`: decisions 1–4 and 7 are D-021 to D-025 (short entries, step 7), decision 5 is D-027 (step 8), decision 6 is D-020, decision 8 is D-026, and decision 9 is D-028. The `code-review` run that closes the milestone critiques them all.
+These are made in this milestone, and each has an entry in `DECISIONS.md`: decisions 1–4 and 7 are D-021 to D-025 (short entries, step 7), decision 5 is D-027 (step 8), decision 6 is D-020, decision 8 is D-026, decision 9 is D-028, and decision 10 is D-029. The `code-review` run that closes the milestone critiques them all.
 
 1. **File naming (agreed).** No `-skill`, `-agent` or `-rule` suffix in file or folder names, because the folder already says what each file is (`.claude/skills/`, `.claude/agents/`, `.claude/rules/`). So we get `/devil-advocate`, `code-review` and `backend-standards.md`. The guide is updated to the same names.
 2. **Read-only agents (agreed, revised in step 5).** Both agents get Read, Grep, Glob and Bash, so they can run `git log`, `git diff` and the tests themselves. Read-only is **stated in each agent's instructions, not enforced**: Bash can't be limited to specific commands in an agent's `tools:` list, so an agent could still write. Alternatives rejected: no Bash (the caller would pass in the diff and the log), project deny rules in `.claude/settings.json` (they also block the main session and can't cover every way to write), and a per-agent allowlist hook (an extra script to maintain). Known limitation.
@@ -52,6 +52,7 @@ These are made in this milestone, and each has an entry in `DECISIONS.md`: decis
 7. **The user chooses each agent run's model (agreed).** Before every agent run, Claude asks whether to use Claude Fable 5.2 or Opus 5.5. Fable is more capable but isn't in the user's plan; it can be paid for separately, and the user decides each time whether it's worth it. For `code-review`, Claude recommends a model based on the milestone and its scope, but never chooses. The agent files default to Opus 5.5 (`model: opus`, default effort), and the choice is passed as the model when the agent runs. The rule is in `CLAUDE.md` ("Agent model") and in `complete-milestone`. Alternatives: always Opus (no extra cost, but weaker reviews where they matter most), or always Fable (best reviews, paid on every run). A faster model such as Sonnet would review less thoroughly.
 8. **Ship the product before polishing the process (agreed after step 5, D-026).** The `grade-me` baseline scored 2 of 5: strong process, no code with 2.5 days left. So the devil's advocate is dropped as a workflow step. Decisions are still critiqued manually by you when they're proposed and approved, and the `code-review` agent checks them again at each milestone's close, and `/devil-advocate` stays available on request. The full-format rewrites move out of milestone 0: each decision is rewritten in the milestone that builds it, while the context is fresh, and the process decisions in milestone 8. New decisions from milestone 1 on are written in the full format straight away. Steps 6 and 7 change accordingly.
 9. **Milestone vs. MVP (agreed at step 9, D-028).** A milestone is a project stage, and the MVP is the delivered product. The docs and the branch used "MVP N" for milestones, which confused the user. Everything now says "milestone N", the plan title is `Plan Milestone 00`, and the branch is renamed from `mvp-0` to `milestone-0`. Commits made before this still say "MVP 0"; history isn't rewritten.
+10. **Minor findings don't block the gate (agreed at step 9, D-029).** After four closing reviews, each finding only smaller wording issues, `/complete-milestone` now fails a check only on something that matters. Minor findings and nits are carried into the next milestone's plan.
 
 ## Steps
 
@@ -63,7 +64,7 @@ These are made in this milestone, and each has an entry in `DECISIONS.md`: decis
 | 4 | Write the skills | `.claude/skills/<name>/SKILL.md` for devil-advocate, decision-document, test, complete-milestone and complete-mvp |
 | 5 | Write the agents | `.claude/agents/code-review.md`, `.claude/agents/grade-me.md` |
 | 6 | ~~Run devil's advocate on D-001 to D-020 and on plan decisions 1–4 and 7~~ **Cancelled (D-026).** The `code-review` run in step 9 critiques the decisions instead | — |
-| 7 | Record plan decisions 1–4, 7 and 8 as short entries D-021 to D-026, and replace the old suffixed names (`test-skill`, `grade-me-agent`…) everywhere in `DECISIONS.md`. *Originally* also a full-format rewrite of D-002 to D-019, moved to milestone 8 (D-026) | `DECISIONS.md` with an entry for every decision and the current names |
+| 7 | Record plan decisions 1–4, 7 and 8 as short entries D-021 to D-026, and replace the old suffixed names (`test-skill`, `grade-me-agent`…) everywhere in `DECISIONS.md`. *Originally* also a full-format rewrite of D-002 to D-019, moved to the milestones that build each decision (D-026) | `DECISIONS.md` with an entry for every decision and the current names |
 | 8 | Decide workflow enforcement | D-027 in `DECISIONS.md`: CI only. The CI work is in the deferred table for milestone 1 |
 | 9 | Close the milestone | `complete-milestone` passes, then merge `milestone-0` into `main` after your approval |
 
@@ -79,7 +80,7 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 | 2 | Secret files are ignored, and nothing secret is already tracked | **Manual test:** `git check-ignore -v` on a sample path of each kind (`.env`, `x.pfx`, `secrets.json`, `CLAUDE.local.md`, `appsettings.Production.local.json`) must name the matching rule. `git ls-files` must list no such file. Files we want committed (`.env.example`, `CLAUDE.md`, `.claude/settings.json`, `.claude/rules/*`, `appsettings.json`, `appsettings.Development.json`) must **not** be ignored. **Result (2026-12-02): passed.** All 14 secret sample paths are matched by a rule, none of the 7 wanted files is ignored, and no tracked file matches a secret pattern | Proves the patterns actually match, and aren't so broad that they hide files we need |
 | 3 | Each rule loads only for matching files | **Manual test:** create throwaway `RuleCheck.cs` and `appsettings.json` files, ask a new session to read them, then check its transcript: no rule at startup, and both rules loaded after the reads. **Manual review:** you read both rules. **Result (2026-12-02): passed.** Session `f55c6126` started with `CLAUDE.md` only, and both rules were added only after the files were read. **Deferred to milestone 1:** the session read both files together, so `appsettings*.json` triggering the security rule *on its own* isn't isolated. It will be checked the first time a real `appsettings.json` is opened alone | Planned as fully deferred, because no matching files existed. Throwaway files made a real test possible now. Only the isolated `appsettings` case is left |
 | 4a | `devil-advocate` works | **Manual test:** run it on D-017 (UTC only). Expect a verdict, the alternatives, the failure modes and likely interview questions. **Manual review:** you read the skill. **Result (2026-12-03): passed.** Verdict "keep with notes", with every section of the template. It found real risks: the repeated hour when clocks fall back, EF Core returning `Kind=Unspecified`, and changes to the company's zone | A real decision with a known answer shows whether the output is useful |
-| 4b | `decision-document` works | **Manual test:** use it to record a decision, and check the entry matches the standard format. **Manual review:** you read the skill. **Result (2026-12-03): deferred.** Reviewed and approved, and D-020 was written in the skill's format. But `/decision-document` itself was never run: step 7 only wrote short entries (D-026). The full run moves to the first full-format entry, milestone 8 at the latest (see "Deferred to later milestones") | This is the format the rest of `DECISIONS.md` will copy |
+| 4b | `decision-document` works | **Manual test:** use it to record a decision, and check the entry matches the standard format. **Manual review:** you read the skill. **Result (2026-12-03): deferred.** Reviewed and approved, and D-020 was written in the skill's format. But `/decision-document` itself was never run: step 7 only wrote short entries (D-026). The full run moves to the first full-format entry, milestone 1 or 2 (see "Deferred to later milestones") | This is the format the rest of `DECISIONS.md` will copy |
 | 4c | `test` works with nothing to test | **Manual test:** run it now. Expect "no test projects found" plus a list of all five required test categories as missing. **Manual review:** you read the skill. **Result (2026-12-03): passed.** Reviewed and approved. The run reported "No test projects found" and listed all 5 categories as missing. Its verdict is "not ready", because the skill has no "not applicable" option. **Exception for milestone 0:** milestone 0 has no code, so the "not ready" verdict doesn't block its commits. The skill is left unchanged | Its job includes reporting missing categories, so an empty repo is a valid test |
 | 4d | `complete-milestone` works | **Manual test:** step 9 runs it on milestone 0 itself. **Manual review:** you read the skill. **Result (2026-12-03): reviewed and approved. Run at step 9** | Real use is the best check |
 | 4e | `complete-mvp` works | **Manual test:** a dry run now. Expect most checks to fail with clear reasons (no code, no README). **Manual review:** you read the skill. **Result (2026-12-03): passed.** Reviewed and approved. The dry run failed 9 of 10 checks, each with a clear reason (no code, README, tests, production chapter or agents). Check 4 passed only because there's no code yet, and the evidence said so | Shows it reports failures clearly, not that it passes |
@@ -102,14 +103,14 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 
 - [x] `CLAUDE.md`, the hardened `.gitignore`, 2 rules, 5 skills and 2 agents exist, each reviewed by you.
 - [x] Each verification in the table above has passed, or is recorded as deferred with a reason.
-- [x] Every decision in this plan has an entry in `DECISIONS.md` (D-020 to D-028), with the current tool names. The full-format rewrites are spread over the milestones that build each decision (D-026).
+- [x] Every decision in this plan has an entry in `DECISIONS.md` (D-020 to D-029), with the current tool names. The full-format rewrites are spread over the milestones that build each decision (D-026).
 - [x] The workflow-enforcement decision is recorded (D-027).
 - [x] `AI_DEVELOPMENT_GUIDE.md` matches what was built, including the final names.
 - [ ] `complete-milestone` passes, and `milestone-0` is merged into `main` after your approval.
 
 ## Closing review (step 9)
 
-`/complete-milestone` ran twice on 2026-12-03, each time with `code-review` on Opus (your choice).
+`/complete-milestone` ran four times on 2026-12-03, each time with `code-review` on Opus (your choice).
 
 **First run:** 2 important and 10 minor findings. Fixed: the unticked done criteria, 4b recorded as deferred, and step 8's verification row. The `/test` gate failing on missing categories is accepted as a limitation and carried into later plans (deferred table). The other minor findings were superseded by the second run, which re-reported the ones that still applied.
 
@@ -124,12 +125,14 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 | 6 | D-020's trigger (move the test categories to `documentation/`) has fired, and forgotten clock-outs have no test category | Deferred to milestone 8; the category question goes with #3 to milestone 4 |
 | 7 | Decisions are only critiqued after they're built on | Rejected: every decision is critiqued manually by you when it's proposed and approved. The `code-review` run at the close is a second check (D-026) |
 | 8 | The `grade-me` loop has no exit before the deadline | Deferred to milestone 8 |
-| 9 | `decision-document` still says "after /devil-advocate", and nothing writes the critique back into "Challenged" | Deferred to milestone 8, with the full rewrite |
+| 9 | `decision-document` still says "after /devil-advocate", and nothing writes the critique back into "Challenged" | Fixed after the fourth run: the description no longer mentions devil's advocate, and `complete-milestone` writes the review's critique into each decision's "Challenged" line |
 | 10–12 | Wrong recorded search result, the old spelling `complete-MVP` in the scope, and finding counts that didn't add up | Fixed |
 | 13 | The dismissed findings weren't listed | Fixed: this table |
 | 14 | Agents may run tests but are told never to create a file (test output does) | Deferred to milestone 1, when tests exist |
 
 **Third run** (after the milestone/MVP rename, D-028): no important findings, 5 minor and 2 nits. Fixed: the rename had turned the old spelling `complete-MVP` into the correct name in two lines that describe the old spelling (#1); the missing Claude correction for the "MVP N" naming (#3); the plan's decision map stopping at D-026 (#6); the workflow description in the opening (#7). Recommendations accepted: full-format rewrites spread over the milestones that build each decision (#2); provider retry deferred to milestone 2 (#4); audit timestamp source deferred to milestone 3 (#5).
+
+**Fourth run:** no important findings, 4 minor and 1 nit. Check 6 failed because the third run's fix left four plan lines saying the rewrites happen in milestone 8. Fixed: those lines (#1); the `decision-document` description and the missing write-back of critiques into "Challenged", now needed from milestone 1 on (#2); `PROJECT.md` reading as if code analyzers were rejected (#3); the D-017 notes split between milestones 2 and 3 (#4); the run count here (#5). After this run you decided that minor findings no longer block the gate (D-029).
 
 ## Deferred to later milestones
 
@@ -137,7 +140,8 @@ Findings from reviews (`code-review`, `grade-me`, devil's advocate) and decision
 
 | Finding | Moves to | What to do there |
 |---------|----------|------------------|
-| D-017 notes (devil's advocate, 2026-12-03) | Milestone 2, Time source | Use a provider answer with an offset or a Unix timestamp, because a bare local time is ambiguous in the repeated October hour. Set `Kind=Utc` when reading times from the database. Log the provider's raw answer. Decide whether to block company zone changes or snapshot the zone on each shift. Extend the `Dst` test category to cover the repeated hour, not only durations |
+| D-017 notes, provider side (devil's advocate, 2026-12-03) | Milestone 2, Time source | Use a provider answer with an offset or a Unix timestamp, because a bare local time is ambiguous in the repeated October hour. Log the provider's raw answer. Extend the `Dst` test category to cover the repeated hour, not only durations |
+| D-017 notes, database side | Milestone 3, Domain + data | Set `Kind=Utc` when reading times from the database. Decide whether to block company zone changes or snapshot the zone on each shift |
 | `Idempotency-Key` vs `409` on a double click (ARCHITECTURE vs D-016) | Milestone 4, Clock in/out API | Decide whether a repeat with the same key replays the first response or returns `409`, and how long keys are kept. Align ARCHITECTURE, D-016 and the `DoubleClock` test category |
 | Login when the same email exists in two companies | Milestone 5, Auth | Decide how login finds the company before a token exists, and how `Employee` links to the Identity user, without bypassing tenant isolation |
 | No rule loads for `web/**`, `docker-compose*.yml` or `launchSettings.json` | Milestone 1, Skeleton | Extend the rules' `paths:` to cover them, so the browser-clock ban, CORS, token storage and the SQL Server SA password are covered |
@@ -157,7 +161,6 @@ Findings from reviews (`code-review`, `grade-me`, devil's advocate) and decision
 | Forgotten clock-out can't be corrected (closing review #3, #6) | Milestone 4, Clock in/out API | Decide between a minimal audited admin "close shift at time X" and recording it as a payroll-accuracy limitation. Decide whether forgotten clock-outs need a required test category |
 | D-020's trigger has fired (closing review #6) | Milestone 8, Docs & submission | Move the required test categories to `documentation/` |
 | `grade-me` loop has no exit (closing review #8) | Milestone 8, Docs & submission | Set a time limit or a severity bar for ending the loop before the deadline |
-| `decision-document` wording and the "Challenged" write-back (closing review #9) | Milestone 8, Docs & submission | Remove "after /devil-advocate" from its description, and decide how the review critique lands in each decision's "Challenged" field |
 
 ## Claude corrections
 
@@ -187,3 +190,4 @@ This is where corrections are stored. Every plan has its own "Claude corrections
 | 15 | Declared milestone 0 "ready to merge" by filling in the `complete-milestone` table from memory of its own fixes, without running the checklist or a new `code-review` | The user asked how Claude decided the milestone was complete, and had the skill run again. The second run found two recording gaps (check 6 failed) |
 | 16 | Introduced "MVP N" for project stages (commit `5b5ecde`, "Add MVP 0 plan") and spread it to `CLAUDE.md`, the skills and the branch name, although `PROJECT.md` already called them milestones. "MVP 1" ended up meaning both the product and milestone 1 | The user said they kept getting confused. Everything was renamed to "milestone N" (D-028), and the third `code-review` run pointed out this was also a Claude correction |
 | 17 | The D-028 rename replaced every `complete-MVP` with `complete-mvp`, including two lines that describe the old wrong spelling, which made verification 7's recorded result false | Caught by the third `code-review` run. The two lines now say "the old spelling `complete-MVP`" |
+| 18 | Moved the full-format rewrites out of milestone 8 (commit `4bce5d8`) but updated only the deferred table, decision 8 and the done criterion. Four other plan lines still said milestone 8, so the plan contradicted itself | Caught by the fourth `code-review` run. All four lines fixed |

@@ -51,7 +51,7 @@ See `DECISIONS.md` for each one.
 - **Time API down:** if both providers fail, the clock action is rejected.
 - **Forgotten clock-outs:** flagged for the company admin (`CompanyAdmin`).
 - **Manual corrections, including the API to fix a forgotten clock-out:** out of scope for now. A stretch goal if time allows.
-- **Workflow enforcement:** CI build and test only, set up in milestone 1. No hooks or analyzers.
+- **Workflow enforcement:** CI build and test only, set up in milestone 1. No hooks that force workflow steps. Code analyzers for the time rule (a banned-API analyzer) are a separate question, open for milestone 1.
 
 ## Open questions
 

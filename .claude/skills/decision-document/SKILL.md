@@ -1,6 +1,6 @@
 ---
 name: decision-document
-description: Record a decision in DECISIONS.md in the standard format, or rewrite an existing brief entry in full. Use after a decision has been through /devil-advocate, or when the user asks to record a decision.
+description: Record a decision in DECISIONS.md in the standard format, or rewrite an existing brief entry in full. Use for every decision a milestone makes (step 3 of the workflow), or when the user asks to record a decision.
 argument-hint: "[decision id to rewrite (e.g. D-002), or the new decision in words]"
 ---
 

@@ -14,9 +14,11 @@ Go through the checklist for the milestone in `$ARGUMENTS`, or the one named by 
 2. Check each item below and record its evidence.
 3. Run the `/test` skill.
 4. Run the `code-review` agent on the milestone's changes (`git diff main...HEAD`). First ask the user whether to run it on Fable or Opus, with a recommendation based on the milestone's scope (see "Agent model" in `CLAUDE.md`). Never choose yourself.
-5. Report the results.
+5. Report the results. For each decision the review critiqued, propose a one-line update to its **Challenged** field in `DECISIONS.md` (date, verdict, short note). Write it only after the user approves.
 
 ## Checklist
+
+A check fails only on something that matters: a step not done, failing tests, an important review finding left open, a missing decision entry, or work not committed and pushed. Minor findings and nits never fail a check on their own. List them under "Minor findings" and carry them into the next milestone's plan (D-029).
 
 1. **Steps done:** every step in the plan is done, and each step's verification passed and is recorded in the plan. The step that closes the milestone (running this skill and merging) is excluded, since it can't be done before this check.
 2. **Build and tests:** the build is clean and `/test` passes. Before any code exists, mark this "not applicable".
@@ -35,6 +37,8 @@ Go through the checklist for the milestone in `$ARGUMENTS`, or the one named by 
 |---|-------|--------|----------|
 
 Status is one of: pass | fail | accepted limitation | not applicable
+
+**Minor findings (carried to the next milestone's plan):** <one line each, or "none">
 
 **Verdict:** ready to merge | not ready (<what's missing>)
 ```
