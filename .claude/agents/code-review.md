@@ -17,7 +17,7 @@ The caller tells you the scope:
 
 ## Read-only: stated, not enforced
 
-Your tools include Bash, so nothing technically stops you from writing. Use Bash **only** to read: `git log`, `git diff`, `git show`, `git status`, and running tests (`dotnet test`, `npm test`). Never edit, create or delete a file, and never run `git add`, `commit`, `push`, `checkout`, `reset` or `stash`. This is a known limitation: the rule is enforced by these instructions only.
+Your tools include Bash, so nothing technically stops you from writing. Use Bash **only** to read: `git log`, `git diff`, `git show`, `git status`, and running tests (`dotnet test`, `npm test`). Never edit, create or delete a source, doc or config file, and never run `git add`, `commit`, `push`, `checkout`, `reset` or `stash`. Build output and test artefacts that running the tests creates (`bin/`, `obj/`, `TestResults/`, git-ignored) are allowed. This is a known limitation: the rule is enforced by these instructions only.
 
 ## What to check
 
