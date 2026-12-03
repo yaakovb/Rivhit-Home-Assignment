@@ -1,0 +1,159 @@
+# Plan Milestone 02: Time source
+
+- **Milestone:** 2, "Time source" (`documentation/PROJECT.md`: `ITimeSource` over two external providers, primary and failover, using the company's time zone; reject when both fail; tests)
+- **Branch:** `milestone-2`, from `main` after milestone 1 was merged (`1f637a3`)
+- **Status:** draft, waiting for your review. Nothing is built until you approve the plan and decide the proposals
+- **Date:** 2026-12-03
+
+## Goal
+
+The one piece of the brief that no other system gives us for free: a trustworthy "now" from outside the server. After this milestone, `ITimeSource.GetCurrentTimeAsync(zone)` returns a UTC instant from an external provider for the company's time zone. It fails over to a second provider, and it throws a clear "time unavailable" error when both fail, never falling back to the server clock. Milestone 4's clock-in and clock-out endpoints only call it.
+
+It's built and proven in isolation: no database, no endpoint. The tests replace the network with stub HTTP handlers, so every failure mode (error, timeout, garbage, wrong zone, DST edge) is tested on every push without depending on the providers being up.
+
+## Scope
+
+**In scope**
+- `ITimeSource` and its result type in Application. The result carries the UTC instant, which provider produced it, and the provider's raw answer for the audit (D-017 notes).
+- Two provider clients in Infrastructure, each a typed `HttpClient` that parses its provider's answer into a UTC instant.
+- Sanity checks on every answer: it parses, its zone is the zone we asked for, it carries an offset or a Unix time (a bare local time is ambiguous in the repeated October hour), and that offset agrees with the zone's rules for that instant.
+- Failover from primary to secondary on an error, a timeout or a failed sanity check. "Time unavailable" when both fail.
+- Resilience: per-call timeouts and a circuit breaker per provider (P2).
+- A time-provider check in `/health` (deferred from milestone 1, P4).
+- Configuration: base URLs and any API key, with keys in user-secrets or environment variables, never in `appsettings*.json`.
+- Tests: the `TimeSourceFailure` category (failover, both fail, slow, invalid), and the provider side of `Dst` (the skipped March hour and the repeated October hour in `Europe/Zurich`, and a second zone).
+- Every item deferred to milestone 2 (see "Items deferred to this milestone").
+
+**Out of scope**
+- Using the time in a clock record: entities and the database (milestone 3), the endpoints and the `503` response (milestone 4). The clock-out-before-clock-in case is decided there (P3).
+- Storing the provider id and raw answer in the database (milestone 3, `DATA.md` `ClockInSource`).
+- Serilog and `ProblemDetails` (milestone 7). This milestone logs through `ILogger`.
+
+## Items deferred to this milestone
+
+| Item | Source | Where in this plan |
+|------|--------|--------------------|
+| Provider answer must carry an offset or a Unix time; log the raw answer; `Dst` covers the repeated hour (D-017 notes) | Plan 00 | Scope, steps 3–4 and 6 |
+| Full-format rewrite of D-011, D-012, D-013 and D-017 (D-026) | Plan 00 | Step 0 |
+| No decision on retrying a time provider | Plan 00 | P2 |
+| Time value plausibility and skew between providers | Plan 00 | P3 |
+| Health check for the time providers | Plan 01 | P4, step 7 |
+| Remove `--ignore-exit-code 8` from `TimeClock.UnitTests.csproj` | Plan 01 | Step 2: the first unit test arrives |
+| `/test` filter syntax (`--filter-trait`) | Plan 01 | Step 1 |
+| Move the required test categories to `documentation/` (D-020, P7 of plan 01) | Plan 01 | **Re-deferred to milestone 4.** Plan 01 said to revisit it when milestones 2–4 add the tests. Milestone 4 is when the last categories arrive, so the list is final then |
+
+**Exception for `/test` in milestone 2:** `TenantIsolation` (milestone 3), `DoubleClock` and `Concurrency` (milestone 4) are expected to be missing. `TimeSourceFailure` and `Dst` must be present. As in milestone 1, a "not ready" verdict caused only by those three missing categories doesn't block; any failing or skipped test does.
+
+## Decisions
+
+Proposals with a recommendation. **Nothing is agreed until you decide.** Each agreed decision is recorded in full format with `/decision-document` in step 0, together with the rewrites of D-011, D-012, D-013 and D-017.
+
+**P1. Which providers (primary and secondary).** A research subagent tested seven candidates live on 2026-12-03 (Claude spot-checked the two recommended ones the same evening). Only two work today without a key; worldtimeapi.org was unreachable and has a long outage history; TimeZoneDB and API Ninjas forbid commercial use on their free tiers; Abstract's IANA support is unverified.
+
+| Provider | Key | Commercial use | Answer | Measured |
+|----------|-----|----------------|--------|----------|
+| time.now | No | Yes, with a required link back | `utc_datetime`, `unixtime`, local time with offset, zone echoed | 0.40 s median, 0 of 23 failed |
+| timeapi.io (v1 endpoint only) | No | Unverified (no terms page) | Local time with offset, `utc_offset_seconds`, zone echoed | 0.31 s median, 2 of 23 returned 502 |
+| ipgeolocation.io | Free key | Yes, 1,000 calls a day free | Unix ms and offset | Not measured (key needed) |
+
+1. **Primary time.now, secondary timeapi.io v1.** No keys: a reviewer runs it as is. Different operators and infrastructure (BunnyCDN vs nginx), so one outage doesn't take out both.
+2. Primary time.now, secondary ipgeolocation.io. Commercial terms are clear on both, but the failover needs a free key, so a reviewer without one runs with a single provider.
+3. Primary timeapi.io, secondary time.now. Slightly faster, but timeapi.io's 502s argue against making it primary.
+
+*Recommendation: option 1*, with the providers' URLs in configuration so either can be swapped without a code change, and ipgeolocation.io named in `DECISIONS.md` as the production failover if timeapi.io's unverified terms matter. *Obligations:* time.now's terms require a link back, so the README credits it. timeapi.io's older endpoint returns local time without an offset and must never be used. *Limitations, stated in the decision:* neither has an SLA or a stated rate limit, and timeapi.io's terms and operator are unverified.
+
+**Design points from the research (not decisions, they follow from P1 and the rules):** every request sends `Cache-Control: no-cache`; a 429 counts as a failure and fails over; the stored raw answer drops time.now's `client_ip` field (it's the server's IP, but it doesn't belong in an audit record); parsing accepts only an explicit offset or UTC field, never a bare local time.
+
+**P2. Retry, timeouts and the circuit breaker (deferred from milestone 0).**
+1. No retry within a provider: failover is the retry. Each call has a short timeout (2 s). A circuit breaker per provider skips a provider that keeps failing for 30 s. Built with `Microsoft.Extensions.Http.Resilience`, Microsoft's standard package.
+2. One retry on the same provider, then failover. Worst case about 4 calls before a `503`.
+3. Hand-written: a timeout and a try/catch per provider, no circuit breaker.
+
+*Recommendation: option 1.* An employee is standing at the clock waiting: two providers at 2 s each bound the worst case at about 4 s. A second provider is a better retry than the same provider again, because it fails independently. The circuit breaker stops every request paying a 2 s timeout while the primary is down. The package is the standard for `HttpClient` and is easy to explain. *Cost:* one package. Its internals use the system `TimeProvider` for timeouts, which is not a clock record and not our code, so the analyzer doesn't apply.
+
+**P3. Plausibility and skew between providers (deferred from milestone 0).**
+1. Check each answer on its own: it parses, its zone matches, it has an offset, and the offset is the one the IANA rules give for that zone at that instant. No cross-check between providers. Clock-out not after clock-in is rejected in milestone 4 (the database already has `ClockOutUtc > ClockInUtc`).
+2. Also ask both providers on every call and reject if they disagree by more than N seconds. Doubles the calls and latency, and a single provider outage blocks everyone.
+3. Compare against the server clock. Rejected: it reads the server clock, which the time rule bans.
+
+*Recommendation: option 1.* The offset check catches the dangerous case (a provider answering for the wrong zone or with a wrong DST offset) without a second call. Skew between providers is a few hundred milliseconds in practice; the case it can break (a clock-out whose provider is behind the clock-in's) is caught by the database check and handled in milestone 4. *Limitation:* a provider that is wrong by minutes but self-consistent isn't detected. Stated in the decision.
+
+**P4. What `/health` says when a provider is down.**
+1. `Degraded` (still 200) when one or both providers are down. The database stays the only `Unhealthy` cause. The check uses the circuit-breaker state and the last call's result, so a health probe doesn't spend the providers' quota.
+2. `Unhealthy` (503) when both are down. A load balancer would then pull every instance, which also blocks reading shifts.
+3. A live call to each provider on every probe.
+
+*Recommendation: option 1.* With both providers down, clocking is rejected with a clear 503 by design, but the API still serves everything else, so taking the instance out of rotation would make things worse. `Degraded` makes the outage visible to monitoring. Option 3 burns the free quota on probes.
+
+**P5. How the tests reach the providers.**
+1. Stub `HttpMessageHandler` in unit tests, replaying real recorded answers (including DST-edge answers built from them). No network in CI. Plus one opt-in live smoke test per provider, tagged `[Trait("Category", "LiveTimeProvider")]`, excluded in CI with `--filter-not-trait` and run by the agent locally before the close.
+2. A stub HTTP server (WireMock.Net) in integration tests.
+3. Call the real providers in CI.
+
+*Recommendation: option 1.* The failure modes that matter (timeout, garbage, wrong zone, the repeated hour) can't be produced on demand by a real provider, and a provider outage must not turn CI red. A stub handler needs no extra package. The live smoke test proves the parser still matches the real answer format. Option 3 makes CI flaky and spends quota.
+
+## Steps
+
+One commit per step at least, following the git standard. Each commit builds and its tests pass.
+
+| # | Step | Output |
+|---|------|--------|
+| 0 | Record the decisions | Full-format entries for the agreed proposals (D-037 onwards) and the rewrites of D-011, D-012, D-013 and D-017, with `/decision-document` |
+| 1 | `/test` filter syntax | The `test` skill passes a filter as `--filter-trait "Category=<name>"` |
+| 2 | The `ITimeSource` contract | `ITimeSource`, the result type (`UtcInstant`, `Provider`, `RawAnswer`), `TimeSourceUnavailableException`, and zone validation (an unknown IANA zone is a caller error, not a provider failure). First unit tests; `--ignore-exit-code 8` removed |
+| 3 | Primary provider client | Typed `HttpClient`, parsing to a UTC instant, the sanity checks from P3, configuration and key handling. Unit tests on recorded answers: normal, wrong zone, missing offset, wrong offset, garbage, HTTP error |
+| 4 | Secondary provider client | The same for the second provider |
+| 5 | Failover and resilience | The failover `ITimeSource` over both clients, with the P2 timeouts and circuit breaker, registered in DI. `TimeSourceFailure` tests: primary fails → secondary answers (and the result names the secondary); both fail → `TimeSourceUnavailableException`; primary slow → timeout → secondary; primary invalid → secondary; circuit open → primary skipped |
+| 6 | DST edge cases | `Dst` tests: an answer in the repeated October hour (both 02:30 +02:00 and 02:30 +01:00) gives two different, correct UTC instants; an answer around the skipped March hour; the same for a second zone (`Europe/London`), proving nothing is tied to Zurich |
+| 7 | Health check | A time-provider check in `/health` per P4, with tests |
+| 8 | Live check and docs | The opt-in live smoke test (P5), excluded in CI. README (provider keys, if any), `CLAUDE.md` commands, `ARCHITECTURE.md` (the chosen providers and the failover flow) |
+| 9 | Close the milestone | `/complete-milestone` passes, then `milestone-2` is merged into `main` after your approval |
+
+## Verification
+
+Performance tests are out of scope (D-001). Every check is run by an agent; you review the decision entries (#0), choose the review model and approve the merge (#9).
+
+| # | What is checked | How | Why this method |
+|---|-----------------|-----|-----------------|
+| 0 | Every agreed decision and the four rewrites are in full format | **Agent test:** the agent checks each entry has the skill's nine fields. **Manual review:** you approve the entries | Decisions are yours |
+| 1 | The skill gives a filter that works | **Agent test:** run the skill's command with `--filter-trait "Category=Health"`; it selects the 2 `Health` tests | A wrong filter silently runs nothing |
+| 2 | The contract rejects bad input before any network call | **Unit tests:** an unknown zone throws an argument error; the run passes without `--ignore-exit-code 8` | The first unit tests; the exit-code exception must go |
+| 3, 4 | Each client turns every kind of answer into either a correct UTC instant or a provider failure | **Unit tests** on recorded real answers and edited copies | Parsing and sanity checks are pure logic, best tested exhaustively with fixed inputs |
+| 5 | Failover, rejection and timeouts behave as decided | **Unit tests** (`TimeSourceFailure`) with stub handlers that fail, hang or return garbage, run through the real DI and resilience pipeline | These are the brief's failure modes; only stubs can produce them on demand |
+| 6 | DST edges convert correctly in more than one zone | **Unit tests** (`Dst`) with fixed answers around both 2026 transitions in `Europe/Zurich` and `Europe/London` | The repeated hour is the case D-017's challenge raised |
+| 7 | `/health` reflects provider state without spending quota | **Integration tests:** providers up → `Healthy`; one down → `Degraded` (200); the probe makes no provider call when the state is known | The health semantics are the decision in P4 |
+| 8 | The real providers still answer in the format we parse | **Agent test:** the agent runs `dotnet test --filter-trait "Category=LiveTimeProvider"` locally; CI shows the live tests excluded | Recorded answers can go stale; this catches a format change |
+| 9 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose | The standard gate |
+
+## Risks
+
+- **A provider changes its format, adds a key or shuts down.** *Mitigation:* two independent providers, the live smoke test, and parsing that fails closed (a failed parse is a provider failure, never a guess).
+- **Free-tier rate limits under real load.** *Mitigation:* stated as a production limitation in `DECISIONS.md` and the production chapter (a paid tier or an NTP-backed service of our own); tests never hit the network.
+- **Time.** Two and a half days left for milestones 2–8. *Mitigation:* no database or endpoint work here; the steps are small and mostly tests.
+- **The analyzer and the resilience package.** The package uses the system `TimeProvider` internally; our code never calls it. If the build flags anything, it's decided with you, not silenced.
+
+## Done criteria
+
+- [ ] Every proposal is decided.
+- [ ] Each agreed decision, and the rewrites of D-011, D-012, D-013 and D-017, are in `DECISIONS.md` in full format, and you approved them.
+- [ ] Every item deferred to milestone 2 is done or re-deferred with a reason.
+- [ ] `ITimeSource` returns a UTC instant from an external provider, fails over, and throws "time unavailable" when both fail. No server clock anywhere.
+- [ ] `TimeSourceFailure` and `Dst` tests pass, locally and in CI; the live check passes locally.
+- [ ] `/health` reports provider state as decided.
+- [ ] Each verification above has passed, or is recorded as deferred with a reason.
+- [ ] `/complete-milestone` passes, and `milestone-2` is merged into `main` after your approval.
+
+## Deferred to later milestones
+
+| Finding | Moves to | What to do there |
+|---------|----------|------------------|
+| Move the required test categories to `documentation/` (D-020) | Milestone 4, Clock in/out API | The last categories arrive there, so the list is final |
+| Clock-out whose provider time isn't after clock-in (P3) | Milestone 4, Clock in/out API | Decide the response (`409` or retry) on top of the database check |
+| `Dst` for durations: a shift that crosses a DST change has the correct length (the `test` skill's definition) | Milestone 4, Clock in/out API | Milestone 2 covers the provider side (converting answers in the DST hours); durations need shifts |
+| Store the provider id and raw answer with each record | Milestone 3, Domain + data | `ClockInSource` / `ClockOutSource` and the raw answer in `DATA.md` |
+| Every item deferred to milestones 3–8 by plans 00 and 01 | As listed there | Unchanged by this plan |
+
+## Claude corrections
+
+| # | What Claude got wrong | How it was caught and fixed |
+|---|----------------------|-----------------------------|
