@@ -1,0 +1,9 @@
+# One line ending everywhere: LF in the repo and in every working copy, whatever
+# each machine's core.autocrlf says. Keeps Windows and the Linux CI identical.
+* text=auto eol=lf
+
+# Binary files: never touch their bytes.
+*.docx binary
+*.png  binary
+*.jpg  binary
+*.ico  binary
