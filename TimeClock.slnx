@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TimeClock.Api/TimeClock.Api.csproj" />
+    <Project Path="src/TimeClock.Application/TimeClock.Application.csproj" />
+    <Project Path="src/TimeClock.Domain/TimeClock.Domain.csproj" />
+    <Project Path="src/TimeClock.Infrastructure/TimeClock.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TimeClock.IntegrationTests/TimeClock.IntegrationTests.csproj" />
+    <Project Path="tests/TimeClock.UnitTests/TimeClock.UnitTests.csproj" />
+  </Folder>
+</Solution>
