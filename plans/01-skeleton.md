@@ -182,4 +182,8 @@ Performance tests are out of scope (D-001).
 
 ## Claude corrections
 
-None yet. Logged here as they happen.
+| # | What Claude got wrong | How it was caught and fixed |
+|---|----------------------|-----------------------------|
+| 1 | Started planning milestone 1 from `main` without finding the handover. Reported "no `milestone-1` branch, milestone 1 is next" without noticing the unmerged `milestone-0-review-fixes` branch, which held the milestone 0 review fixes and `.claude/handover.md` | The user said there should be a handover from the other agent. Claude stopped and reverted (deleted its local branch, nothing pushed), read the handover, merged the review fixes at the user's request, and wrote this plan from the handover |
+| 2 | The milestone 1 exception for `/test` excused a "not ready" verdict without saying that tests outside the required categories must still pass. The `/health` tests had no category, so the expected `/test` output wasn't defined, and verification 7 didn't say CI runs the tests | The user specified it: the `/health` tests are tagged `Health`, verification 6 states the exact `/test` result, verification 7 checks CI runs the same tests, and the exception excuses only missing required categories (commit `741a412`) |
+| 3 | Wrote most verifications as manual tests for the user (builds, Docker, the rule-loading session, CI, the README run), although an agent can run all of them. That would have spent the user's time on checks that need no judgment | The user moved every check to agents and kept manual review only for their own judgments: approving decisions, choosing agent models, approving the merge (commit `f32cc64`) |
