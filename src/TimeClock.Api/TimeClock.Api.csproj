@@ -1,4 +1,9 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <!-- The local connection string lives in user-secrets, never in appsettings*.json. -->
+    <UserSecretsId>2064ef19-e115-4520-8f10-ea29e28925dc</UserSecretsId>
+  </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\TimeClock.Application\TimeClock.Application.csproj" />
