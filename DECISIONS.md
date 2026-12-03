@@ -81,7 +81,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Every machine building the code (the user's machine, CI) needs the .NET 10 SDK. We get the current defaults, such as `.slnx` solution files.
 - **Edge cases:** A newer SDK patch on a developer machine is allowed by the `global.json` roll-forward, so a patch release doesn't break the build.
 - **Not doing / limitations:** No multi-targeting. Libraries that lag behind .NET 10 would have to be replaced, not worked around.
-- **Challenged:** Not challenged yet. Proposed in the milestone 1 plan (P1) and approved by the user.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep.
 
 ## D-031: Enforce the time rule at build time with a banned-API analyzer and a CI SQL check
 
@@ -96,7 +96,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Any non-test code that needs the current time must go through `ITimeSource` or an explicit, commented `#pragma`. The rule is now checked on every build, locally and in CI. Scope widened at the milestone 1 close (code review): the analyzer applies to every project except the test projects, so a new project anywhere fails closed, and the CI search covers every `.cs` and `.sql` file outside `tests/`. It's wired in `Directory.Build.targets`, so a project file can't remove it with `NoWarn`.
 - **Edge cases:** Test projects aren't covered, because tests build fixed instants and never write a real clock record. A non-record need for the current time (JWT expiry, rate limiting) is decided in the milestone that needs it, as an explicit `#pragma`. Framework code isn't analyzed.
 - **Not doing / limitations:** The analyzer catches direct calls only, not reflection or a time passed in from outside; the review still covers those. The SQL check is a text search, so it can be fooled by unusual formatting, and its case-insensitive whole-word match also flags a C# name such as `GetDate()` (a false positive; rename it). An `.editorconfig` severity or `[SuppressMessage]` can still silence RS0030; the review and `complete-mvp` search for those.
-- **Challenged:** Not challenged yet. Proposed in the milestone 1 plan (P2) and approved by the user.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes. Ban `TimeProvider.GetUtcNow` and `GetLocalNow` (done); make the analyzer's scope fail closed (done: every project except tests); treat any RS0030 suppression as a review finding (done); the grep can flag C# names like `GetDate()` (noted under limitations).
 
 ## D-032: Integration tests run against SQL Server in Testcontainers
 
@@ -111,7 +111,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Docker must be running wherever the tests run. GitHub's Ubuntu runners have it. The first run pulls the SQL Server image (about 1.5 GB).
 - **Edge cases:** If Docker isn't running, `/test` reports an environment problem, not test failures. SQL Server images are x64 only, so on Apple Silicon they run under emulation, more slowly.
 - **Not doing / limitations:** No in-memory test database, even for speed. Integration tests are slower than unit tests; logic that doesn't need the database is tested with unit tests.
-- **Challenged:** Not challenged yet. Proposed in the milestone 1 plan (P3) and approved by the user.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes. Pin the SQL Server image tag before milestone 4; the `Concurrency` and `DoubleClock` tests each use their own database.
 
 ## D-033: Minimal APIs, grouped per feature
 
@@ -125,7 +125,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Endpoints are thin functions that call application services, as `backend-standards` requires. Validation and authorization are attached per group or per endpoint.
 - **Edge cases:** Shared behaviour (authorization, rate limiting, the tenant) is attached to the route group, so a new endpoint in the group can't miss it.
 - **Not doing / limitations:** No controllers or MVC filters. If the API grew a lot, endpoint files would need a clear per-feature structure to stay readable.
-- **Challenged:** Not challenged yet. Proposed in the milestone 1 plan (P4) and approved by the user.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep. Check in milestone 4 that auth and the tenant are attached to the `MapGroup`.
 
 ## D-034: xUnit v3 with Shouldly for tests
 
@@ -141,7 +141,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** One more test dependency. Tests read as `result.ShouldBe(expected)`.
 - **Edge cases:** Required categories are still marked with `[Trait("Category", "<name>")]`, unchanged.
 - **Not doing / limitations:** No FluentAssertions, because of its commercial licence.
-- **Challenged:** Not challenged yet. Proposed in the milestone 1 plan (P5) and decided by the user.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep.
 
 ## D-035: Shared build settings and central package versions
 
@@ -155,7 +155,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Project files stay short. Adding a package means adding its version to `Directory.Packages.props`.
 - **Edge cases:** The test projects (names ending in `Tests`) are the only ones exempt from the analyzer. An `.editorconfig` can still lower a diagnostic's severity; the review checks for that.
 - **Not doing / limitations:** No per-project version overrides unless there's a stated reason.
-- **Challenged:** Not challenged yet. Proposed in the milestone 1 plan (P6) and approved by the user.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes. A `.csproj` could override the props, so the enforcement moved to `Directory.Build.targets` (done).
 
 ## D-036: A frontend rule, and the security rule covering config files
 
@@ -169,4 +169,4 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Three scoped rules instead of two. `CLAUDE.md` and `AI_DEVELOPMENT_GUIDE.md` list the new rule.
 - **Edge cases:** The frontend rule covers display too: times are shown in the company's zone (D-018), never the browser's.
 - **Not doing / limitations:** No frontend linting for the time rule; the browser has no analyzer equivalent in this milestone.
-- **Challenged:** Not challenged yet. Proposed in the milestone 1 plan (P8) and approved by the user after a plain-language explanation.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep.
