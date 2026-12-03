@@ -2,7 +2,7 @@
 
 - **Milestone:** MVP 0, "Setup" (milestone 0 in `documentation/PROJECT.md`: repo, docs, `CLAUDE.md`, AI development guide)
 - **Branch:** `mvp-0`
-- **Status:** in progress. Steps 1–5 and 7 done, step 6 cancelled (D-026)
+- **Status:** in progress. Steps 1–5, 7 and 8 done, step 6 cancelled (D-026). Step 9 left
 - **Date:** 2026-12-02
 
 ## Goal
@@ -47,7 +47,7 @@ These are made in this milestone, and each has an entry in `DECISIONS.md`: decis
 2. **Read-only agents (agreed, revised in step 5).** Both agents get Read, Grep, Glob and Bash, so they can run `git log`, `git diff` and the tests themselves. Read-only is **stated in each agent's instructions, not enforced**: Bash can't be limited to specific commands in an agent's `tools:` list, so an agent could still write. Alternatives rejected: no Bash (the caller would pass in the diff and the log), project deny rules in `.claude/settings.json` (they also block the main session and can't cover every way to write), and a per-agent allowlist hook (an extra script to maintain). Known limitation.
 3. **What `CLAUDE.md` contains (agreed, built in step 1).** `CLAUDE.md` usually also lists the project's commands, such as how to build, run and test (`dotnet build`, `dotnet test`), so Claude doesn't have to guess them. There's no code yet, so there are no commands to list. In MVP 0 it holds a short project summary, the hard time rule, the two general rules (plan and git), a 5-line workflow summary and links to the docs. The commands section is added in MVP 1, when the solution exists.
 4. **Plan header format (agreed).** Plan files are named `plans/NN-short-name.md` with no milestone prefix, since the number already identifies the milestone. Inside, the title is `Plan MVP NN: <name>`. Added to `plan-standard` in the guide.
-5. **Workflow enforcement** (the open item in `DECISIONS.md`). Settled in step 8.
+5. **Workflow enforcement (agreed in step 8, D-027).** CI only: a GitHub Actions run builds and tests every push, set up in MVP 1. No hooks or analyzers forcing workflow steps.
 6. **Test categories stay in the `test` skill (agreed, D-020).** The list of required test categories is development content and probably belongs in `documentation/`, but moving it now adds a document to maintain before any test exists. Kept in the skill to avoid scope creep. Recorded in full format, since `decision-document` now exists.
 7. **The user chooses each agent run's model (agreed).** Before every agent run, Claude asks whether to use Claude Fable 5.2 or Opus 5.5. Fable is more capable but isn't in the user's plan; it can be paid for separately, and the user decides each time whether it's worth it. For `code-review`, Claude recommends a model based on the milestone and its scope, but never chooses. The agent files default to Opus 5.5 (`model: opus`, default effort), and the choice is passed as the model when the agent runs. The rule is in `CLAUDE.md` ("Agent model") and in `complete-milestone`. Alternatives: always Opus (no extra cost, but weaker reviews where they matter most), or always Fable (best reviews, paid on every run). A faster model such as Sonnet would review less thoroughly.
 8. **Ship the product before polishing the process (agreed after step 5, D-026).** The `grade-me` baseline scored 2 of 5: strong process, no code with 2.5 days left. So the devil's advocate is dropped as a workflow step, the `code-review` agent critiques each milestone's decisions instead, and `/devil-advocate` stays available on request. The full-format rewrite of `DECISIONS.md` moves to MVP 8. Steps 6 and 7 change accordingly.
@@ -63,7 +63,7 @@ These are made in this milestone, and each has an entry in `DECISIONS.md`: decis
 | 5 | Write the agents | `.claude/agents/code-review.md`, `.claude/agents/grade-me.md` |
 | 6 | ~~Run devil's advocate on D-001 to D-020 and on plan decisions 1–4 and 7~~ **Cancelled (D-026).** The `code-review` run in step 9 critiques the decisions instead | — |
 | 7 | Record plan decisions 1–4, 7 and 8 as short entries D-021 to D-026, and replace the old suffixed names (`test-skill`, `grade-me-agent`…) everywhere in `DECISIONS.md`. *Originally* also a full-format rewrite of D-002 to D-019, moved to MVP 8 (D-026) | `DECISIONS.md` with an entry for every decision and the current names |
-| 8 | Decide workflow enforcement | A new entry in `DECISIONS.md`. Any agreed enforcement work is added to the MVP 1 plan |
+| 8 | Decide workflow enforcement | D-027 in `DECISIONS.md`: CI only. The CI work is in the deferred table for MVP 1 |
 | 9 | Close the milestone | `complete-milestone` passes, then merge `mvp-0` into `main` after your approval |
 
 One commit per step at least, following the git standard. Steps 1–5 are committed per file group, so the history shows each tool being added.
@@ -101,7 +101,7 @@ Performance tests are out of scope (D-001). Unit and integration tests don't app
 - [ ] `CLAUDE.md`, the hardened `.gitignore`, 2 rules, 5 skills and 2 agents exist, each reviewed by you.
 - [ ] Each verification in the table above has passed, or is recorded as deferred with a reason.
 - [ ] Every decision in this plan has an entry in `DECISIONS.md` (D-020 to D-026), with the current tool names. The full-format rewrite is in MVP 8 (D-026).
-- [ ] The workflow-enforcement decision is recorded.
+- [x] The workflow-enforcement decision is recorded (D-027).
 - [ ] `AI_DEVELOPMENT_GUIDE.md` matches what was built, including the final names.
 - [ ] `complete-milestone` passes, and `mvp-0` is merged into `main` after your approval.
 
@@ -117,6 +117,8 @@ Findings from the step 5 `code-review` run that belong to a later milestone. Eac
 | No rule loads for `web/**`, `docker-compose*.yml` or `launchSettings.json` | MVP 1, Skeleton | Extend the rules' `paths:` to cover them, so the browser-clock ban, CORS, token storage and the SQL Server SA password are covered |
 | The `test` skill checks "SQL Server running" | MVP 1, Skeleton | With Testcontainers, check that Docker is running instead |
 | Isolated `appsettings*.json` rule-loading check | MVP 1, Skeleton | See Verification, step 3 |
+| CI build and test (D-027) | MVP 1, Skeleton | A GitHub Actions workflow that builds the solution and runs the tests on every push |
+| Tenant isolation relies only on EF global query filters (`grade-me` baseline) | MVP 3, Domain + data | Filters can be skipped with `IgnoreQueryFilters()` or raw SQL, and don't apply to inserts. Decide on a second layer, such as a `SaveChanges` check that sets and verifies `CompanyId`, or SQL Server row-level security, and cover cross-tenant writes in the `TenantIsolation` tests |
 | Full-format rewrite of every `DECISIONS.md` entry | MVP 8, Docs & submission | Rewrite D-002 to D-026 with `/decision-document` (D-026) |
 
 ## Claude corrections
