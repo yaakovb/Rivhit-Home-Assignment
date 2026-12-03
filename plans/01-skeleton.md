@@ -2,7 +2,7 @@
 
 - **Milestone:** 1, "Skeleton" (`documentation/PROJECT.md`: solution structure, Docker SQL Server, EF Core, health check, CI build)
 - **Branch:** `milestone-1`, from `main` after the milestone 0 review fixes were merged
-- **Status:** draft, waiting for your review. Nothing is built until you approve the plan and decide the proposals below
+- **Status:** proposals decided (2026-12-03). Next: step 0, recording the decisions, after your go-ahead
 - **Date:** 2026-12-03
 
 ## Goal
@@ -43,7 +43,7 @@ From the "Deferred to later milestones" table in `plans/00-setup.md`. Each is in
 | Rule paths for `web/**`, `docker-compose*.yml`, `launchSettings.json` | P8, step 1 |
 | `/test` checks "SQL Server running" instead of Docker | Step 1 |
 | `/test` fails while required test categories are missing | Exception below |
-| D-020's trigger has fired: move the test categories to `documentation/` | P7, step 1 |
+| D-020's trigger has fired: move the test categories to `documentation/` | Re-deferred (P7): you decided to keep the list in the `test` skill for milestone 1 and revisit it in a later milestone. See "Deferred to later milestones" |
 | Agents run tests but are told never to create a file | Step 1 |
 | Isolated `appsettings*.json` rule-loading check | Verification 5a |
 | `CLAUDE.md` commands (D-023) | Step 8 |
@@ -53,16 +53,16 @@ From the "Deferred to later milestones" table in `plans/00-setup.md`. Each is in
 
 ## Decisions
 
-All **(proposal)**: none is agreed until you approve it. Each approved proposal is recorded in full format with `/decision-document` (D-030 onwards) in step 0, before the code it shapes.
+Written as proposals with a recommendation, then decided by you on 2026-12-03. Each **agreed** decision that adds something new is recorded in full format with `/decision-document` (D-030 onwards) in step 0, before the code it shapes. P7 keeps an existing decision (D-020), so it gets no new entry; only D-020's "Challenged" line is updated.
 
-**P1. .NET version (proposal).**
+**P1. .NET version (agreed).** **Decided: .NET 10, as recommended.**
 1. .NET 10 (LTS, supported until November 2028).
 2. .NET 8 (LTS). Its support ended in November 2026, so a new product would start on an unsupported runtime.
 3. .NET 9 (STS). Also out of support since November 2026.
 
 *Recommendation: .NET 10.* It's the only supported version today. A `global.json` pins the SDK feature band, so CI and your machine build with the same SDK.
 
-**P2. Enforcing the time rule at build time (proposal).**
+**P2. Enforcing the time rule at build time (agreed).** **Decided: option 1, as recommended.**
 1. `Microsoft.CodeAnalysis.BannedApiAnalyzers` in every `src/` project, with a `BannedSymbols.txt` (`DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `TimeProvider.System`), and warnings as errors. Plus a CI step that fails if `src/` contains a SQL clock function (`SYSUTCDATETIME`, `GETUTCDATE`, `GETDATE`, `SYSDATETIME`, `CURRENT_TIMESTAMP`), because the analyzer can't see SQL in migrations or `HasDefaultValueSql`.
 2. Analyzer only, with no SQL check.
 3. No tooling. Rely on the rule and on `code-review` (the current state).
@@ -71,7 +71,7 @@ All **(proposal)**: none is agreed until you approve it. Each approved proposal 
 *Edge cases:* the test projects aren't covered, because tests build fixed instants and never write a real clock record. Where `src/` legitimately needs the current time for something that isn't a clock record (for example JWT expiry in milestone 5), that's an explicit `#pragma` with a comment, decided in that milestone, never a quiet exception. Framework code (ASP.NET Core, EF Core) isn't analyzed, which is expected.
 *Limitation:* the analyzer catches direct calls, not reflection or a time passed in from outside. The review still checks those.
 
-**P3. Database for integration tests (proposal).**
+**P3. Database for integration tests (agreed).** **Decided: Testcontainers, as recommended.**
 1. Testcontainers (`Testcontainers.MsSql`): each test run starts its own SQL Server container, the same way locally and in CI.
 2. A shared SQL Server: `docker-compose` locally and a service container in CI.
 3. SQLite or the EF in-memory provider.
@@ -79,13 +79,13 @@ All **(proposal)**: none is agreed until you approve it. Each approved proposal 
 *Recommendation: Testcontainers*, as `ARCHITECTURE.md` already proposes. One setup for local and CI, no state left between runs, and nothing to start by hand. Option 3 is rejected: it doesn't enforce filtered unique indexes, `rowversion` or SQL Server's behaviour under concurrency, which are exactly what the `Concurrency` and `DoubleClock` tests must prove.
 *Cost:* Docker must be running, and the SQL Server image (about 1.5 GB) is pulled on the first run. SQL Server images are x64 only, so on an Apple Silicon Mac they run under emulation, more slowly.
 
-**P4. API style (proposal).**
+**P4. API style (agreed).** **Decided: Minimal APIs, as recommended.**
 1. Minimal APIs, grouped per feature (`MapGroup("/api/shifts")`).
 2. MVC controllers.
 
 *Recommendation: Minimal APIs.* The API is small (about six endpoints), less code is easier to explain and change live, and it's the current default for new ASP.NET Core APIs. Controllers would only pay off with many endpoints sharing filters. Both keep endpoints thin, as `backend-standards` requires.
 
-**P5. Test libraries (proposal).**
+**P5. Test libraries (agreed).** **Decided: option 3, xUnit v3 with Shouldly** (against the recommendation). Shouldly gives clearer failure messages for one extra, free package; the xUnit traits the `test` skill relies on are unchanged.
 1. xUnit v3 with its built-in `Assert`.
 2. xUnit v3 with FluentAssertions. Version 8 needs a paid licence for commercial use, which a product sold as SaaS is.
 3. xUnit v3 with Shouldly.
@@ -93,19 +93,19 @@ All **(proposal)**: none is agreed until you approve it. Each approved proposal 
 
 *Recommendation: option 1.* The `test` skill already relies on xUnit traits (`[Trait("Category", …)]`), and the built-in asserts are enough for this size. One dependency fewer to explain.
 
-**P6. Build settings and package versions (proposal).**
+**P6. Build settings and package versions (agreed).** **Decided: option 1, as recommended.**
 1. `Directory.Build.props` (target framework, `Nullable`, `ImplicitUsings`, `TreatWarningsAsErrors`, the analyzer from P2) and `Directory.Packages.props` (central package versions), at the repo root.
 2. Settings repeated in each `.csproj`.
 
 *Recommendation: option 1.* Six projects share the same settings. One place to change a version, and no project can quietly drop the analyzer or warnings as errors.
 
-**P7. Where the required test categories live (proposal, revises D-020).**
+**P7. Where the required test categories live (agreed: unchanged).** **Decided: option 2, keep the list in the `test` skill for milestone 1** (against the recommendation), and revisit it in a later milestone. D-020 stays; its "Challenged" line is updated to say the move was considered and postponed. The drift risk is accepted for now and re-deferred.
 1. Move the list from the `test` skill to `documentation/TESTING.md`. The skill, `code-review` and `complete-mvp` point to it.
 2. Keep it in the skill (D-020 as it is).
 
 *Recommendation: option 1.* D-020's own trigger has fired: the list is now referenced from the skill, `code-review`, `complete-mvp` and plan 00 (fifth closing review). Milestones 2–4 are about to write the tests, so this is the last cheap moment to move it. D-020 is rewritten in full format with the new decision.
 
-**P8. Rules for the frontend and config files (proposal).**
+**P8. Rules for the frontend and config files (agreed).** **Decided: option 1, as recommended**, after a plain-language explanation (you said frontend isn't your area; the rule mainly restates the time rule for the browser).
 1. A new short `.claude/rules/frontend-standards.md`, scoped to `web/**`: no browser clock in any request, no timestamp sent to the API, display in the company's zone (D-018), token storage. Add `docker-compose*.yml`, `**/launchSettings.json` and `.env.example` to `security-standards`' `paths:`.
 2. Only extend the `paths:` of the two existing rules to cover `web/**` as well.
 
@@ -119,8 +119,8 @@ One commit per step at least, following the git standard. Each commit builds and
 
 | # | Step | Output |
 |---|------|--------|
-| 0 | Record the approved proposals | One full-format entry per approved proposal in `DECISIONS.md` (D-030 onwards), written with `/decision-document`. D-020 rewritten if P7 is approved. This plan's Decisions section updated from "proposal" to "agreed" |
-| 1 | Workflow fixes deferred from milestone 0 | Banned-clock list completed (`DateTime.Today`, `TimeProvider.System`, SQL clock functions) in `backend-standards`, `CLAUDE.md`, `code-review` and `complete-mvp`. `/test` checks that Docker is running. Both agents allow build output and test artefacts. Test categories moved (P7). Frontend rule and rule paths (P8). One commit per item group |
+| 0 | Record the decisions | Full-format entries in `DECISIONS.md` for P1–P6 and P8 (D-030 onwards), written with `/decision-document`. D-020's "Challenged" line updated for P7 |
+| 1 | Workflow fixes deferred from milestone 0 | Banned-clock list completed (`DateTime.Today`, `TimeProvider.System`, SQL clock functions) in `backend-standards`, `CLAUDE.md`, `code-review` and `complete-mvp`. `/test` checks that Docker is running. Both agents allow build output and test artefacts. Frontend rule and rule paths (P8). One commit per item group |
 | 2 | Solution scaffold | `global.json`, `Directory.Build.props`, `Directory.Packages.props`, `TimeClock.slnx`, the four `src/` projects with references as in `ARCHITECTURE.md` (Api → Application, Infrastructure; Infrastructure → Application; Application → Domain), the two test projects. `dotnet build` passes with no warnings |
 | 3 | Time-rule analyzer | `BannedApiAnalyzers` and `BannedSymbols.txt` wired through `Directory.Build.props` for `src/` only (P2) |
 | 4 | Local SQL Server | `docker-compose.yml` with SQL Server 2022, the SA password read from a git-ignored `.env`, a committed `.env.example`. The API's connection string comes from user-secrets or an environment variable, never from `appsettings*.json` |
@@ -136,8 +136,8 @@ Performance tests are out of scope (D-001).
 
 | # | What is checked | How | Why this method |
 |---|-----------------|-----|-----------------|
-| 0 | Every approved proposal has a full-format entry, and `/decision-document` produces the standard format (verification 4b from milestone 0) | **Manual test:** run `/decision-document` for each entry and compare it with the format in the skill. **Manual review:** you read and approve each entry | The skill has never been run for real. A decision is yours to approve |
-| 1 | The workflow fixes are complete and consistent | **Manual test:** search the repo for each banned name; every list (`backend-standards`, `CLAUDE.md`, `code-review`, `complete-mvp`) has the same entries. Search for the test category names: they're defined only in `documentation/TESTING.md`, and the other files link to it. **Manual review:** you read the diff | Inconsistent lists were the main finding of milestone 0's reviews. A search proves consistency; the wording is a judgment call |
+| 0 | Every agreed decision has a full-format entry, and `/decision-document` produces the standard format (verification 4b from milestone 0) | **Manual test:** run `/decision-document` for each entry and compare it with the format in the skill. **Manual review:** you read and approve each entry | The skill has never been run for real. A decision is yours to approve |
+| 1 | The workflow fixes are complete and consistent | **Manual test:** search the repo for each banned name; every list (`backend-standards`, `CLAUDE.md`, `code-review`, `complete-mvp`) has the same entries. **Manual review:** you read the diff | Inconsistent lists were the main finding of milestone 0's reviews. A search proves consistency; the wording is a judgment call |
 | 2 | The solution builds cleanly with the intended structure | **Manual test:** `dotnet build` with no warnings. `dotnet list reference` per project matches the dependency direction in step 2 (Domain references nothing) | The build is the check. The reference list proves the layering, which the compiler doesn't |
 | 3 | The analyzer blocks the server clock in `src/` and doesn't touch the tests | **Manual test:** add `DateTime.UtcNow` to a `src/` file: the build fails with `RS0030`. Add each other banned symbol in turn: same result. Add one to a test project: the build passes. Revert, not committed. **Agent review:** CI (step 7) builds with the same settings | A deliberate violation is the only way to prove the analyzer is active, not just installed |
 | 4 | The database runs locally without a secret in the repo | **Manual test:** `docker compose up -d` with a `.env` copied from `.env.example`; the container becomes healthy. `git check-ignore .env` names the rule; `git grep` finds no password | Proves both that it works and that the secret stays out of git |
@@ -158,7 +158,8 @@ Performance tests are out of scope (D-001).
 
 ## Done criteria
 
-- [ ] Every proposal is decided, and each approved one has a full-format entry in `DECISIONS.md`.
+- [x] Every proposal is decided (2026-12-03).
+- [ ] Each agreed decision has a full-format entry in `DECISIONS.md`, and D-020's "Challenged" line is updated.
 - [ ] Every item deferred to milestone 1 is done or re-deferred with a reason.
 - [ ] The solution builds with no warnings, and the analyzer is proven to block the server clock.
 - [ ] `/health` integration tests pass against a real SQL Server, locally and in CI.
@@ -174,6 +175,7 @@ Performance tests are out of scope (D-001).
 | Health check for the time providers | Milestone 2, Time source | Add it to `/health` once `ITimeSource` exists. Decide whether a provider being down makes the API unhealthy or only degraded |
 | Current time for non-record uses (JWT expiry, rate limiting) | Milestone 5, Auth | Decide how `src/` gets the current time where the analyzer bans it (P2 edge cases) |
 | Frontend in CI | Milestone 6, Frontend | Add the `web/` build and tests to the CI workflow |
+| Move the required test categories to `documentation/` (D-020, P7) | A later milestone, at the latest milestone 8 | You kept the list in the `test` skill for milestone 1. Revisit when milestones 2–4 add the tests; until then the copies in `code-review`, `complete-mvp` and plan 00 can drift |
 | Every item deferred to milestones 2–8 by `plans/00-setup.md` | As listed there | Unchanged by this plan |
 
 ## Claude corrections
