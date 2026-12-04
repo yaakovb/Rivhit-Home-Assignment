@@ -49,7 +49,7 @@ public sealed class TimeClockDbContext(DbContextOptions<TimeClockDbContext> opti
     /// A new tenant-owned entity without a filter would leak across companies, so building the
     /// model fails instead.
     /// </summary>
-    internal static void RequireTenantFilters(IMutableModel model)
+    public static void RequireTenantFilters(IMutableModel model)
     {
         foreach (var entity in model.GetEntityTypes())
         {

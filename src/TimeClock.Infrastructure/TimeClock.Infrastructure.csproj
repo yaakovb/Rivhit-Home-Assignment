@@ -8,11 +8,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The unit tests check the tenant-filter guard on TimeClockDbContext directly. -->
-    <InternalsVisibleTo Include="TimeClock.UnitTests" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\TimeClock.Application\TimeClock.Application.csproj" />
   </ItemGroup>
 
