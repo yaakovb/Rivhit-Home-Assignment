@@ -1,0 +1,155 @@
+# Plan Milestone 04: Clock in/out API
+
+- **Milestone:** 4, "Clock in/out API" (`documentation/PROJECT.md`: endpoints, validation, idempotency, concurrency safety)
+- **Branch:** `milestone-4`, from `main` after milestone 3 was merged (`a22d8f3`)
+- **Status:** proposals P1–P7 waiting for your decisions; no step started
+- **Date:** 2026-12-04
+
+## Goal
+
+The brief's core feature, end to end on the server: an employee clocks in and out over HTTP, and every time comes from `ITimeSource` for the company's zone. After this milestone, `POST /api/shifts/clock-in`, `POST /api/shifts/clock-out` and `GET /api/shifts/current` work against the real database. A double click gets `409`, two devices racing can't open two shifts, a provider outage gets `503` and writes nothing, and every shift change is saved together with its audit entry.
+
+Login and roles come in milestone 5. Until then the caller is identified by a stand-in that only exists in Development and tests (P1), behind the same abstraction milestone 5 fills from the token.
+
+## Scope
+
+**In scope**
+- The three endpoints above (D-016: two explicit endpoints, one `current` query), plus `GET /api/shifts` for the caller's own shifts with their durations, which the UI needs in milestone 6.
+- A clock service in Application: identify the employee, check they're active (P5), get the time from `ITimeSource` for the company's zone, then save the shift change and its audit entry atomically (deferred from milestone 3).
+- Errors as `ProblemDetails`: `409` for a double clock or a lost race, `503` when the time source fails, `404`/`403` where they apply (backend standards).
+- The forgotten clock-out flag (D-014, P4) on the shift responses.
+- Tests: the last two required categories, `DoubleClock` and `Concurrency`; `Dst` for durations; `TimeSourceFailure` through the endpoint; `TenantIsolation` through the endpoint.
+- Full-format rewrites of D-014, D-015 and D-016 (D-026).
+- Every item deferred to milestone 4 (see "Items deferred to this milestone").
+
+**Out of scope**
+- Login, tokens, roles and the admin views (all shifts of the company, the list of forgotten clock-outs): milestone 5.
+- The React UI: milestone 6.
+- Serilog, rate limiting and a global exception handler: milestone 7.
+
+## Items deferred to this milestone
+
+| Item | Source | Where in this plan |
+|------|--------|--------------------|
+| `Idempotency-Key` vs `409` on a double click (ARCHITECTURE vs D-016) | Plan 00 | P2 |
+| Full-format rewrite of D-014, D-015, D-016 (D-026) | Plan 00 | Step 0 |
+| A forgotten clock-out can't be corrected; whether it needs a required test category | Plan 00 | P4, P6 |
+| Pin the SQL Server image to a CU tag in `docker-compose.yml` and the Testcontainers fixture | Plan 01 | Step 1 |
+| Auth and the tenant are attached to the `MapGroup` (D-033) | Plan 01 | Step 3 (the group carries the caller requirement, P1) |
+| Move the required test categories to `documentation/` (D-020) | Plan 02 | P7, step 6 |
+| Clock-out whose provider time isn't after clock-in | Plan 02 | P3 |
+| `Dst` for durations: a shift across a DST change has the right length | Plan 02 | Step 5 |
+| Save a new shift and its audit entry atomically | Plan 03 | Step 2 |
+| No test that a database lost after startup makes `/health` `Unhealthy` | Plan 03 | Step 1 |
+| No test for the startup check that every tenant-owned entity has a filter | Plan 03 | Step 1 |
+| The duplicate-email test accepts any `DbUpdateException` | Plan 03 | Step 1 |
+
+**`/test` in milestone 4:** every required category must be present (`TenantIsolation`, `TimeSourceFailure`, `Dst`, `DoubleClock`, `Concurrency`). No exception any more.
+
+## Decisions
+
+Proposals with a recommendation. **Nothing is agreed until you decide.** Each agreed decision is recorded in full format with `/decision-document` in step 0, together with the rewrites of D-014, D-015 and D-016.
+
+**P1. Who is calling, before there's a login.**
+1. **A stand-in authentication scheme for Development and tests only:** a header names the employee (`X-Employee-Id`), the scheme looks the employee up and sets `ITenantContext` and an `ICurrentEmployee`. It's registered only when the environment is Development or Testing, so it can't exist in production. Milestone 5 replaces it with JWT, and the endpoints don't change.
+2. Swap milestones 4 and 5: build login first, then the clock endpoints on real tokens.
+3. Build milestones 4 and 5 together.
+
+*Recommendation: option 1.* The clock logic, its concurrency and its failure modes are the graded core, and option 1 gets them built and tested first without waiting on auth. The endpoints already require an authenticated caller, so milestone 5 only swaps the scheme. Options 2 and 3 put the riskier work later.
+*Risk:* a header that names any employee is a hole if it ever ran in production. *Mitigation:* registered only for Development and Testing, and an integration test proves the header is ignored in Production.
+
+**P2. A double click: `Idempotency-Key` or `409`** (plan 00; ARCHITECTURE mentions the key, D-016 says `409`).
+1. **No idempotency key. The second request gets `409` with the current state** ("already clocked in at 08:02"), and the UI refreshes. The database index makes it safe under races.
+2. An `Idempotency-Key` header: a repeat with the same key replays the first response; keys kept 24 h in a table.
+
+*Recommendation: option 1.* The two explicit endpoints already make a double click harmless: the second clock-in can't open a second shift, and it never turns into a clock-out (D-016). A replay store adds a table, a cleanup job and its own race to explain. Option 2 is a production-chapter item for flaky mobile networks.
+
+**P3. The provider's clock-out time isn't after the clock-in** (plan 02, P3). It can happen with skew between provider answers, or a clock-out within the same instant.
+1. **Reject with `503` ("time source returned an inconsistent time, try again"), write nothing.** The check constraint stays as the last guard.
+2. Reject with `409`.
+3. Ask the provider once more, then reject.
+
+*Recommendation: option 1.* It's a time-source problem, not a state conflict, and the employee's correct action is the same as for an outage: try again. Option 3 adds a second call for a case that should almost never happen with one provider.
+
+**P4. When an open shift counts as a forgotten clock-out (D-014).**
+1. **Open longer than 12 hours.** The shift responses carry `isOverdue: true`, and milestone 5's admin view lists them. The threshold is a setting (`Shifts:OverdueAfter`), the same for every company.
+2. 16 hours.
+3. A setting per company.
+
+*Recommendation: option 1.* Swiss law caps a working day well below that (with overtime, about 12.5 h of work), so 12 h of open shift almost certainly means a forgotten clock-out, while a long but real shift isn't flagged. A per-company setting is a production-chapter item.
+
+**P5. A deactivated employee.**
+1. **Can't clock in (`403`), but can still clock out an open shift**, so the shift is closed with a real time instead of staying open forever.
+2. Can't do either.
+
+*Recommendation: option 1.* An open shift closed by a real clock-out is payroll-accurate; one left open is a forgotten clock-out nobody can fix (D-015).
+
+**P6. Correcting a forgotten clock-out (D-015; plan 00 asked to decide).**
+1. **Keep it out of scope:** the shift stays open and flagged (`isOverdue`); a correction API is a known limitation. The employee's next clock-in gets `409` until the open shift is closed by a clock-out.
+2. A minimal admin endpoint: close a shift at a given time, with an audit entry (`Corrected`). Needs roles (milestone 5).
+
+*Recommendation: option 1, and revisit option 2 in milestone 5 if time allows.* It needs the admin role, which doesn't exist yet. Note the effect: an employee who forgot yesterday's clock-out must clock out (closing yesterday's shift with today's time) before clocking in, which makes that shift wrong. That's the known limitation D-015 records; the flag makes it visible to the admin.
+
+**P7. Where the required test categories live (D-020).**
+1. **`documentation/TESTING.md`**, the single list; the `test` skill, `code-review` and `complete-mvp` point to it instead of keeping copies.
+2. Keep them in the `test` skill.
+
+*Recommendation: option 1.* This milestone adds the last two categories, so the list is final, and today three files hold copies that drift (milestone 0's finding).
+
+## Steps
+
+Each step ends with a commit once its verification passes.
+
+| # | Step | Output |
+|---|------|--------|
+| 0 | Record the decisions | Full-format entries for the agreed proposals and the rewrites of D-014, D-015 and D-016, with `/decision-document` |
+| 1 | Milestone 1 and 3 carry-over | SQL Server image pinned to a CU tag in `docker-compose.yml` and the fixture; a `/health` test with the database taken offline after startup; a test for the missing-filter startup check; the duplicate-email test asserts error 2601 |
+| 2 | Clock service | `ClockService` in Application: clock-in, clock-out, current shift, own shifts with durations. Shift and audit entry saved in one transaction; the audit `After` JSON carries the provider's raw answer (D-048); `AtUtc` from `TimeProvider` (D-045). Unit tests with a fake `ITimeSource` and `TimeProvider` where the logic allows |
+| 3 | Caller identity and endpoints | `ICurrentEmployee`; the stand-in scheme (P1) for Development and Testing; the `/api/shifts` group requiring an authenticated caller (D-033); the four endpoints; `ProblemDetails` for `400`, `403`, `404`, `409`, `503` |
+| 4 | Endpoint tests: the happy path and failures | Integration tests through HTTP: clock in, current, clock out, history; `503` and nothing written when the time source fails; a deactivated employee (P5); the stand-in header ignored in Production; `TenantIsolation` through the endpoints |
+| 5 | Double clock, concurrency, DST | `DoubleClock`: a second clock-in or clock-out gets `409`. `Concurrency`: many parallel clock-ins for one employee give exactly one `201` and one open shift. `Dst`: a shift across the October and March changes in Zurich has its true length. P3 and P4 behaviour |
+| 6 | Docs | `documentation/TESTING.md` (P7) and the three files pointing to it; `ARCHITECTURE.md` (the clock flow as built, P2's resolution); README (how to try the endpoints locally with the stand-in header); `DATA.md` (the audit JSON); `CLAUDE.md`. **You review before the commit** |
+| 7 | Close the milestone | `/complete-milestone` passes, then `milestone-4` is merged into `main` after your approval |
+
+## Verification
+
+Performance tests are out of scope (D-001).
+
+| # | What is checked | How | Why this method |
+|---|-----------------|-----|-----------------|
+| 0 | Every agreed decision and the three rewrites are in full format | **Agent test:** nine fields each. **Manual review:** you approve the entries | Decisions are yours |
+| 1 | Each carry-over item is done | **Integration tests** (the offline database, error 2601); **unit test** (the filter check); **agent review** of the pinned image in both places | Each is a small, testable behaviour |
+| 2 | The service makes the right decisions and saves atomically | **Unit tests** for the rules; **integration test:** a failure after the shift insert leaves neither the shift nor the audit entry | Atomicity only exists in a real database |
+| 3 | The endpoints exist, require a caller, and map errors to the right status | **Integration tests:** no caller → `401`; each error → its `ProblemDetails` status | The contract the UI and milestone 5 build on |
+| 4 | The feature works end to end, fails safely, and can't cross tenants | **Integration tests** against a real SQL Server with a stub time source | The brief's core; only a real database proves it |
+| 5 | The brief's hard edges hold | **Integration tests:** `DoubleClock`, `Concurrency` (parallel requests on a real SQL Server), `Dst` durations | Races and DST can't be proven by reading code |
+| 6 | The docs describe what was built | **Agent review**, then **your review** before the commit | The docs are graded |
+| 7 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose | The standard gate |
+
+## Risks
+
+- **The stand-in header (P1) is a security hole if it ever reaches production.** *Mitigation:* registered only in Development and Testing; a test proves Production ignores it; milestone 5 removes it.
+- **Concurrency tests can be flaky.** *Mitigation:* they assert outcomes (exactly one open shift, the rest `409`), never timing; each test uses its own employee.
+- **The provider's time is fetched before the transaction**, so a slow provider doesn't hold locks; the open-shift check inside the transaction and the unique index stay the guard.
+- **Time.** About 1.5 days remain for milestones 4–8. *Mitigation:* no admin endpoints here; one service, four endpoints.
+
+## Done criteria
+
+- [ ] Every proposal is decided.
+- [ ] Each agreed decision, and the rewrites of D-014, D-015 and D-016, are in `DECISIONS.md` in full format, and you approved them.
+- [ ] Every item deferred to milestone 4 is done or re-deferred with a reason.
+- [ ] Clock in, clock out, current and history work over HTTP against a real SQL Server, with times only from `ITimeSource`.
+- [ ] All five required categories are present and pass, locally and in CI.
+- [ ] Each verification above has passed, or is recorded as deferred with a reason.
+- [ ] `/complete-milestone` passes, and `milestone-4` is merged into `main` after your approval.
+
+## Deferred to later milestones
+
+| Finding | Moves to | What to do there |
+|---------|----------|------------------|
+| Every item deferred to milestones 5–8 by plans 00 to 03 | As listed there | Unchanged by this plan |
+
+## Claude corrections
+
+| # | What Claude got wrong | How it was caught and fixed |
+|---|----------------------|-----------------------------|
