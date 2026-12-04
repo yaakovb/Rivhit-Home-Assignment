@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TimeClock.Infrastructure.Persistence;
+using TimeClock.Infrastructure.Time;
 
 namespace TimeClock.Infrastructure;
 
@@ -26,6 +27,8 @@ public static class DependencyInjection
 
         services.AddDbContext<TimeClockDbContext>(options =>
             options.UseSqlServer(connectionString));
+
+        services.AddTimeSource(configuration);
 
         return services;
     }
