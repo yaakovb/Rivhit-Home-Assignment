@@ -117,7 +117,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 
 | # | What is checked | How | Why this method |
 |---|-----------------|-----|-----------------|
-| 0 | Every agreed decision and the four rewrites are in full format | **Agent test:** the agent checks each entry has the skill's nine fields. **Manual review:** you approve the entries | Decisions are yours |
+| 0 | Every agreed decision and the four rewrites are in full format | **Agent test:** the agent checks each entry has the skill's nine fields. **Manual review:** you approve the entries | Decisions are yours **Result (2026-12-04): passed.** `/decision-document` wrote D-037 to D-040 (P2–P5) and rewrote D-011, D-012 (now one provider, P1), D-013 and D-017; a script checked each has the nine fields in order, and the four brief one-liners are gone. The skill's consistency check found 9 doc lines still describing two providers; you approved the edits and they were applied in the same commit. **Manual review: you approved the entries on 2026-12-04** |
 | 1 | The skill gives a filter that works | **Agent test:** run the skill's command with `--filter-trait "Category=Health"`; it selects the 2 `Health` tests | A wrong filter silently runs nothing |
 | 2 | The contract rejects bad input before any network call | **Unit tests:** an unknown zone throws an argument error; the run passes without `--ignore-exit-code 8` | The first unit tests; the exit-code exception must go |
 | 3 | The client turns every kind of answer into either a correct UTC instant or a provider failure | **Unit tests** on recorded real answers and edited copies | Parsing and sanity checks are pure logic, best tested exhaustively with fixed inputs |
@@ -137,7 +137,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 ## Done criteria
 
 - [x] Every proposal is decided (all five on 2026-12-04).
-- [ ] Each agreed decision, and the rewrites of D-011, D-012, D-013 and D-017, are in `DECISIONS.md` in full format, and you approved them.
+- [x] Each agreed decision, and the rewrites of D-011, D-012, D-013 and D-017, are in `DECISIONS.md` in full format, and you approved them.
 - [ ] Every item deferred to milestone 2 is done or re-deferred with a reason.
 - [ ] `ITimeSource` returns a UTC instant from time.now and throws "time unavailable" when it fails; the failover path is proven with two stub providers. No server clock anywhere.
 - [ ] `TimeSourceFailure` and `Dst` tests pass, locally and in CI, without any call to time.now.

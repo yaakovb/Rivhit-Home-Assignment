@@ -10,8 +10,8 @@ Status: **proposed** — initial design, to be refined as we build.
 │  (simple UI) │              │                            │             └──────────────┘
 └──────────────┘              │  Auth (JWT) → TenantContext│
                               │  Clock service             │   HTTPS     ┌──────────────────────┐
-                              │  ITimeSource ──────────────┼───────────▶ │ External Time APIs   │
-                              └────────────────────────────┘             │ primary + failover   │
+                              │  ITimeSource ──────────────┼───────────▶ │ External Time API    │
+                              └────────────────────────────┘             │ time.now             │
                                                                          │ (company time zone)  │
                                                                          └──────────────────────┘
 ```
@@ -40,10 +40,10 @@ Built in milestone 1, except `web/` (milestone 6). References point inward only:
 
 ### External time source
 - Interface `ITimeSource`, which takes a time zone (e.g. `Europe/Zurich`) and returns an absolute instant in UTC. The provider is queried for the company's zone, as the brief requires, and its answer is converted to UTC. Nothing in the code is tied to Zurich. The zone comes from the company (`Company.TimeZone`), so a customer in London is a data change, not a code change.
-- **Two external providers:** a primary and a failover. If a call to the primary fails (error, timeout or an invalid response), we switch to the failover. The exact providers are chosen during development.
-- Implementation: a typed `HttpClient` per provider, with a timeout and a circuit breaker.
-- **No fallback to the server clock.** If both providers fail, the clock action is **rejected** with a clear error (`503`). The UI tells the user to try again.
-- Sanity check: the response must parse, and its zone must match the requested zone. Otherwise the response is rejected and treated as a failure.
+- **One external provider, time.now, failover-ready (D-012):** the providers are an ordered list in configuration, and `ITimeSource` tries them in order, so a second provider is one client plus a config entry. A second provider is deferred to production; the research is in `TIME_PROVIDERS.md`.
+- Implementation: a typed `HttpClient` per provider, with one retry on a transient failure, 2 s per attempt, a 4 s budget and a circuit breaker (D-037).
+- **No fallback to the server clock.** If the provider fails, the clock action is **rejected** with a clear error (`503`). The UI tells the user to try again.
+- Sanity check (D-038): the response must parse, its zone must match the requested zone, and it must carry an explicit offset that matches the zone's rules at that instant. Otherwise the response is rejected and treated as a failure.
 - Each record stores which provider produced its timestamp.
 
 ### Multi-tenancy

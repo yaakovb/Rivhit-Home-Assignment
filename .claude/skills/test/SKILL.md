@@ -22,7 +22,7 @@ Run the tests and report the results. Don't change any code. Fixing is a separat
    | Category | What it proves |
    |----------|----------------|
    | `TenantIsolation` | Company A can't read or write company B's data |
-   | `TimeSourceFailure` | Failover to the second provider; rejection when both fail; slow or invalid responses |
+   | `TimeSourceFailure` | Rejection when the provider fails; failover between configured providers (proven with stubs); slow or invalid responses |
    | `Dst` | A shift that crosses a DST change has the correct duration |
    | `DoubleClock` | Clocking in twice or out twice returns `409` |
    | `Concurrency` | Concurrent clock requests can't create two open shifts |

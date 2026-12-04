@@ -19,13 +19,9 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **D-008, Git standard:** One logical change per commit, one branch per milestone, docs updated in the same commit as the code they describe, and a `Co-Authored-By: Claude` trailer on AI-assisted commits.
 - **D-009, Roles belong to the architecture:** The role model is defined in `ARCHITECTURE.md`, not in the security standard. The standard only requires that every endpoint checks authorization on the server.
 - **D-010, Private repo:** The repo stays private and is shared with the reviewer only after the `grade-me` loop is done.
-- **D-011, Time zone per company:** The time zone is stored on the company (`Company.TimeZone`), not hard-coded. The interface is `ITimeSource`, not tied to Zurich. The first customer uses `Europe/Zurich`, and a customer in London would be a data change, not a code change.
-- **D-012, Two time providers:** A primary and a failover. If a call to one fails, we switch to the other. The exact providers are chosen during development.
-- **D-013, Reject when no time is available:** If both providers fail, the clock action is rejected (`503`). We never fall back to the server clock.
 - **D-014, Forgotten clock-outs are flagged:** A shift left open past a threshold is flagged for the company admin (`CompanyAdmin`). The threshold is decided in the plan.
 - **D-015, Corrections out of scope for now:** Admin corrections, including an API to fix a forgotten clock-out, are out of scope. A stretch goal if time allows, otherwise a known limitation.
 - **D-016, Single button, two endpoints:** The UI shows one button driven by `GET /api/shifts/current`. The backend keeps separate clock-in and clock-out endpoints, so a double click returns `409` instead of clocking in and then straight back out.
-- **D-017, UTC only:** Every instant is stored (`datetime2`, columns named `...Utc`) and sent over the API as UTC. No offset is stored or sent, because local time is derived when presenting, from the instant plus `Company.TimeZone`. This replaces the earlier design, which stored a `datetimeoffset` plus a separate UTC column. *Challenged 2026-12-03, keep with notes: use a provider answer with an offset (the repeated October hour is ambiguous), set `Kind=Utc` on read, block or snapshot company zone changes, log the provider's raw answer.*
 - **D-018, Display time zone comes from the company:** The UI shows times in the company's time zone, returned by the API, and formats them with the browser's locale. The browser's own time zone is never used, for display or for records, so the employee and the company admin see the same times. A company with sites in several time zones would need the zone moved to a site. That's a production-chapter item.
 - **D-019, Update the shift row, with an audit trail (not append-only):** Clock-out updates the existing `Shift` row, protected by `rowversion`, and every change to a shift writes a `ShiftAuditEntry` with before and after values. Shifts are never hard-deleted. We rejected append-only clock events: they guarantee history can't be rewritten, but every report would have to pair clock-in and clock-out events, which is harder to query and to explain.
 - **D-021, No type suffixes in tool names:** Rules, skills and agents are named without `-rule`, `-skill` or `-agent`, because the folder already says what each is (`/devil-advocate`, `code-review`, `backend-standards.md`).
@@ -53,6 +49,67 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** We have no measured throughput or latency. This includes the extra time each clock event takes while it waits for the external time API.
 - **Edge cases:** Concurrent clock-ins for the same employee are still tested, as a correctness test in `test`, not as a performance test.
 - **Not doing / limitations:** No load tests, benchmarks or capacity numbers. This gap goes in the production chapter.
+
+## D-011: The time zone belongs to the company
+
+- **Date:** 2026-12-02 (rewritten in full on 2026-12-04, milestone 2)
+- **Context:** The brief asks for the time from an external API in `Europe/Zurich`, the first customer's zone. Hard-coding Zurich would make a second customer in another country a code change, in a product sold as multi-tenant SaaS.
+- **Options considered:**
+  1. Store the zone on the company (`Company.TimeZone`, an IANA name) and pass it to `ITimeSource`.
+  2. Hard-code `Europe/Zurich` in configuration.
+  3. A zone per employee or per site.
+- **Decision:** Option 1. `ITimeSource.GetCurrentTimeAsync(zone)` takes the zone as a parameter; nothing in the code names Zurich.
+- **Why:** A customer in London is then a data change, not a code change, and the brief's requirement (query the provider for the customer's zone) holds for every customer. A zone per site is more than any customer needs today.
+- **Consequences:** Every time request carries the company's zone. An unknown IANA name is rejected as a caller error before any network call, so it can't be mistaken for a provider outage. Tests cover `Europe/London` as well as `Europe/Zurich`.
+- **Edge cases:** Changing a company's zone after shifts exist would change how old shifts are displayed; it must be blocked or snapshotted when the company entity is built (milestone 3, D-017's challenge). Zone rules change over time; .NET's time zone data is updated with the runtime.
+- **Not doing / limitations:** No zone per site or per employee. A company with sites in several zones is a production-chapter item (D-018).
+- **Challenged:** Not challenged yet.
+
+## D-012: One external time provider (time.now), failover-ready
+
+- **Date:** 2026-12-02 (originally "two providers"; changed and rewritten in full on 2026-12-04, milestone 2, P1)
+- **Context:** Clock times may come only from an external time API. The original decision was a primary and a failover provider. In milestone 2 a research subagent tested seven providers live (`documentation/TIME_PROVIDERS.md`): only time.now and timeapi.io work without a key, worldtimeapi.org was unreachable, and the providers with clear commercial terms need an account and, past a free tier, a payment line.
+- **Options considered:**
+  1. time.now primary, timeapi.io (v1) failover: no keys, but timeapi.io's terms are unverified and it returned 502 on 2 of 23 calls.
+  2. time.now primary, ipgeolocation.io failover: clear terms, but needs an account and key.
+  3. timeapi.io primary, time.now failover.
+  4. time.now only, with the code failover-ready.
+- **Decision:** Option 4, the user's choice. time.now is the only provider. The providers are an ordered list in configuration, and the `ITimeSource` walks it, so a second provider is one client plus a config entry.
+- **Why:** The user didn't want the assignment to open an account or payment line with any provider, and the only free alternative has unverified terms and visible 502s. time.now answers with the UTC instant, the offset and the zone, allows commercial use (with a credit link), needs no key, and had no failures in the test sample. Keeping the code failover-ready keeps the original design one config change away.
+- **Consequences:** When time.now is down, every clock action is rejected (D-013) until it's back. The failover path is still built and tested, with two stub providers. The README credits time.now, as its terms require.
+- **Edge cases:** A wrong answer (bad zone, bad offset, garbage) counts as a provider failure, like an outage (D-038). A 429 counts as a transient failure (D-037).
+- **Not doing / limitations:** No second provider in the assignment. Production needs one with clear terms and an SLA (production chapter; candidates in `TIME_PROVIDERS.md`). time.now states no SLA, no rate limit and no legal entity.
+- **Challenged:** Not challenged yet. Claude pointed out that timeapi.io needs no card; the user kept one provider.
+
+## D-013: Reject the clock action when no time is available
+
+- **Date:** 2026-12-02 (rewritten in full on 2026-12-04, milestone 2)
+- **Context:** The brief allows clock times only from the external API. Something has to happen when the provider can't answer.
+- **Options considered:**
+  1. Reject the action (`503`) with a clear message; the employee tries again.
+  2. Fall back to the server clock and flag the record.
+  3. Queue the action and stamp it when the provider is back.
+- **Decision:** Option 1. `ITimeSource` throws `TimeSourceUnavailableException` when every configured provider fails; milestone 4 maps it to `503`.
+- **Why:** Option 2 breaks the brief's hard constraint, and a flagged record is still a server-clock record in payroll. Option 3 stamps a later time than the employee pressed, which is wrong for payroll and invisible to them.
+- **Consequences:** With one provider (D-012), a time.now outage stops clocking. The UI tells the user to try again. `/health` shows `Degraded` while it lasts (D-039).
+- **Edge cases:** A slow provider is cut off by the time budget (D-037) and counts as unavailable. A failure in the middle of a clock-out leaves the shift open, which the forgotten-clock-out flag (D-014) surfaces if it isn't retried.
+- **Not doing / limitations:** No offline mode and no manual time entry; admin corrections are out of scope (D-015).
+- **Challenged:** Not challenged yet.
+
+## D-017: Every instant is UTC; local time is derived when presenting
+
+- **Date:** 2026-12-02 (rewritten in full on 2026-12-04, milestone 2)
+- **Context:** Payroll needs durations and the local calendar day; DST makes local wall-clock time ambiguous (the repeated October hour) or missing (the skipped March hour).
+- **Options considered:**
+  1. Store and send UTC only (`datetime2`, columns named `...Utc`); derive local time from the instant and `Company.TimeZone`.
+  2. Store a `datetimeoffset` plus a separate UTC column (the earlier design).
+  3. Store local time.
+- **Decision:** Option 1. The provider's answer is converted to a UTC instant at the edge, in the provider client, and only that instant travels further.
+- **Why:** One representation, no offset to keep consistent, and durations are plain subtraction of instants. Local time is always derivable, so storing it adds a second truth that can disagree.
+- **Consequences:** The provider client accepts only answers with an explicit offset or UTC field, never a bare local time. The raw answer is kept for the audit (stored with the record in milestone 3), without time.now's `client_ip` field.
+- **Edge cases:** The repeated October hour: 02:30+02:00 and 02:30+01:00 are different instants, and tests prove both convert correctly (milestone 2, `Dst`). Reading from the database must set `DateTimeKind.Utc` (milestone 3).
+- **Not doing / limitations:** No offset stored. A company zone change must be blocked or snapshotted (milestone 3).
+- **Challenged:** 2026-12-03, devil's advocate, keep with notes: use a provider answer with an offset (the repeated October hour is ambiguous), set `Kind=Utc` on read, block or snapshot company zone changes, log the provider's raw answer.
 
 ## D-020: The required test categories stay in the `test` skill for now
 
@@ -170,3 +227,64 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Edge cases:** The frontend rule covers display too: times are shown in the company's zone (D-018), never the browser's.
 - **Not doing / limitations:** No frontend linting for the time rule; the browser has no analyzer equivalent in this milestone.
 - **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep.
+
+## D-037: One retry on a transient failure, within a 4-second budget
+
+- **Date:** 2026-12-04
+- **Context:** With one provider (D-012), failover can't act as the retry any more, so a single dropped request would reject a clock-in. Milestone 0's review also found that "limited retry" had been dropped from `ARCHITECTURE.md` without a decision.
+- **Options considered:**
+  1. One retry on a transient failure, then the next provider (today: "time unavailable"); 2 s per attempt, 4 s in total; a circuit breaker per provider. With `Microsoft.Extensions.Http.Resilience`.
+  2. No retry: one attempt, then "time unavailable".
+  3. Hand-written timeout and try/catch, no circuit breaker.
+- **Decision:** Option 1.
+- **Why:** One retry absorbs a network blip, and the budget still bounds the wait for an employee standing at the clock. The circuit breaker stops every request paying the timeouts during an outage. The package is the standard for `HttpClient`, and with a second provider it gives "retry once, then fail over" with no code change.
+- **Consequences:** One package. Its internals use the system `TimeProvider` for timeouts; that isn't a clock record and isn't our code, so the analyzer (D-031) doesn't apply.
+- **Edge cases:** Transient means a network error, a 5xx, a 429 or a timeout. A wrong answer (D-038) is not retried. The retried answer is at most about 2 s later than the first attempt would have been, within the network-delay limitation below.
+- **Not doing / limitations:** The recorded time is when the provider answered, up to the budget after the button press. No compensation for network latency.
+- **Challenged:** Not challenged yet.
+
+## D-038: Each provider answer is checked on its own
+
+- **Date:** 2026-12-04
+- **Context:** A provider can answer with a wrong zone, a missing offset or garbage. Milestone 0's review asked for a plausibility bound and a decision on skew between providers.
+- **Options considered:**
+  1. Check each answer on its own: it parses, its zone equals the requested zone, it carries an explicit offset or UTC field, and that offset is the one the IANA rules give for that zone at that instant.
+  2. Also ask a second provider and reject on disagreement.
+  3. Compare against the server clock.
+- **Decision:** Option 1.
+- **Why:** The offset check catches the dangerous case (a wrong zone or wrong DST offset) without a second call. Option 2 needs a second provider (D-012) and doubles latency. Option 3 reads the server clock, which the time rule bans.
+- **Consequences:** Any failed check is a provider failure: the next provider is tried, and with none left the action is rejected (D-013).
+- **Edge cases:** Skew between two answers can make a clock-out's time not later than its clock-in's; the database check `ClockOutUtc > ClockInUtc` rejects it, and milestone 4 decides the response.
+- **Not doing / limitations:** An answer that is wrong by minutes but self-consistent isn't detected.
+- **Challenged:** Not challenged yet.
+
+## D-039: `/health` reports a time-provider outage as `Degraded`
+
+- **Date:** 2026-12-04
+- **Context:** Milestone 1 deferred a time-provider check in `/health`. The question is what a provider outage means for the API's health.
+- **Options considered:**
+  1. `Degraded` (HTTP 200), from the circuit-breaker state and the last call's result, without calling the provider on each probe.
+  2. `Unhealthy` (503) when no provider answers.
+  3. A live provider call on every probe.
+- **Decision:** Option 1. The database stays the only cause of `Unhealthy`.
+- **Why:** During an outage, clocking is rejected by design (D-013) but everything else still works, so a load balancer must not pull the instance. `Degraded` makes the outage visible to monitoring. Option 3 spends the provider's quota on probes.
+- **Consequences:** `/health` shows provider state only after at least one call; before any call it reports the provider as unknown but healthy.
+- **Edge cases:** The circuit breaker's open state reports `Degraded` until a call succeeds again.
+- **Not doing / limitations:** No separate readiness and liveness endpoints.
+- **Challenged:** Not challenged yet.
+
+## D-040: Tests never call the time provider
+
+- **Date:** 2026-12-04
+- **Context:** The failure modes that matter (timeouts, garbage, a wrong zone, the DST hours) can't be produced on demand by a real provider, and a provider outage must not turn CI red.
+- **Options considered:**
+  1. Stub `HttpMessageHandler`s replaying recorded real answers, plus an opt-in live smoke test run locally.
+  2. Stubs only; no test ever calls the provider.
+  3. A stub HTTP server (WireMock.Net).
+  4. Call the real provider in CI.
+- **Decision:** Option 2, the user's choice.
+- **Why:** Every test is deterministic and offline, and the provider's quota is never spent by tests. A stub handler needs no extra package.
+- **Consequences:** The tests run the real parsing and resilience pipeline against fixed answers, including edited copies for the failure and DST cases.
+- **Edge cases:** The recorded answers come from the research (`TIME_PROVIDERS.md`) and the live spot-checks of 2026-12-03.
+- **Not doing / limitations:** Nothing in the test suite notices if time.now changes its format. In production, strict parsing turns that into a provider failure (`503` on clocking, `Degraded` on `/health`), never a wrong time.
+- **Challenged:** Not challenged yet.
