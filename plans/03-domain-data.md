@@ -2,7 +2,7 @@
 
 - **Milestone:** 3, "Domain + data" (`documentation/PROJECT.md`: tenants, employees, shifts, audit log; migrations; tenant isolation)
 - **Branch:** `milestone-3`, from `main` after milestone 2 was merged (`b2e92b3`)
-- **Status:** P1–P8 decided (2026-12-04); step 0 next
+- **Status:** P1–P8 decided (2026-12-04); step 0 done; step 1 next
 - **Date:** 2026-12-04
 
 ## Goal
@@ -11,7 +11,7 @@ The data the brief's payroll depends on, stored so it can't be wrong or leak. Af
 
 There are still no endpoints and no login: milestone 4 adds clock in and out on top of this model, and milestone 5 fills the tenant from the token. Here the tenant comes from a small `ITenantContext` that the tests set (P1).
 
-Tenant isolation in this milestone is EF Core's global query filters only (P2): reads are isolated, and a stronger layer for writes is deferred to avoid scope creep.
+Tenant isolation in this milestone is EF Core's global query filters only (P2): reads are isolated, and a stronger layer for writes is deferred to a later version after the MVP, to avoid scope creep.
 
 ## Scope
 
@@ -61,7 +61,7 @@ All eight decided on 2026-12-04 (you answered each as a multiple-choice question
 *Recommendation: option 1.* It's the standard EF Core multi-tenancy shape, so the filters are applied once in the model instead of in every query, and a forgotten `Where` can't leak data. Option 2 is easy to get wrong in one place.
 *Edge case:* no tenant set (a background job, a bug): reads return nothing and writes are refused, never "all tenants".
 
-**P2. The second isolation layer (the `grade-me` baseline's concern). Decided: option 3, query filters only** (your choice, not the recommendation): we avoid scope creep in this milestone, and a stronger solution (the `SaveChanges` write check, or row-level security) can come in a later milestone. Until then a write to another tenant's `CompanyId` is blocked only by the code setting it from `ITenantContext`; the `TenantIsolation` tests cover reads, and updates or deletes through a filtered query.
+**P2. The second isolation layer (the `grade-me` baseline's concern). Decided: option 3, query filters only** (your choice, not the recommendation): we avoid scope creep in this milestone, and a stronger solution (the `SaveChanges` write check, or row-level security) can come in a later version of the product, after the MVP. Until then a write to another tenant's `CompanyId` is blocked only by the code setting it from `ITenantContext`; the `TenantIsolation` tests cover reads, and updates or deletes through a filtered query.
 1. **Global query filters for reads, plus a `SaveChanges` check for writes:** a new tenant-owned row gets the current `CompanyId` stamped, and saving a row whose `CompanyId` differs from the current tenant throws. `IgnoreQueryFilters()` is banned in `src/` by the rules and checked by review.
 2. SQL Server row-level security with `SESSION_CONTEXT`, so even raw SQL is filtered.
 3. Query filters only.
@@ -129,13 +129,13 @@ Performance tests are out of scope (D-001).
 
 | # | What is checked | How | Why this method |
 |---|-----------------|-----|-----------------|
-| 0 | Every agreed decision and the D-019 rewrite are in full format | **Agent test:** each entry has the skill's nine fields. **Manual review:** you approve the entries | Decisions are yours |
+| 0 | Every agreed decision and the D-019 rewrite are in full format | **Agent test:** each entry has the skill's nine fields. **Manual review:** you approve the entries | Decisions are yours **Result (2026-12-04): passed.** `/decision-document` wrote D-042 to D-049 (P1–P8) and rewrote D-019 in full (its brief entry removed); a script checked all nine fields. The consistency check found three contradictions (D-017 twice, `security-standards`), fixed with your approval. You corrected P2's deferral to "after the MVP", not milestone 7 |
 | 1 | Each carry-over item is fixed | **Unit tests:** a bad base URL stops startup; a non-caller cancellation is a provider failure. **Agent review:** the doc and log changes | Each is a small, testable behaviour |
 | 2 | The entities refuse invalid state | **Unit tests** on each invariant | Pure logic, no database needed |
 | 3 | The model matches `DATA.md` | **Agent review** of the generated migration against `DATA.md`'s constraint table; the build is clean | The migration is the readable form of the model |
 | 4 | The schema is created the way P3 says | **Integration tests** run on the migrated database; **agent test:** a fresh local database, the API started, `/health` returns `Healthy` | Proves the reviewer's path works end to end |
 | 5 | The database enforces the invariants, and tenants can't see or change each other's data | **Integration tests** against a real SQL Server (Testcontainers), `Schema` and `TenantIsolation` | Constraints and filters only exist in a real SQL Server; an in-memory provider would prove nothing |
-| 6 | The docs describe what was built | **Agent review:** `DATA.md`, `ARCHITECTURE.md`, the README and `CLAUDE.md` against the code and migration | Docs drifting was every earlier review's top finding |
+| 6 | The docs describe what was built | **Agent review:** `DATA.md`, `ARCHITECTURE.md`, the README and `CLAUDE.md` against the code and migration. **Manual review:** you review the doc changes before the step is committed | Docs drifting was every earlier review's top finding; the docs are graded, so you check them |
 | 7 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose | The standard gate |
 
 ## Risks
@@ -159,7 +159,7 @@ Performance tests are out of scope (D-001).
 
 | Finding | Moves to | What to do there |
 |---------|----------|------------------|
-| A write layer for tenant isolation: a `SaveChanges` check that stamps and verifies `CompanyId`, or SQL Server row-level security (P2) | Milestone 7, Hardening (or the production chapter if time runs out) | Deferred to avoid scope creep in milestone 3; add cross-tenant insert tests with it |
+| A write layer for tenant isolation: a `SaveChanges` check that stamps and verifies `CompanyId`, or SQL Server row-level security (P2) | After the MVP (a later version); listed in the milestone 8 production chapter | Deferred to avoid scope creep; add cross-tenant insert tests with it |
 | A zone alias gets `503` and can flip `/health` (P6) | Milestone 8, production chapter | Known limitation; fix by comparing zone rules, or by canonical ids at company creation |
 | Migrations run by the app in every environment (P3) | Milestone 8, production chapter | Production should run an idempotent script in deployment, so instances don't race |
 | Every item deferred to milestones 4–8 by plans 00, 01 and 02 | As listed there | Unchanged by this plan |
