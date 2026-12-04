@@ -2,7 +2,7 @@
 
 - **Milestone:** 4, "Clock in/out API" (`documentation/PROJECT.md`: endpoints, validation, double-click safety, concurrency safety)
 - **Branch:** `milestone-4`, from `main` after milestone 3 was merged (`a22d8f3`)
-- **Status:** P1–P7 decided (2026-12-04); step 0 next
+- **Status:** steps 0–6 done; P1–P11 decided (2026-12-04). Step 7: the first `/complete-milestone` run failed on check 6 (plan bookkeeping); fixes applied, re-run next
 - **Date:** 2026-12-04
 
 ## Goal
@@ -33,7 +33,7 @@ Login and roles come in milestone 5. Until then the caller is identified by a st
 |------|--------|--------------------|
 | `Idempotency-Key` vs `409` on a double click (ARCHITECTURE vs D-016) | Plan 00 | P2 |
 | Full-format rewrite of D-014, D-015, D-016 (D-026) | Plan 00 | Step 0 |
-| A forgotten clock-out can't be corrected; whether it needs a required test category | Plan 00 | P4, P6 |
+| A forgotten clock-out can't be corrected; whether it needs a required test category | Plan 00 | P4, P6. No new required category: the overdue flag is covered by the `Endpoints` overdue test and the `ShiftViews` unit tests, and the correction is out of scope (D-015). Answered at the close (review finding #6) |
 | Pin the SQL Server image to a CU tag in `docker-compose.yml` and the Testcontainers fixture | Plan 01 | Step 1 |
 | Auth and the tenant are attached to the `MapGroup` (D-033) | Plan 01 | Step 3 (the group carries the caller requirement, P1) |
 | Move the required test categories to `documentation/` (D-020) | Plan 02 | P7, step 6 |
@@ -64,7 +64,7 @@ P1 to P7 decided on 2026-12-04 (multiple-choice questions); P8 and P9 added the 
 
 *Recommendation: option 1.* The two explicit endpoints already make a double click harmless: the second clock-in can't open a second shift, and it never turns into a clock-out (D-016). A replay store adds a table, a cleanup job and its own race to explain. Option 2 is a production-chapter item for flaky mobile networks.
 
-**P3. The provider's clock-out time isn't after the clock-in** (plan 02, P3). **Decided: option 1, as recommended.** It can happen with skew between provider answers, or a clock-out within the same instant.
+**P3. The provider's clock-out time isn't after the clock-in** (plan 02, P3). **Decided: option 1, as recommended.** It can happen with skew between provider answers, or a clock-out within the same instant. *Extended at the close (review finding #1, your choice): a clock-in time not after the last clock-out gets the same `503`, so shifts never overlap.*
 1. **Reject with `503` ("time source returned an inconsistent time, try again"), write nothing.** The check constraint stays as the last guard.
 2. Reject with `409`.
 3. Ask the provider once more, then reject.
@@ -137,7 +137,7 @@ Each step ends with a commit once its verification passes.
 | 3 | Caller identity and endpoints | The caller's claims (no `ICurrentEmployee` interface was needed: the endpoints read the employee claim); the stand-in scheme (P1) for Development and Testing; the `/api/shifts` group requiring an authenticated caller (D-033); the four endpoints; `ProblemDetails` for `400`, `403`, `404`, `409`, `503` |
 | 4 | Endpoint tests: the happy path and failures | Integration tests through HTTP: clock in, current, clock out, history; `503` and nothing written when the time source fails; a deactivated employee gets `403` on every shift endpoint (P5); the stand-in header ignored in Production; `TenantIsolation` through the endpoints |
 | 5 | Double clock, concurrency, DST | `DoubleClock`: a second clock-in or clock-out gets `409`. `Concurrency`: many parallel clock-ins for one employee give exactly one `201` and one open shift. `Dst`: a shift across the October and March changes in Zurich has its true length. P3 and P4 behaviour |
-| 6 | Docs | `documentation/API.md` (each endpoint: auth, request, responses, examples; added at your request in the review); `documentation/TESTING.md` (P7) and the three files pointing to it; `ARCHITECTURE.md` (the clock flow as built, P2's resolution); README (how to try the endpoints locally with the stand-in header); `DATA.md` (the audit JSON); `CLAUDE.md`. **You review before the commit** |
+| 6 | Docs | `documentation/API.md` (each endpoint: auth, request, responses, examples; added at your request in the review); `documentation/TESTING.md` (P7) and the three files pointing to it; `ARCHITECTURE.md` (the clock flow as built, P2's resolution); README (status, the endpoints and why they can't be tried by hand yet, P11); `DATA.md` (the audit JSON); `CLAUDE.md`. **You review before the commit** |
 | 7 | Close the milestone | `/complete-milestone` passes, then `milestone-4` is merged into `main` after your approval |
 
 ## Verification
@@ -159,16 +159,16 @@ Performance tests are out of scope (D-001).
 
 - **The stand-in header (P1) is a security hole if it ever reaches production.** *Mitigation:* registered only in Development and Testing; a test proves Production ignores it; milestone 5 removes it.
 - **Concurrency tests can be flaky.** *Mitigation:* they assert outcomes (exactly one open shift, the rest `409`), never timing; each test uses its own employee.
-- **The provider's time is fetched before the transaction**, so a slow provider doesn't hold locks; the open-shift check inside the transaction and the unique index stay the guard.
+- **The provider's time is fetched before the transaction**, so a slow provider doesn't hold locks. The open-shift check runs before the transaction, so the filtered unique index is the guard inside it: a racing clock-in that passed the check loses there and gets `409`.
 - **Time.** About 1.5 days remain for milestones 4–8. *Mitigation:* no admin endpoints here; one service, four endpoints.
 
 ## Done criteria
 
 - [x] Every proposal is decided.
 - [x] Each agreed decision, and the rewrites of D-014, D-015 and D-016, are in `DECISIONS.md` in full format, and you approved them.
-- [ ] Every item deferred to milestone 4 is done or re-deferred with a reason.
-- [ ] Clock in, clock out, current and history work over HTTP against a real SQL Server, with times only from `ITimeSource`.
-- [ ] All five required categories are present and pass, locally and in CI.
+- [x] Every item deferred to milestone 4 is done or re-deferred with a reason.
+- [x] Clock in, clock out, current and history work over HTTP against a real SQL Server, with times only from `ITimeSource`.
+- [x] All five required categories are present and pass, locally and in CI.
 - [ ] Each verification above has passed, or is recorded as deferred with a reason.
 - [ ] `/complete-milestone` passes, and `milestone-4` is merged into `main` after your approval.
 
@@ -192,3 +192,4 @@ Performance tests are out of scope (D-001).
 | 5 | Step 6: the docs step had no reference for the endpoints; the flow was only described in `ARCHITECTURE.md` | You caught it in the review. `documentation/API.md` documents each endpoint (auth, request, every status, examples), with the JSON taken from real responses captured by a temporary test, not written by hand |
 | 6 | Step 2/3: `page` was only checked for `< 1`, so `(page - 1) * pageSize` could overflow and a huge `page` gave an unhandled `500` | Found by `code-review` at the close (finding #2). `page` is capped at `ClockService.MaxPage` (`int.MaxValue / 100`), with a `400` from the endpoint; tests for `page=2147483647` and one past the cap |
 | 7 | Step 2: after losing a clock-out race, the service re-read "any open shift" of the employee instead of the shift it tried to close, so a clock-in from a third device in between turned a `409` into a `500` | Found by `code-review` (finding #3). It now re-reads the shift by id. A `Concurrency` test stages the race with an interceptor (B clocks out and C clocks in before A saves); it fails on the old code and passes on the fix |
+| 8 | The plan was left stale while the work moved on: the Status line still said "step 0 next", done criteria 3–5 were unticked, the Risks section described the open-shift check as inside the transaction, step 6 still promised a README "try it" section that P11 reversed, plan 00's category question was unanswered, and `API.md` said the provider "isn't asked" on every clock-in `409` (only on the pre-check path). Verification 6 had claimed no stale statement | The first `/complete-milestone` run failed check 6, and `code-review` listed the rest (findings #5–#9). All fixed before the re-run |
