@@ -1,12 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Only the provider clients (Infrastructure) and the tests may create a TimeReading (D-031). -->
-  <ItemGroup>
-    <InternalsVisibleTo Include="TimeClock.Infrastructure" />
-    <InternalsVisibleTo Include="TimeClock.UnitTests" />
-    <InternalsVisibleTo Include="TimeClock.IntegrationTests" />
-  </ItemGroup>
-
   <ItemGroup>
     <ProjectReference Include="..\TimeClock.Domain\TimeClock.Domain.csproj" />
   </ItemGroup>

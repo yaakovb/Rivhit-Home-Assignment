@@ -140,20 +140,20 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Not doing / limitations:** No multi-targeting. Libraries that lag behind .NET 10 would have to be replaced, not worked around.
 - **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep.
 
-## D-031: Enforce the time rule by design and tests, not by banning the server clock
+## D-031: The time rule is enforced by code review, not by tooling
 
-- **Date:** 2026-12-03, revised 2026-12-04
-- **Context:** The brief: clock-in and clock-out **records** must take their time from an external API, never "the browser clock or the server's local clock for the record". The first version of this decision misread that as a ban on all server-clock use and enforced it with a banned-API analyzer over every non-test project and a CI search for SQL clock functions. The user caught the misreading in milestone 2 (plan 02, Claude correction 1). The server clock is allowed, and expected, for everything that isn't a record time: logs, health, token expiry, audit timestamps.
+- **Date:** 2026-12-03, revised twice on 2026-12-04
+- **Context:** The brief: clock-in and clock-out **records** must take their time from an external API, never "the browser clock or the server's local clock for the record". The first version of this decision misread that as a ban on all server-clock use and enforced it with a banned-API analyzer over every non-test project and a CI search for SQL clock functions (plan 02, Claude correction 1). The first revision replaced it with a type guarantee (an `internal` `TimeReading` constructor); the milestone 2 re-review showed that guarantee didn't hold inside Application, and the user decided against enforcing the rule in code at all. The server clock is allowed, and expected, for everything that isn't a record time: logs, health, token expiry, audit timestamps.
 - **Options considered:**
-  1. Remove the analyzer and the CI search; enforce the rule where records are made: the record's time can only come from a `TimeReading`, the record time columns have no SQL default, and tests prove it.
-  2. Keep the analyzer, scoped to `TimeClock.Domain` only.
-  3. Keep the analyzer everywhere and allow non-record uses with a commented `#pragma` (the first version).
-- **Decision:** Option 1.
-- **Why:** The rule is about one value, so it's enforced on that value. A record whose time can only be built from a `TimeReading` (the type `ITimeSource` returns) can't be given server time by mistake, and tests prove the failure path. A blanket ban made legitimate code look suspect, and option 2 is partial: the clock-in handler lives in Application, not Domain.
-- **Consequences:** No analyzer package, `BannedSymbols.txt` or CI search. Code outside the record path uses the server clock normally (`TimeProvider` injected, so tests can fake it). Milestone 3 gives the record time columns no SQL default; milestone 4 builds records only from a `TimeReading` and tests that a clock action with a failing `ITimeSource` returns `503` and writes nothing, and that a stored record time equals the fake reading's instant exactly. `TimeReading`'s constructor is `internal` (visible to Infrastructure and the tests only), so Api and Application code can't build a reading from the server clock; a planted `new TimeReading(DateTime.UtcNow, …)` in the Api fails to compile.
+  1. Code review only: the rule is written in `CLAUDE.md` and `backend-standards`, and `code-review` and `complete-mvp` check it.
+  2. A type guarantee: move `TimeReading` to Domain with an `internal` constructor, so only Infrastructure and the tests can create one, plus tests.
+  3. A banned-API analyzer (everywhere, or scoped to Domain) and a CI search for SQL clock functions (the first version).
+- **Decision:** Option 1, the user's choice.
+- **Why:** The original enforcement was decided under a false premise (that the server clock is banned everywhere). The type guarantee of the first revision was chosen because it looked easy and quick; the re-review showed it wasn't (it needs `TimeReading` moved to Domain and more plumbing), so it no longer pays for itself before the deadline. With the rule narrowed to one value written in one place, the review that already runs at every milestone close, plus the final `complete-mvp` check, is enough.
+- **Consequences:** No analyzer, `BannedSymbols.txt`, CI search or `InternalsVisibleTo`; `TimeReading` stays a public record in Application. Code outside the record path uses the server clock normally (`TimeProvider` injected, so tests can fake it). The milestone 4 clock tests check the behaviour as usual (`TimeSourceFailure`: a failing provider gives `503`).
 - **Edge cases:** Audit and `CreatedAt` columns may use the server clock or a SQL default; they're never used for payroll. A record's time is never edited from a client-supplied value (corrections are out of scope, D-015).
-- **Not doing / limitations:** Nothing stops a developer from adding a `DateTime` overload to the record later; code review (the time rule in `backend-standards`) and the milestone 4 tests are the guard.
-- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes on the first version (ban `GetUtcNow`/`GetLocalNow`, fail-closed scope, RS0030 suppressions); superseded by the 2026-12-04 revision after the user's correction. 2026-12-04, code-review (Opus) at the milestone 2 close: keep the direction; the `TimeReading` constructor was made internal, and a milestone 4 test checks the stored instant equals the reading.
+- **Not doing / limitations:** Nothing mechanical stops code from giving a record the server's time; a review that misses it would let it through. That's the accepted trade-off.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes on the first version. 2026-12-04, code-review (Opus) at the milestone 2 close and its re-run: the type guarantee of the first revision didn't hold inside Application (re-run finding #1); the user then chose review only.
 
 ## D-032: Integration tests run against SQL Server in Testcontainers
 

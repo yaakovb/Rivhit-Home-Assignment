@@ -58,7 +58,7 @@ To run one category: `dotnet test --filter-trait "Category=Health"`. The categor
 
 Clock-in and clock-out times come only from the external time API, through `ITimeSource`, for the company's time zone. The provider is [Time.Now](https://time.now) (no key needed), asked once with one retry within a 4-second budget; if it can't give a valid answer, the clock action is rejected, never stamped with the server clock (D-012, D-013, D-037). The code is ready for a second provider, which is deferred to production; the options are compared in [`documentation/TIME_PROVIDERS.md`](documentation/TIME_PROVIDERS.md). Settings are in the `TimeSource` configuration section (provider list, base URL, timeouts), with working defaults.
 
-The rule is about the record's time only. Everything else (logs, health, token expiry, audit timestamps) uses the server clock as usual. Only the provider clients can create a `TimeReading` (the provider's answer). Milestones 3 and 4 will build clock records only from one, with no SQL default on the record time columns, and test it. See [`CLAUDE.md`](CLAUDE.md) and decision D-031 in [`DECISIONS.md`](DECISIONS.md).
+The rule is about the record's time only. Everything else (logs, health, token expiry, audit timestamps) uses the server clock as usual. The rule is checked by code review (D-031), not by tooling. See [`CLAUDE.md`](CLAUDE.md) and decision D-031 in [`DECISIONS.md`](DECISIONS.md).
 
 ## Repository layout
 

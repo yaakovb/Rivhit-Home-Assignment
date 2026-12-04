@@ -2,12 +2,10 @@ namespace TimeClock.Application.Time;
 
 /// <summary>
 /// One answer from an external time provider, already converted to UTC (D-017).
-/// The constructor is internal: only the provider clients in Infrastructure (and the tests)
-/// can create one, so a clock record built from a reading can't carry server time (D-031).
 /// </summary>
 public sealed record TimeReading
 {
-    internal TimeReading(DateTime utcInstant, string provider, string rawAnswer)
+    public TimeReading(DateTime utcInstant, string provider, string rawAnswer)
     {
         if (utcInstant.Kind != DateTimeKind.Utc)
         {
