@@ -13,11 +13,13 @@ namespace TimeClock.Infrastructure.Time;
 public sealed partial class FailoverTimeSource : ITimeSource
 {
     private readonly IReadOnlyList<ITimeProviderClient> _providers;
+    private readonly TimeProviderStatus _status;
     private readonly ILogger<FailoverTimeSource> _logger;
 
     public FailoverTimeSource(
         IEnumerable<ITimeProviderClient> clients,
         IOptions<TimeSourceOptions> options,
+        TimeProviderStatus status,
         ILogger<FailoverTimeSource> logger)
     {
         ArgumentNullException.ThrowIfNull(clients);
@@ -29,6 +31,7 @@ public sealed partial class FailoverTimeSource : ITimeSource
                 ? client
                 : throw new InvalidOperationException($"Time provider '{name}' is configured but not registered."))
             .ToList();
+        _status = status;
         _logger = logger;
     }
 
@@ -41,11 +44,13 @@ public sealed partial class FailoverTimeSource : ITimeSource
             try
             {
                 var reading = await provider.GetCurrentTimeAsync(zone, cancellationToken).ConfigureAwait(false);
+                _status.RecordSuccess(provider.Name);
                 LogAnswered(provider.Name, zone.Id, reading.UtcInstant);
                 return reading;
             }
             catch (Exception ex) when (IsProviderFailure(ex, cancellationToken))
             {
+                _status.RecordFailure(provider.Name, ex.GetType().Name);
                 LogFailed(ex, provider.Name, zone.Id, ex.GetType().Name);
             }
         }

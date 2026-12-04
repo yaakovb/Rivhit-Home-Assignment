@@ -34,6 +34,7 @@ public static class TimeSourceServiceCollectionExtensions
             .Configure((resilience, sp) => ApplyPolicy(resilience, sp.GetRequiredService<IOptions<TimeSourceOptions>>().Value));
 
         services.AddTransient<ITimeProviderClient>(sp => sp.GetRequiredService<TimeNowClient>());
+        services.AddSingleton<TimeProviderStatus>();
         services.AddSingleton<ITimeSource, FailoverTimeSource>();
 
         return services;
