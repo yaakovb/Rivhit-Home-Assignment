@@ -50,7 +50,7 @@ public sealed class Employee : ITenantOwned
 
     public EmployeeRole Role { get; private set; }
 
-    /// <summary>A deactivated employee can't clock in. What happens to an open shift is milestone 4's decision.</summary>
+    /// <summary>A deactivated employee gets <c>403</c> on every shift endpoint; an open shift stays open and is flagged (D-052).</summary>
     public bool IsActive { get; private set; }
 
     public void Deactivate() => IsActive = false;

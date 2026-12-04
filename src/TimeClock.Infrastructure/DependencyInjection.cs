@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using TimeClock.Application.Persistence;
+using TimeClock.Application.Shifts;
 using TimeClock.Application.Tenancy;
 using TimeClock.Infrastructure.Persistence;
 using TimeClock.Infrastructure.Time;
@@ -30,6 +33,15 @@ public static class DependencyInjection
         services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
         services.AddDbContext<TimeClockDbContext>(options =>
             options.UseSqlServer(connectionString));
+        services.AddScoped<ITimeClockDbContext>(sp => sp.GetRequiredService<TimeClockDbContext>());
+
+        // The server clock, for everything that isn't a record time (D-031, D-045).
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddOptions<ShiftOptions>()
+            .Bind(configuration.GetSection(ShiftOptions.SectionName))
+            .Validate(o => o.OverdueAfter > TimeSpan.Zero, "Shifts:OverdueAfter must be positive.")
+            .ValidateOnStart();
+        services.AddScoped<ClockService>();
 
         services.AddTimeSource(configuration);
 

@@ -549,3 +549,18 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Not doing / limitations:** None.
 - **Challenged:** Not challenged yet.
 
+## D-055: Application uses EF Core directly, through `ITimeClockDbContext`
+
+- **Date:** 2026-12-04
+- **Context:** The clock use cases (milestone 4) need the database, and the Application project had no EF Core reference; only Infrastructure did.
+- **Options considered:**
+  1. `ClockService` in Application with a small store interface (load, save shift and audit) implemented in Infrastructure.
+  2. Application references EF Core and uses the database through an `ITimeClockDbContext` interface that `TimeClockDbContext` implements.
+  3. `ClockService` in Infrastructure, next to the `DbContext`.
+- **Decision:** Option 2, the user's choice.
+- **Why:** Fewer types and no hand-written repository: the service writes its queries in LINQ, and the use cases stay in Application, as `ARCHITECTURE.md` says.
+- **Consequences:** Application depends on `Microsoft.EntityFrameworkCore` (not on SQL Server). The rules are tested through the real SQL Server (integration tests); the pure parts, such as the overdue flag and the audit JSON, by unit tests. The tenant query filters apply to every query the service makes, because it uses the same context.
+- **Edge cases:** A unique-index violation is detected without SQL Server types: after a failed save the service re-reads the open shift and returns `409` if one exists.
+- **Not doing / limitations:** No in-memory or SQLite provider for unit tests; it wouldn't enforce the filtered unique index or `rowversion`, so it would prove little.
+- **Challenged:** Not challenged yet.
+

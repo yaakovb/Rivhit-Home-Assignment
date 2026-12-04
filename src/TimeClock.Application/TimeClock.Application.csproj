@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <!-- The use cases query the database through ITimeClockDbContext (D-055). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\TimeClock.Domain\TimeClock.Domain.csproj" />
   </ItemGroup>
 

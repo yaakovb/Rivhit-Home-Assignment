@@ -48,7 +48,7 @@ Login and roles come in milestone 5. Until then the caller is identified by a st
 
 ## Decisions
 
-P1 to P7 decided on 2026-12-04 (multiple-choice questions); P8 and P9 added the same day, when you asked about the history and `current` during step 0. Each is recorded in full format with `/decision-document` in step 0, together with the rewrites of D-014, D-015 and D-016.
+P1 to P7 decided on 2026-12-04 (multiple-choice questions); P8 and P9 added the same day, when you asked about the history and `current` during step 0; P10 at the start of step 2. Each is recorded in full format with `/decision-document` in step 0, together with the rewrites of D-014, D-015 and D-016.
 
 **P1. Who is calling, before there's a login. Decided: option 1, as recommended.**
 1. **A stand-in authentication scheme for Development and tests only:** a header names the employee (`X-Employee-Id`), the scheme looks the employee up and sets `ITenantContext` and an `ICurrentEmployee`. It's registered only when the environment is Development or Testing, so it can't exist in production. Milestone 5 replaces it with JWT, and the endpoints don't change.
@@ -111,6 +111,13 @@ P1 to P7 decided on 2026-12-04 (multiple-choice questions); P8 and P9 added the 
 
 *Recommendation: option 1.* "Not clocked in" is a normal state, not an error, and the button reads one shape either way.
 
+**P10. Where the clock logic and its data access live** (asked at the start of step 2). **Decided: option 2** (your choice).
+1. `ClockService` in Application with a small store interface implemented in Infrastructure.
+2. **Application references EF Core and uses the database through an interface (`ITimeClockDbContext`) that `TimeClockDbContext` implements.**
+3. `ClockService` in Infrastructure.
+
+*Recommendation was option 1*, for unit tests of the rules with fakes. With option 2 the rules are tested against the real SQL Server instead, and the pure parts (the overdue flag, the audit JSON) by unit tests.
+
 ## Steps
 
 Each step ends with a commit once its verification passes.
@@ -134,7 +141,7 @@ Performance tests are out of scope (D-001).
 |---|-----------------|-----|-----------------|
 | 0 | Every agreed decision and the three rewrites are in full format | **Agent test:** nine fields each. **Manual review:** you approve the entries | Decisions are yours **Result (2026-12-04): passed.** `/decision-document` rewrote D-014, D-015 and D-016 in full (brief entries removed), revised D-020 (P7), and added D-050 (P1), D-051 (P3), D-052 (P5), D-053 (P8) and D-054 (P9); P2, P4 and P6 are folded into D-016, D-014 and D-015. A script checked the nine fields on all ten. The consistency check found six stale statements (the `Idempotency-Key` step, the undecided threshold, the unspecified rejection, the deactivated employee, "idempotency" in milestone 4's description, the open question), fixed with your approval. You extended P5 to every shift endpoint. `.claude/handover.md` deleted at your request |
 | 1 | Each carry-over item is done | **Integration tests** (the offline database, error 2601); **unit test** (the filter check); **agent review** of the pinned image in both places | Each is a small, testable behaviour **Result (2026-12-04): passed.** The SQL Server image is pinned to `2022-CU28-ubuntu-22.04` in `docker-compose.yml` and `SqlServerFixture` (the same image id `2022-latest` pointed to, so no behaviour change); the local container was recreated on it and is healthy. New integration test: a database taken offline after startup makes `/health` return `503 Unhealthy`. The filter guard moved to `TimeClockDbContext.RequireTenantFilters` (public, so the unit tests can call it; see correction 2) with 3 unit tests: refused without a filter, accepted with one, not required for an entity that isn't tenant-owned. The duplicate-email test asserts SQL error 2601. Build clean, full suite 95/95 |
-| 2 | The service makes the right decisions and saves atomically | **Unit tests** for the rules; **integration test:** a failure after the shift insert leaves neither the shift nor the audit entry | Atomicity only exists in a real database |
+| 2 | The service makes the right decisions and saves atomically | **Unit tests** for the rules; **integration test:** a failure after the shift insert leaves neither the shift nor the audit entry | Atomicity only exists in a real database **Result (2026-12-04): passed.** With P10 (D-055), Application references EF Core and `TimeClockDbContext` implements `ITimeClockDbContext`. `ClockService` (clock-in, clock-out, current, paged history) asks the provider before any transaction, saves a clock-in and its audit entry in one transaction (two saves, since the entry needs the shift id) and a clock-out in one save; a lost race at the unique index or on `rowversion` is detected by re-reading the open shift, without SQL Server types. `TimeProvider` (registered as `TimeProvider.System`) gives `AtUtc` and the overdue flag; `Shifts:OverdueAfter` (12 h) is validated at startup. 4 unit tests (`ShiftViews`: the overdue threshold, a closed shift never overdue, the raw answer embedded as JSON in `After`, no answer in `Before`) and 16 integration tests (`Clock`, with `TimeSourceFailure` and `TenantIsolation` cases): clock in and out with their audit entries, `current`, a second clock-in asks no provider, outage and non-after time write nothing (D-051), a deactivated employee refused everywhere (D-052), another company's employee unknown, paging and invalid paging, and a failure on the audit save leaves neither row. Checked that the atomicity test bites: with the transaction removed it failed. Full suite 115/115 |
 | 3 | The endpoints exist, require a caller, and map errors to the right status | **Integration tests:** no caller → `401`; each error → its `ProblemDetails` status | The contract the UI and milestone 5 build on |
 | 4 | The feature works end to end, fails safely, and can't cross tenants | **Integration tests** against a real SQL Server with a stub time source | The brief's core; only a real database proves it |
 | 5 | The brief's hard edges hold | **Integration tests:** `DoubleClock`, `Concurrency` (parallel requests on a real SQL Server), `Dst` durations | Races and DST can't be proven by reading code |

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
+using TimeClock.Application.Persistence;
 using TimeClock.Application.Tenancy;
 using TimeClock.Domain;
 using TimeClock.Domain.Companies;
@@ -14,7 +15,7 @@ namespace TimeClock.Infrastructure.Persistence;
 /// and with no tenant set it sees none. <c>IgnoreQueryFilters()</c> is never used in <c>src/</c>.
 /// </summary>
 public sealed class TimeClockDbContext(DbContextOptions<TimeClockDbContext> options, ITenantContext tenant)
-    : DbContext(options)
+    : DbContext(options), ITimeClockDbContext
 {
     public DbSet<Company> Companies => Set<Company>();
 
