@@ -21,7 +21,7 @@ public enum ClockOutcome
     /// <summary>No time provider answered; nothing was written (503, D-013).</summary>
     TimeUnavailable,
 
-    /// <summary>The provider's clock-out time isn't after the clock-in; nothing was written (503, D-051).</summary>
+    /// <summary>The provider's time isn't after the last recorded one (the clock-in, or the previous clock-out); nothing was written (503, D-051).</summary>
     TimeInconsistent,
 }
 

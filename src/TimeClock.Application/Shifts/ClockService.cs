@@ -51,6 +51,19 @@ public sealed class ClockService(
             return new ClockResult(ClockOutcome.TimeUnavailable);
         }
 
+        // D-051, the clock-in side: a time not after the last clock-out (provider skew) would
+        // overlap the previous shift and count those seconds twice. No shift is open here, so the
+        // latest shift by clock-in is closed and holds the last clock-out.
+        var lastClockOut = await db.Shifts.AsNoTracking()
+            .Where(s => s.EmployeeId == employee.Id)
+            .OrderByDescending(s => s.ClockInUtc)
+            .Select(s => s.ClockOutUtc)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (reading.UtcInstant <= lastClockOut)
+        {
+            return new ClockResult(ClockOutcome.TimeInconsistent); // nothing is written
+        }
+
         var shift = new Shift(employee.CompanyId, employee.Id, reading.UtcInstant, reading.Provider);
         try
         {

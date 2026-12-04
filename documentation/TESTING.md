@@ -28,7 +28,7 @@ The brief's risks. Each must have at least one test, marked with `[Trait("Catego
 | Category | What it proves |
 |----------|----------------|
 | `TenantIsolation` | Company A can't read, update or delete company B's data, in the database and through the endpoints; a tenant-owned entity without a filter stops the app (blocking a cross-tenant insert comes after the MVP, D-043) |
-| `TimeSourceFailure` | A provider that fails, hangs or answers wrongly rejects the action (`503`) and writes nothing; failover between configured providers (proven with stubs); a clock-out time not after the clock-in is rejected (D-051) |
+| `TimeSourceFailure` | A provider that fails, hangs or answers wrongly rejects the action (`503`) and writes nothing; failover between configured providers (proven with stubs); a clock-out time not after the clock-in, or a clock-in time not after the last clock-out, is rejected (D-051) |
 | `Dst` | The provider's answers around a DST change convert correctly, and a shift across a Zurich DST change has its true length |
 | `DoubleClock` | Clocking in twice or out twice returns `409` and changes nothing |
 | `Concurrency` | Parallel clock-ins open exactly one shift; parallel clock-outs close it once |

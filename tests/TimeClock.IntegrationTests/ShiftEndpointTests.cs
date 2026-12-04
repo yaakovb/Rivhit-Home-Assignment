@@ -14,6 +14,7 @@ namespace TimeClock.IntegrationTests;
 public sealed class ShiftEndpointTests(SqlServerFixture sqlServer) : IAsyncLifetime
 {
     private readonly FakeTimeSource _time = new();
+    private readonly ServerClock _serverClock = new();
     private TestDatabase _database = null!;
     private TestDatabase.Tenant _acme = null!;
 
@@ -22,7 +23,10 @@ public sealed class ShiftEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
     public async ValueTask InitializeAsync()
     {
         _database = new TestDatabase(sqlServer, "TimeClock_Endpoints", services =>
-            services.Replace(ServiceDescriptor.Singleton<ITimeSource>(_time)));
+        {
+            services.Replace(ServiceDescriptor.Singleton<ITimeSource>(_time));
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(_serverClock));
+        });
         _acme = await _database.AddTenantAsync("Acme" + Guid.NewGuid().ToString("N")[..8], Ct);
     }
 
@@ -75,11 +79,13 @@ public sealed class ShiftEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
     [Fact]
     public async Task An_open_shift_past_12_hours_is_flagged_overdue()
     {
-        // The flag compares the clock-in with the server clock; the provider's time is set far in the past.
+        // The flag compares the clock-in (provider) with the server clock.
         using var client = _database.As(_acme);
-        _time.Now = DateTime.UtcNow.AddHours(-13);
         await client.PostAsync("/api/shifts/clock-in", null, Ct);
 
+        _serverClock.Now = _time.Now.AddHours(12);
+        (await client.GetFromJsonAsync<ClockState>("/api/shifts/current", Ct))!.Shift!.IsOverdue.ShouldBeFalse();
+        _serverClock.Now = _time.Now.AddHours(13);
         (await client.GetFromJsonAsync<ClockState>("/api/shifts/current", Ct))!.Shift!.IsOverdue.ShouldBeTrue();
     }
 
@@ -112,6 +118,22 @@ public sealed class ShiftEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
 
         _time.Unavailable = false;
         (await client.GetFromJsonAsync<ClockState>("/api/shifts/current", Ct))!.IsClockedIn.ShouldBeTrue();
+    }
+
+    [Fact]
+    [Trait("Category", "TimeSourceFailure")]
+    public async Task A_clock_in_time_not_after_the_last_clock_out_is_503_and_opens_nothing()
+    {
+        using var client = _database.As(_acme);
+        await client.PostAsync("/api/shifts/clock-in", null, Ct);
+        _time.Advance(TimeSpan.FromHours(8));
+        await client.PostAsync("/api/shifts/clock-out", null, Ct);
+        _time.Advance(TimeSpan.FromSeconds(-2)); // provider skew
+
+        var response = await client.PostAsync("/api/shifts/clock-in", null, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        (await client.GetFromJsonAsync<ClockState>("/api/shifts/current", Ct))!.IsClockedIn.ShouldBeFalse();
     }
 
     [Fact]
@@ -167,5 +189,13 @@ public sealed class ShiftEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
         using var crossed = _database.Api.As(_acme.CompanyId, other.EmployeeId);
         (await crossed.GetAsync("/api/shifts", Ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (await crossed.PostAsync("/api/shifts/clock-in", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    /// <summary>The server clock, set by the test; it starts at the real time.</summary>
+    private sealed class ServerClock : TimeProvider
+    {
+        public DateTime Now { get; set; } = DateTime.UtcNow;
+
+        public override DateTimeOffset GetUtcNow() => new(DateTime.SpecifyKind(Now, DateTimeKind.Utc));
     }
 }

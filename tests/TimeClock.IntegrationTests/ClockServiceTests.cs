@@ -164,6 +164,36 @@ public sealed class ClockServiceTests(SqlServerFixture sqlServer) : IAsyncLifeti
         audit.ShouldNotContain(a => a.Action == ShiftAuditAction.ClockOut);
     }
 
+    [Theory]
+    [Trait("Category", "TimeSourceFailure")]
+    [InlineData(0)] // the same instant as the last clock-out
+    [InlineData(-5)] // earlier: provider skew would overlap the shifts
+    public async Task A_clock_in_time_not_after_the_last_clock_out_is_rejected_and_writes_nothing(int seconds)
+    {
+        await AsAcme(s => s.ClockInAsync(_acme.EmployeeId, Ct));
+        _time.Advance(TimeSpan.FromHours(8));
+        await AsAcme(s => s.ClockOutAsync(_acme.EmployeeId, Ct));
+        _time.Advance(TimeSpan.FromSeconds(seconds));
+
+        (await AsAcme(s => s.ClockInAsync(_acme.EmployeeId, Ct))).Outcome.ShouldBe(ClockOutcome.TimeInconsistent); // D-051
+
+        var (shifts, audit) = await AcmeRowsAsync();
+        shifts.Count.ShouldBe(2); // the seeded shift and the one just closed
+        shifts.ShouldAllBe(s => !s.IsOpen);
+        audit.Count(a => a.Action == ShiftAuditAction.ClockIn).ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task A_clock_in_just_after_the_last_clock_out_is_accepted()
+    {
+        await AsAcme(s => s.ClockInAsync(_acme.EmployeeId, Ct));
+        _time.Advance(TimeSpan.FromHours(8));
+        await AsAcme(s => s.ClockOutAsync(_acme.EmployeeId, Ct));
+        _time.Advance(TimeSpan.FromMilliseconds(1));
+
+        (await AsAcme(s => s.ClockInAsync(_acme.EmployeeId, Ct))).Outcome.ShouldBe(ClockOutcome.Ok);
+    }
+
     [Fact]
     public async Task A_deactivated_employee_is_refused_everywhere()
     {

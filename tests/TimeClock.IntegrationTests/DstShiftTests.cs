@@ -30,8 +30,9 @@ public sealed class DstShiftTests(SqlServerFixture sqlServer) : IAsyncLifetime
     public ValueTask DisposeAsync() => _database.DisposeAsync();
 
     [Theory]
-    // October 2026: clocks go back at 03:00 CEST on 25 October. 22:00 to 06:00 on the wall is 9 hours.
-    [InlineData("2026-10-24T20:00:00Z", "2026-10-25T05:00:00Z", 9)]
+    // October 2027: clocks go back at 03:00 CEST on 31 October. 22:00 to 06:00 on the wall is 9 hours.
+    // (Every date is after the seeded shift, so the clock-in passes D-051's check against it.)
+    [InlineData("2027-10-30T20:00:00Z", "2027-10-31T05:00:00Z", 9)]
     // March 2027: clocks go forward at 02:00 CET on 28 March. 22:00 to 06:00 on the wall is 7 hours.
     [InlineData("2027-03-27T21:00:00Z", "2027-03-28T04:00:00Z", 7)]
     // An ordinary night across midnight, for comparison: 8 hours.

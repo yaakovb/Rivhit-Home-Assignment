@@ -66,8 +66,8 @@ Opens a shift for the caller at the time the provider gives now.
 | Status | Body | When |
 |--------|------|------|
 | `201 Created` | Clock state, `Location: /api/shifts/current` | The shift was opened, with its audit entry, in one transaction |
-| `409 Conflict` | Problem `Already clocked in`, with `state` | A shift is already open, for example after a double click or from a second device (D-016). The provider isn't asked, and nothing is written. Among parallel requests exactly one gets `201` |
-| `503 Service Unavailable` | Problem `Time service unavailable` | No time provider gave a valid answer. Nothing was written; try again (D-013) |
+| `409 Conflict` | Problem `Already clocked in`, with `state` | A shift is already open, for example after a double click or from a second device (D-016). Nothing is written. Among parallel requests exactly one gets `201` |
+| `503 Service Unavailable` | Problem `Time service unavailable` | No time provider gave a valid answer (D-013), **or** the provider's time isn't after the employee's last clock-out, which would overlap the shifts (detail: "…returned a time that isn't after the last recorded one…", D-051). Nothing was written; try again |
 | `401`, `403` | Problem | See above |
 
 `201`:
@@ -127,7 +127,7 @@ Closes the caller's open shift at the time the provider gives now.
 |--------|------|------|
 | `200 OK` | Clock state: `isClockedIn: false`, with the closed shift and its `durationSeconds` | The shift was closed, with its audit entry, in one save |
 | `409 Conflict` | Problem `Not clocked in`, with `state` | There is no open shift, for example after a double click; among parallel requests exactly one gets `200` (D-016) |
-| `503 Service Unavailable` | Problem `Time service unavailable` | No provider answered, **or** the provider's time isn't after the clock-in (detail: "…returned a time that isn't after the clock-in…", D-051). Nothing was written; the shift stays open; try again |
+| `503 Service Unavailable` | Problem `Time service unavailable` | No provider answered, **or** the provider's time isn't after the clock-in (detail: "…returned a time that isn't after the last recorded one…", D-051). Nothing was written; the shift stays open; try again |
 | `401`, `403` | Problem | See above |
 
 `200`:

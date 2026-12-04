@@ -69,7 +69,7 @@ public static class ShiftEndpoints
             ClockOutcome.AlreadyClockedIn => (StatusCodes.Status409Conflict, "Already clocked in", "A shift is already open."),
             ClockOutcome.NotClockedIn => (StatusCodes.Status409Conflict, "Not clocked in", "There is no open shift to clock out of."),
             ClockOutcome.TimeUnavailable => (StatusCodes.Status503ServiceUnavailable, "Time service unavailable", "The time service didn't answer, so nothing was recorded. Try again."),
-            ClockOutcome.TimeInconsistent => (StatusCodes.Status503ServiceUnavailable, "Time service unavailable", "The time service returned a time that isn't after the clock-in, so nothing was recorded. Try again."),
+            ClockOutcome.TimeInconsistent => (StatusCodes.Status503ServiceUnavailable, "Time service unavailable", "The time service returned a time that isn't after the last recorded one, so nothing was recorded. Try again."),
             _ => throw new InvalidOperationException($"No problem mapping for {result.Outcome}."),
         };
 

@@ -105,7 +105,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Every shift response carries `isOverdue`, computed from the clock-in and the server clock (a display flag, not a record time, D-031). Milestone 5's admin view lists the overdue shifts.
 - **Edge cases:** The flag is computed when read, never stored, so changing the setting changes it at once. A shift that's closed is never overdue, however long it was.
 - **Not doing / limitations:** No notification (email or push); the admin has to look. A per-company threshold is a production-chapter item.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep; a computed, never-stored flag is right.
 
 ## D-015: Correcting a forgotten clock-out is out of scope for now
 
@@ -119,7 +119,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** An employee with a forgotten open shift gets `409` on the next clock-in until that shift is closed by a clock-out, which closes it with the wrong (late) time. The audit trail and the `isOverdue` flag show which shifts are affected.
 - **Edge cases:** A deactivated employee can't clock out (D-052), so their open shift stays open and flagged until a correction exists.
 - **Not doing / limitations:** Known payroll-accuracy limitation until a correction API exists: an overdue shift's length is wrong and must be fixed outside the system.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep with notes, commit to the correction API in milestone 5; with D-052 it leaves shifts that can't be closed. The user kept it as is (known limitation).
 
 ## D-016: One button in the UI, two endpoints, and `409` on a double click
 
@@ -134,7 +134,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** The button calls the endpoint matching what it displayed; on `409` the UI refreshes from `current`. The `DoubleClock` and `Concurrency` tests prove it.
 - **Edge cases:** Two devices clocking in at once: one gets `201`, the other `409`, whichever loses the race at the index. A retry after a lost response gets `409` and the UI shows the shift that was created.
 - **Not doing / limitations:** No idempotent replay, so a client that retries can't tell "my request succeeded" from "someone else's did" except by reading `current`. `Idempotency-Key` is a production-chapter item.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep; proven by the `DoubleClock` and `Concurrency` tests. Note: a retried clock-out after a lost response gets `409` with `shift: null`.
 
 ## D-017: Every instant is UTC; local time is derived when presenting
 
@@ -177,7 +177,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Changing a required category means editing `TESTING.md` only. The tools read it from there.
 - **Edge cases:** A category added in a later milestone goes into `TESTING.md` in that milestone's docs step.
 - **Not doing / limitations:** No test coverage tool or report; the categories are checked by `/test`.
-- **Challenged:** 2026-12-03, keep with notes: the trigger has fired, because the categories are referenced in `code-review`, `complete-mvp` and plan 00. Move the list to `documentation/` in milestone 1. *Revisited 2026-12-03 (milestone 1 plan, P7):* the user kept the list in the skill for milestone 1 and postponed the move. *Revised 2026-12-04 (milestone 4, P7):* moved.
+- **Challenged:** 2026-12-03, keep with notes: the trigger has fired, because the categories are referenced in `code-review`, `complete-mvp` and plan 00. Move the list to `documentation/` in milestone 1. *Revisited 2026-12-03 (milestone 1 plan, P7):* the user kept the list in the skill for milestone 1 and postponed the move. *Revised 2026-12-04 (milestone 4, P7):* moved. 2026-12-04, code-review (Opus) at the milestone 4 close: keep.
 
 ## D-030: Target .NET 10
 
@@ -487,22 +487,22 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** The `/api/shifts` group requires an authenticated caller (D-033). Tests and local runs send both headers. The endpoints read the employee from the claims, so milestone 5 replaces only the scheme.
 - **Edge cases:** Missing, malformed or non-positive ids get `401`, and so does an employee id that isn't in the named company (the shift service finds no such employee through the tenant filter). Outside Development and Testing the scheme isn't registered: a placeholder scheme authenticates nobody, so every shift request gets `401`, and a test proves the headers are ignored in Production.
 - **Not doing / limitations:** A header that names any employee would be a hole in production; that's why it's never registered there, and milestone 5 removes it.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep; the remaining risk is a host deployed with `ASPNETCORE_ENVIRONMENT=Development`, removed with the scheme in milestone 5.
 
-## D-051: A clock-out time that isn't after the clock-in gets `503`
+## D-051: A provider time that isn't after the last recorded one gets `503`
 
 - **Date:** 2026-12-04
-- **Context:** Skew between provider answers, or a clock-out in the same instant, can give a clock-out time not after the clock-in (plan 02, P3). The database's check constraint would refuse it anyway.
+- **Context:** Skew between provider answers, or a clock action in the same instant, can give a time not after the last one recorded: a clock-out not after its clock-in (plan 02, P3), or a clock-in not after the previous clock-out, which would overlap the two shifts and count those seconds twice (added at the milestone 4 close, review finding #1). The database's check constraint refuses only the first.
 - **Options considered:**
   1. Reject with `503` ("the time source returned an inconsistent time, try again"), write nothing.
   2. Reject with `409`.
   3. Ask the provider once more, then reject.
 - **Decision:** Option 1.
 - **Why:** It's a time-source problem, not a state conflict, and the employee's right action is the same as for an outage: try again. A second call costs latency for a case that should almost never happen with one provider.
-- **Consequences:** The clock service checks before saving and returns the same `503` problem type as an outage, with its own detail text.
-- **Edge cases:** The check constraint stays as the last guard if the service check is ever bypassed.
-- **Not doing / limitations:** No automatic retry.
-- **Challenged:** Not challenged yet.
+- **Consequences:** The clock service checks before saving, on clock-out against the clock-in and on clock-in against the employee's last clock-out, and returns the same `503` problem type as an outage, with its own detail text.
+- **Edge cases:** The check constraint stays as the last guard for the clock-out side if the service check is ever bypassed. A clock-in 1 ms after the last clock-out is accepted.
+- **Not doing / limitations:** No automatic retry. The schema doesn't prevent overlapping shifts (that would need a trigger or an exclusion check SQL Server lacks); only the service does.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep with notes, extend to clock-in versus the last clock-out; the user extended it.
 
 ## D-052: A deactivated employee gets `403` on every shift endpoint
 
@@ -516,7 +516,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Every `/api/shifts` endpoint (clock-in, clock-out, `current`, the history) returns `403` for a deactivated employee: they are deactivated, so they don't use the system. An open shift stays open and is flagged as overdue after 12 hours (D-014).
 - **Edge cases:** Until a correction API exists (D-015), such a shift can't be closed in the system; the flag makes it visible.
 - **Not doing / limitations:** No automatic close on deactivation.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep with notes, or allow clock-out; an open shift of a deactivated employee can't be closed in the system. The user kept it as is; it stays a known limitation with D-015.
 
 ## D-053: The shift history is paged
 
@@ -532,7 +532,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Each request reads at most 100 rows through the `CompanyId, EmployeeId, ClockInUtc` index. A payroll period's total isn't a single call; that belongs to the admin reports.
 - **Edge cases:** A page past the end returns an empty `items` with the real `totalCount`. `page` < 1 or `pageSize` outside 1–100 gets `400`. A shift clocked in while paging can shift items between pages (offset paging).
 - **Not doing / limitations:** No date filter and no keyset paging; both are production-chapter items if histories grow.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep with notes, guard the page overflow; fixed (`page` capped).
 
 ## D-054: `current` returns `200` with the clock state, even when not clocked in
 
@@ -547,7 +547,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** The shift in the body carries the clock-in time in UTC and `isOverdue` (D-014). The `409` responses of D-016 carry the same state body.
 - **Edge cases:** A deactivated employee gets `403` here too, like on every shift endpoint (D-052).
 - **Not doing / limitations:** None.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep.
 
 ## D-055: Application uses EF Core directly, through `ITimeClockDbContext`
 
@@ -562,7 +562,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Application depends on `Microsoft.EntityFrameworkCore` (not on SQL Server). The rules are tested through the real SQL Server (integration tests); the pure parts, such as the overdue flag and the audit JSON, by unit tests. The tenant query filters apply to every query the service makes, because it uses the same context.
 - **Edge cases:** A unique-index violation is detected without SQL Server types: after a failed save the service re-reads the open shift and returns `409` if one exists.
 - **Not doing / limitations:** No in-memory or SQLite provider for unit tests; it wouldn't enforce the filtered unique index or `rowversion`, so it would prove little.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep; the re-read after a failed save is simple and explainable.
 
 ## D-056: The clock API can't be tried by hand until login exists
 
@@ -577,5 +577,5 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** The README says so and links the flow and the tests. Milestone 5 decides how the first company and users are created.
 - **Edge cases:** None.
 - **Not doing / limitations:** A reviewer can't call the endpoints with `curl` between milestones 4 and 5.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep; `grade-me` may flag it until milestone 5.
 
