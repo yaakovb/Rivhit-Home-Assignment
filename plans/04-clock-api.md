@@ -2,7 +2,7 @@
 
 - **Milestone:** 4, "Clock in/out API" (`documentation/PROJECT.md`: endpoints, validation, double-click safety, concurrency safety)
 - **Branch:** `milestone-4`, from `main` after milestone 3 was merged (`a22d8f3`)
-- **Status:** steps 0–6 done; P1–P11 decided (2026-12-04). Step 7: the first `/complete-milestone` run failed on check 6 (plan bookkeeping); the re-run passed (2026-12-04, in a cloud session). Waiting for your approval to merge
+- **Status:** steps 0–6 done; P1–P11 decided (2026-12-04). Step 7: the first `/complete-milestone` run failed on check 6 (plan bookkeeping); the re-run passed (2026-12-04, in a cloud session). **Done:** `milestone-4` merged into `main` with your approval (`1c879a9`)
 - **Date:** 2026-12-04
 
 ## Goal
@@ -170,7 +170,7 @@ Performance tests are out of scope (D-001).
 - [x] Clock in, clock out, current and history work over HTTP against a real SQL Server, with times only from `ITimeSource`.
 - [x] All five required categories are present and pass, locally and in CI.
 - [x] Each verification above has passed, or is recorded as deferred with a reason.
-- [ ] `/complete-milestone` passes, and `milestone-4` is merged into `main` after your approval.
+- [x] `/complete-milestone` passes, and `milestone-4` is merged into `main` after your approval.
 
 ## Deferred to later milestones
 
