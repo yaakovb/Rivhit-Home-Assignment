@@ -10,7 +10,7 @@ Run the final checklist. Gather evidence for every item. **Report only.** Don't 
 ## Checklist
 
 1. **Milestones closed:** every plan in `plans/` was closed with `/complete-milestone`.
-2. **Build and tests:** the build is clean and `/test` passes, with all required categories present.
+2. **Build and tests:** the build is clean and `/test` passes, with all required categories in `documentation/TESTING.md` present.
 3. **Fresh clone works:** clone the repo into a temporary folder and follow the README exactly, including database setup. Report the first step that fails, if any.
 4. **No server clock in clock records:** search the source (not the tests) for `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `TimeProvider.System`, `TimeProvider.GetUtcNow()`, `TimeProvider.GetLocalNow()` and the SQL clock functions (`SYSUTCDATETIME()`, `GETUTCDATE()`, `GETDATE()`, `SYSDATETIME()`, `SYSDATETIMEOFFSET()`, `CURRENT_TIMESTAMP`) (D-031). Server-clock use is allowed outside clock records; every hit must be outside any clock-record path, and every record time must come from `ITimeSource`. List each hit and say why it's acceptable.
 5. **Tenant isolation:** a `TenantIsolation` test exists and passes.

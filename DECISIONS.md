@@ -564,3 +564,18 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Not doing / limitations:** No in-memory or SQLite provider for unit tests; it wouldn't enforce the filtered unique index or `rowversion`, so it would prove little.
 - **Challenged:** Not challenged yet.
 
+## D-056: The clock API can't be tried by hand until login exists
+
+- **Date:** 2026-12-04
+- **Context:** The local database starts empty, with no company or employee, and there's no login or admin screen before milestone 5, so nobody can call `/api/shifts` locally.
+- **Options considered:**
+  1. A Development-only seed at startup: a demo company (`Europe/Zurich`) with an employee and an admin.
+  2. A SQL insert script in the README.
+  3. No local try yet: the README lists the endpoints and points to the integration tests.
+- **Decision:** Option 3, the user's choice.
+- **Why:** No code or script that only bridges the gap to milestone 5; the endpoints are proven over HTTP against a real SQL Server by the integration tests.
+- **Consequences:** The README says so and links the flow and the tests. Milestone 5 decides how the first company and users are created.
+- **Edge cases:** None.
+- **Not doing / limitations:** A reviewer can't call the endpoints with `curl` between milestones 4 and 5.
+- **Challenged:** Not challenged yet.
+

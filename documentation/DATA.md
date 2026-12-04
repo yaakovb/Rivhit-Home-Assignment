@@ -48,6 +48,20 @@ erDiagram
 
 Keys are `int` identity (D-049). Every `DateTime` is stored as `datetime2` and read back as UTC (D-017). Deletes are `Restrict` everywhere: shifts are never hard-deleted.
 
+### Audit entry JSON
+
+Written by the clock service in milestone 4, in the same transaction as the shift change. `Before` and `After` hold the shift's state; a clock action's `After` adds the provider and its raw answer (D-048), without the caller's IP. A clock-out entry:
+
+```json
+// Before
+{"clockInUtc":"2026-12-07T07:02:11Z","clockInSource":"time.now","clockOutUtc":null,"clockOutSource":null}
+// After
+{"clockInUtc":"2026-12-07T07:02:11Z","clockInSource":"time.now","clockOutUtc":"2026-12-07T15:31:40.120481Z","clockOutSource":"time.now",
+ "provider":"time.now","providerAnswer":{"abbreviation":"CET","datetime":"2026-12-07T16:31:40.120481+01:00","timezone":"Europe/Zurich","utc_datetime":"2026-12-07T15:31:40.120481Z","...":"..."}}
+```
+
+A clock-in has `Before = null`. `AtUtc` is when the entry was written, from the server clock (D-045); the record times are the ones inside the JSON, from the provider.
+
 ## Constraints & indexes
 
 | Table | Constraint / Index | Purpose |

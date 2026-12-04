@@ -13,19 +13,12 @@ Run the tests and report the results. Don't change any code. Fixing is a separat
 1. **Find the tests.**
    - Backend: test projects matching `**/*Tests*.csproj`.
    - Frontend: a `test` script in `web/package.json`.
-   - If none exist, say **"No test projects found"**, list all the required categories (below) as missing, and stop.
+   - If none exist, say **"No test projects found"**, list all the required categories as missing, and stop.
 2. **Check the environment.** Integration tests start their own SQL Server through Testcontainers (D-032), so they need Docker, not a running SQL Server. Run `docker info`; if it fails, report an **environment problem** (Docker isn't running), not test failures.
 3. **Run them.**
    - Backend: `dotnet test --nologo`. If `$ARGUMENTS` names a category, filter with `--filter-trait "Category=<name>"`; for a project, use `--project <path>`. The runner is Microsoft.Testing.Platform, so VSTest's `--filter` doesn't work.
    - Frontend: `npm test` in `web/`, in non-watch mode.
-4. **Check the required categories.** Each must have at least one test, marked with `[Trait("Category", "<name>")]`:
-   | Category | What it proves |
-   |----------|----------------|
-   | `TenantIsolation` | Company A can't read, update or delete company B's data (blocking a cross-tenant insert comes after the MVP, D-043) |
-   | `TimeSourceFailure` | Rejection when the provider fails; failover between configured providers (proven with stubs); slow or invalid responses |
-   | `Dst` | A shift that crosses a DST change has the correct duration |
-   | `DoubleClock` | Clocking in twice or out twice returns `409` |
-   | `Concurrency` | Concurrent clock requests can't create two open shifts |
+4. **Check the required categories.** The list is in [documentation/TESTING.md](../../../documentation/TESTING.md), "Required categories" (D-020). Each must have at least one test, marked with `[Trait("Category", "<name>")]`.
 
 ## Output
 

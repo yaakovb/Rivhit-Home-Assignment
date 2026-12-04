@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **proposed** — initial design, to be refined as we build.
+Status: **built through milestone 4** (the solution, the time source, the data model, the clock API). Login (milestone 5) and the UI (milestone 6) are still the design below.
 
 ## Overview
 
@@ -58,23 +58,37 @@ Built in milestone 1, except `web/` (milestone 6). References point inward only:
 - The app applies its migrations at startup in every environment (D-044), so the database is created on first run and the test fixtures get the schema by starting the app. An unreachable database stops the app at startup. Instances starting together don't race (EF Core locks the database while migrating), but the app's login needs DDL rights; production should run an idempotent script under a separate login instead (production chapter).
 
 ### Clock in / out flow
-1. Authenticated employee calls `POST /api/shifts/clock-in`. A repeat gets `409` with the current state; there's no idempotency key (D-016).
-2. Server fetches time from the external API.
-3. Inside a transaction: check there is no open shift, then insert the shift.
-4. A **filtered unique index** (`EmployeeId WHERE ClockOutUtc IS NULL`) guarantees at most one open shift even under races.
-5. Clock out closes the open shift. If the provider's instant is not after the clock-in, it rejects the request with `503` and writes nothing (D-051).
+Built in milestone 4: `ClockService` in Application, which uses the database through `ITimeClockDbContext` (D-055), behind four endpoints in `Api/Shifts/ShiftEndpoints.cs`, each documented in [API.md](API.md). The employee always comes from the caller's claims, never from the request, and no endpoint accepts a time.
 
-### Current shift and the single button
-- `GET /api/shifts/current` returns `200` with the clock state: `isClockedIn` and the open shift, or `isClockedIn: false` and no shift (D-054). `GET /api/shifts` returns the caller's own shifts, newest first, paged (D-053).
+**Clock in** (`POST /api/shifts/clock-in`, `201` with the state):
+1. Find the caller in the current company (tenant filter). Unknown → `401`; deactivated → `403` (D-052).
+2. If a shift is already open → `409` with the current state, without asking the provider (D-016). There's no idempotency key.
+3. Ask `ITimeSource` for the time in the company's zone, **before** any transaction, so a slow provider holds no locks. Outage → `503`, nothing written (D-013).
+4. In one transaction: insert the shift (the provider's instant and name), then its `ClockIn` audit entry with the provider's raw answer (D-048) and `AtUtc` from the server clock (D-045). Both or neither.
+5. A concurrent clock-in that got past step 2 loses at the **filtered unique index** (`EmployeeId WHERE ClockOutUtc IS NULL`). The service re-reads the open shift and returns `409`, so parallel requests give exactly one `201`.
+
+**Clock out** (`POST /api/shifts/clock-out`, `200` with the closed shift and its duration):
+1. The same caller checks; no open shift → `409`.
+2. Ask the provider. Outage → `503`. An instant not after the clock-in → `503`, nothing written (D-051); the check constraint is the last guard.
+3. One save: the shift update and its `ClockOut` audit entry (with the state before and after).
+4. A concurrent clock-out loses on the shift's `rowversion` (D-019) and gets `409`.
+
+**Errors** are `ProblemDetails`: `400` invalid paging, `401` no or unknown caller, `403` deactivated, `409` with the current state in `state`, `503` time unavailable. Empty `401`/`403` responses from the auth middleware get a problem body too (`UseStatusCodePages`).
+
+### Current shift, history and the single button
+- `GET /api/shifts/current` returns `200` with the clock state: `isClockedIn`, the open shift or `null`, and the company's `timeZone` (D-054).
+- `GET /api/shifts?page=1&pageSize=50` returns the caller's own shifts, newest first, with `totalCount` (D-053). `pageSize` is at most 100.
+- Each shift carries its UTC instants, the provider of each, `durationSeconds` (from the UTC instants, so DST can't distort it) and `isOverdue`.
 - The UI shows **one button**. It reads "Clock in" or "Clock out" depending on that state.
 - The backend keeps **two explicit endpoints** (`clock-in`, `clock-out`) rather than a single toggle endpoint. The button calls the endpoint that matches what it displayed. If the state changed in the meantime, for example after a double click or on a second device, the server returns `409` and the UI refreshes. A toggle endpoint would turn a double click into a clock-in followed by an immediate clock-out.
 
 ### Forgotten clock-outs
-- A shift left open longer than 12 hours (the `Shifts:OverdueAfter` setting) is **flagged for the company admin** (`CompanyAdmin`): the shift responses carry `isOverdue: true` (D-014).
+- A shift left open longer than 12 hours (the `Shifts:OverdueAfter` setting) is **flagged for the company admin** (`CompanyAdmin`): the shift responses carry `isOverdue: true` (D-014). The flag compares the clock-in with the server clock when the shift is read; it's never stored.
 - **Out of scope for now:** an API for the company admin to fix the shift, and admin corrections in general. We revisit it when closing the MVP (milestone 8) and build it if time allows; until then it's a known limitation (D-015).
 
 ### Auth & roles
-- ASP.NET Core Identity + JWT bearer.
+- **Until milestone 5 (D-050):** a stand-in scheme, registered only in Development and Testing, turns the `X-Company-Id` and `X-Employee-Id` headers into the caller's `company_id` and `employee_id` claims. Elsewhere a placeholder scheme authenticates nobody, so every shift request gets `401`. A middleware sets `ITenantContext` from the company claim. The `/api/shifts` group requires an authenticated caller (D-033).
+- **Milestone 5:** ASP.NET Core Identity + JWT bearer, carrying the same two claims, so only the scheme changes.
 - Roles: `CompanyAdmin` (manages employees, views all shifts in their company) and `Employee` (clocks in/out, views own shifts).
 
 ### Cross-cutting
