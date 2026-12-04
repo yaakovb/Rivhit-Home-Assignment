@@ -107,6 +107,8 @@ public sealed class ShiftEndpointContractTests(SqlServerFixture sqlServer) : IAs
 
     [Theory]
     [InlineData("?page=0")]
+    [InlineData("?page=2147483647")] // (page - 1) * pageSize would overflow
+    [InlineData("?page=21474837")] // one past ClockService.MaxPage
     [InlineData("?pageSize=0")]
     [InlineData("?pageSize=101")]
     public async Task Invalid_paging_is_a_400_validation_problem(string query)

@@ -221,6 +221,7 @@ public sealed class ClockServiceTests(SqlServerFixture sqlServer) : IAsyncLifeti
     [InlineData(0, 10)]
     [InlineData(1, 0)]
     [InlineData(1, 101)]
+    [InlineData(int.MaxValue, 100)] // the offset would overflow
     public async Task Invalid_paging_is_refused(int page, int pageSize)
     {
         await Should.ThrowAsync<ArgumentOutOfRangeException>(() => AsAcme(s => s.GetHistoryAsync(_acme.EmployeeId, page, pageSize, Ct)));
@@ -256,6 +257,58 @@ public sealed class ClockServiceTests(SqlServerFixture sqlServer) : IAsyncLifeti
         {
             (await db.Shifts.CountAsync(Ct)).ShouldBe(1); // only the seeded shift
             (await db.ShiftAuditEntries.CountAsync(Ct)).ShouldBe(1);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Concurrency")]
+    public async Task A_clock_out_that_loses_the_race_gets_409_even_if_another_device_clocked_in_since()
+    {
+        // Device A loads the open shift; before A saves, device B clocks out and device C clocks in.
+        await using var racing = new TestDatabase(sqlServer, "TimeClock_ClockOutRace", services =>
+        {
+            services.Replace(ServiceDescriptor.Singleton<ITimeSource>(_time));
+            services.ConfigureDbContext<TimeClockDbContext>(o => o.AddInterceptors(new BeforeShiftUpdate()));
+        });
+        var tenant = await racing.AddTenantAsync("Race" + Guid.NewGuid().ToString("N")[..8], Ct);
+        async Task<ClockResult> Act(Func<ClockService, Task<ClockResult>> action)
+        {
+            var (scope, _) = racing.As(tenant.CompanyId);
+            using (scope)
+            {
+                return await action(scope.ServiceProvider.GetRequiredService<ClockService>());
+            }
+        }
+
+        await Act(s => s.ClockInAsync(tenant.EmployeeId, Ct));
+        _time.Advance(TimeSpan.FromHours(8));
+        BeforeShiftUpdate.Once = async () =>
+        {
+            (await Act(s => s.ClockOutAsync(tenant.EmployeeId, Ct))).Outcome.ShouldBe(ClockOutcome.Ok); // B
+            _time.Advance(TimeSpan.FromSeconds(1));
+            (await Act(s => s.ClockInAsync(tenant.EmployeeId, Ct))).Outcome.ShouldBe(ClockOutcome.Ok); // C
+        };
+
+        var a = await Act(s => s.ClockOutAsync(tenant.EmployeeId, Ct));
+
+        a.Outcome.ShouldBe(ClockOutcome.NotClockedIn);
+        BeforeShiftUpdate.Once.ShouldBeNull();
+    }
+
+    private sealed class BeforeShiftUpdate : SaveChangesInterceptor
+    {
+        public static Func<Task>? Once { get; set; }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Once is { } other && eventData.Context!.ChangeTracker.Entries<Shift>().Any(e => e.State == EntityState.Modified))
+            {
+                Once = null; // the other devices' own saves pass straight through
+                await other();
+            }
+
+            return await base.SavingChangesAsync(eventData, result, cancellationToken);
         }
     }
 

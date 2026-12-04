@@ -34,9 +34,9 @@ public static class ShiftEndpoints
         shifts.MapGet("/", async (ClaimsPrincipal user, ClockService service, CancellationToken ct, int page = 1, int pageSize = DefaultPageSize) =>
         {
             var errors = new Dictionary<string, string[]>();
-            if (page < 1)
+            if (page is < 1 or > ClockService.MaxPage)
             {
-                errors["page"] = ["page must be 1 or more."];
+                errors["page"] = [$"page must be between 1 and {ClockService.MaxPage}."];
             }
 
             if (pageSize is < 1 or > ClockService.MaxPageSize)

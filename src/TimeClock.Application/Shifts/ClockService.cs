@@ -21,6 +21,9 @@ public sealed class ClockService(
 {
     public const int MaxPageSize = 100;
 
+    /// <summary>The highest page whose offset, <c>(page - 1) * pageSize</c>, still fits in an <c>int</c>.</summary>
+    public const int MaxPage = int.MaxValue / MaxPageSize;
+
     private readonly TimeSpan _overdueAfter = options.Value.OverdueAfter;
 
     public async Task<ClockResult> ClockInAsync(int employeeId, CancellationToken cancellationToken)
@@ -119,10 +122,15 @@ public sealed class ClockService(
         }
         catch (DbUpdateConcurrencyException)
         {
-            // A concurrent clock-out closed the shift first (rowversion, D-019): nothing of ours
-            // was written. If the shift is somehow still open, it's not that race, so rethrow.
+            // A concurrent clock-out closed this shift first (rowversion, D-019): nothing of ours
+            // was written. Re-read this shift, not "any open shift", since another device may have
+            // clocked in since. If it's somehow still open, it's not that race, so rethrow.
             db.ChangeTracker.Clear();
-            if (await OpenShiftAsync(employee.Id, cancellationToken, tracked: false) is not null)
+            var closedMeanwhile = await db.Shifts.AsNoTracking()
+                .Where(s => s.Id == shift.Id)
+                .Select(s => s.ClockOutUtc != null)
+                .SingleAsync(cancellationToken);
+            if (!closedMeanwhile)
             {
                 throw;
             }
@@ -148,10 +156,11 @@ public sealed class ClockService(
     }
 
     /// <summary>The employee's shifts, newest first, one page at a time (D-053).</summary>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="page"/> is below 1, or <paramref name="pageSize"/> isn't 1 to <see cref="MaxPageSize"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="page"/> isn't 1 to <see cref="MaxPage"/>, or <paramref name="pageSize"/> isn't 1 to <see cref="MaxPageSize"/>.</exception>
     public async Task<HistoryResult> GetHistoryAsync(int employeeId, int page, int pageSize, CancellationToken cancellationToken)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(page, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(page, MaxPage);
         ArgumentOutOfRangeException.ThrowIfLessThan(pageSize, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(pageSize, MaxPageSize);
 

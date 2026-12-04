@@ -194,7 +194,7 @@ The caller's shifts, newest first (by clock-in), one page at a time (D-053).
 
 | Name | Default | Rules |
 |------|---------|-------|
-| `page` | `1` | 1 or more. A page past the end returns no items, with the real `totalCount` |
+| `page` | `1` | 1 to 21,474,836 (so the offset can't overflow). A page past the end returns no items, with the real `totalCount` |
 | `pageSize` | `50` | 1 to 100 |
 
 **Responses:**
@@ -229,7 +229,7 @@ The caller's shifts, newest first (by clock-in), one page at a time (D-053).
   "title": "One or more validation errors occurred.",
   "status": 400,
   "errors": {
-    "page": ["page must be 1 or more."],
+    "page": ["page must be between 1 and 21474836."],
     "pageSize": ["pageSize must be between 1 and 100."]
   },
   "traceId": "00-c9faef9af133d9879a8126f50327c233-8fe071f26dd6524f-00"
