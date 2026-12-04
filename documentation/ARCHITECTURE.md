@@ -58,20 +58,20 @@ Built in milestone 1, except `web/` (milestone 6). References point inward only:
 - The app applies its migrations at startup in every environment (D-044), so the database is created on first run and the test fixtures get the schema by starting the app. An unreachable database stops the app at startup. Instances starting together don't race (EF Core locks the database while migrating), but the app's login needs DDL rights; production should run an idempotent script under a separate login instead (production chapter).
 
 ### Clock in / out flow
-1. Authenticated employee calls `POST /api/shifts/clock-in` (with an `Idempotency-Key` header).
+1. Authenticated employee calls `POST /api/shifts/clock-in`. A repeat gets `409` with the current state; there's no idempotency key (D-016).
 2. Server fetches time from the external API.
 3. Inside a transaction: check there is no open shift, then insert the shift.
 4. A **filtered unique index** (`EmployeeId WHERE ClockOutUtc IS NULL`) guarantees at most one open shift even under races.
-5. Clock out closes the open shift. It rejects the request if the instant is not after the clock-in.
+5. Clock out closes the open shift. If the provider's instant is not after the clock-in, it rejects the request with `503` and writes nothing (D-051).
 
 ### Current shift and the single button
-- `GET /api/shifts/current` returns the employee's open shift, or nothing if there isn't one.
+- `GET /api/shifts/current` returns `200` with the clock state: `isClockedIn` and the open shift, or `isClockedIn: false` and no shift (D-054). `GET /api/shifts` returns the caller's own shifts, newest first, paged (D-053).
 - The UI shows **one button**. It reads "Clock in" or "Clock out" depending on that state.
 - The backend keeps **two explicit endpoints** (`clock-in`, `clock-out`) rather than a single toggle endpoint. The button calls the endpoint that matches what it displayed. If the state changed in the meantime, for example after a double click or on a second device, the server returns `409` and the UI refreshes. A toggle endpoint would turn a double click into a clock-in followed by an immediate clock-out.
 
 ### Forgotten clock-outs
-- A shift left open longer than a threshold is **flagged for the company admin** (`CompanyAdmin`). The threshold is to be decided in the plan.
-- **Out of scope for now:** an API for the company admin to fix the shift, and admin corrections in general. This is a stretch goal if time allows. Until then it's listed as a known limitation.
+- A shift left open longer than 12 hours (the `Shifts:OverdueAfter` setting) is **flagged for the company admin** (`CompanyAdmin`): the shift responses carry `isOverdue: true` (D-014).
+- **Out of scope for now:** an API for the company admin to fix the shift, and admin corrections in general. We revisit it when closing the MVP (milestone 8) and build it if time allows; until then it's a known limitation (D-015).
 
 ### Auth & roles
 - ASP.NET Core Identity + JWT bearer.

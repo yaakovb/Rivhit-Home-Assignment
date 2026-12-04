@@ -19,9 +19,6 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **D-008, Git standard:** One logical change per commit, one branch per milestone, docs updated in the same commit as the code they describe, and a `Co-Authored-By: Claude` trailer on AI-assisted commits.
 - **D-009, Roles belong to the architecture:** The role model is defined in `ARCHITECTURE.md`, not in the security standard. The standard only requires that every endpoint checks authorization on the server.
 - **D-010, Private repo:** The repo stays private and is shared with the reviewer only after the `grade-me` loop is done.
-- **D-014, Forgotten clock-outs are flagged:** A shift left open past a threshold is flagged for the company admin (`CompanyAdmin`). The threshold is decided in the plan.
-- **D-015, Corrections out of scope for now:** Admin corrections, including an API to fix a forgotten clock-out, are out of scope. A stretch goal if time allows, otherwise a known limitation.
-- **D-016, Single button, two endpoints:** The UI shows one button driven by `GET /api/shifts/current`. The backend keeps separate clock-in and clock-out endpoints, so a double click returns `409` instead of clocking in and then straight back out.
 - **D-018, Display time zone comes from the company:** The UI shows times in the company's time zone, returned by the API, and formats them with the browser's locale. The browser's own time zone is never used, for display or for records, so the employee and the company admin see the same times. A company with sites in several time zones would need the zone moved to a site. That's a production-chapter item.
 - **D-021, No type suffixes in tool names:** Rules, skills and agents are named without `-rule`, `-skill` or `-agent`, because the folder already says what each is (`/devil-advocate`, `code-review`, `backend-standards.md`).
 - **D-022, Agents are read-only by instruction, not enforcement:** Both agents can use Read, Grep, Glob and Bash. Bash can't be narrowed to specific commands in an agent's tool list, so read-only is stated in the instructions only. Rejected: no Bash, project deny rules (they also block the main session), and a per-agent allowlist hook (an extra script). Known limitation.
@@ -95,6 +92,50 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Not doing / limitations:** No offline mode and no manual time entry; admin corrections are out of scope (D-015).
 - **Challenged:** 2026-12-04, code-review (Opus) at the milestone 2 close: keep.
 
+## D-014: An open shift is flagged as a forgotten clock-out after 12 hours
+
+- **Date:** 2026-12-02 (rewritten in full on 2026-12-04, milestone 4)
+- **Context:** An employee who forgets to clock out leaves a shift open. Payroll must not silently count it, and the company admin needs to see it. The threshold was left to the milestone that builds it.
+- **Options considered:**
+  1. Open longer than 12 hours, one global setting (`Shifts:OverdueAfter`).
+  2. Open longer than 16 hours.
+  3. A threshold per company.
+- **Decision:** Option 1.
+- **Why:** Swiss law caps a working day, with overtime, at about 12.5 hours of work, so 12 hours of open shift almost certainly means a forgotten clock-out, while a long real shift isn't flagged. One setting is enough for the first customer.
+- **Consequences:** Every shift response carries `isOverdue`, computed from the clock-in and the server clock (a display flag, not a record time, D-031). Milestone 5's admin view lists the overdue shifts.
+- **Edge cases:** The flag is computed when read, never stored, so changing the setting changes it at once. A shift that's closed is never overdue, however long it was.
+- **Not doing / limitations:** No notification (email or push); the admin has to look. A per-company threshold is a production-chapter item.
+- **Challenged:** Not challenged yet.
+
+## D-015: Correcting a forgotten clock-out is out of scope for now
+
+- **Date:** 2026-12-02 (rewritten in full on 2026-12-04, milestone 4)
+- **Context:** A forgotten clock-out leaves a wrong or open shift. Fixing it needs an admin action with an audit entry, and the admin role only arrives in milestone 5.
+- **Options considered:**
+  1. Out of scope for now: the shift stays open and flagged (D-014); revisit when closing the MVP.
+  2. A minimal admin endpoint to close a shift at a given time, with a `Corrected` audit entry, built with roles in milestone 5.
+- **Decision:** Option 1, the user's choice: revisit it when closing the MVP (milestone 8), and if there's time, build a correction API with an admin suite.
+- **Why:** It depends on roles that don't exist yet, and the clock flow itself comes first. The flag makes the problem visible meanwhile.
+- **Consequences:** An employee with a forgotten open shift gets `409` on the next clock-in until that shift is closed by a clock-out, which closes it with the wrong (late) time. The audit trail and the `isOverdue` flag show which shifts are affected.
+- **Edge cases:** A deactivated employee can't clock out (D-052), so their open shift stays open and flagged until a correction exists.
+- **Not doing / limitations:** Known payroll-accuracy limitation until a correction API exists: an overdue shift's length is wrong and must be fixed outside the system.
+- **Challenged:** Not challenged yet.
+
+## D-016: One button in the UI, two endpoints, and `409` on a double click
+
+- **Date:** 2026-12-02 (rewritten in full on 2026-12-04, milestone 4)
+- **Context:** The UI shows a single clock button. A double click, or two devices, must never turn into a clock-in followed by an immediate clock-out. `ARCHITECTURE.md` also mentioned an `Idempotency-Key` header, which plan 00 asked to reconcile with this.
+- **Options considered:**
+  1. Two explicit endpoints (`clock-in`, `clock-out`) plus `GET /api/shifts/current`; a repeat gets `409` with the current state; no idempotency key.
+  2. The same endpoints with an `Idempotency-Key` header: a repeat with the same key replays the first response, keys kept for 24 hours.
+  3. One toggle endpoint.
+- **Decision:** Option 1.
+- **Why:** The two endpoints already make a double click harmless: a second clock-in can't open a second shift (the database's filtered unique index), and it never becomes a clock-out. A replay store adds a table, a cleanup job and its own race. A toggle turns a double click into in-then-out.
+- **Consequences:** The button calls the endpoint matching what it displayed; on `409` the UI refreshes from `current`. The `DoubleClock` and `Concurrency` tests prove it.
+- **Edge cases:** Two devices clocking in at once: one gets `201`, the other `409`, whichever loses the race at the index. A retry after a lost response gets `409` and the UI shows the shift that was created.
+- **Not doing / limitations:** No idempotent replay, so a client that retries can't tell "my request succeeded" from "someone else's did" except by reading `current`. `Idempotency-Key` is a production-chapter item.
+- **Challenged:** Not challenged yet.
+
 ## D-017: Every instant is UTC; local time is derived when presenting
 
 - **Date:** 2026-12-02 (rewritten in full on 2026-12-04, milestone 2)
@@ -124,19 +165,19 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Not doing / limitations:** The history can be rewritten by anyone with direct database access; append-only storage or a ledger table would prevent that (production chapter).
 - **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Milestone 4 must save a shift and its audit entry atomically (two saves with `int` keys).
 
-## D-020: The required test categories stay in the `test` skill for now
+## D-020: The required test categories live in `documentation/TESTING.md`
 
-- **Date:** 2026-12-03
-- **Context:** `.claude/skills/test/SKILL.md` lists the five required test categories (`TenantIsolation`, `TimeSourceFailure`, `Dst`, `DoubleClock`, `Concurrency`). That list is development content: it will change as the product grows, and it arguably belongs in `documentation/` rather than in a tool's instructions.
+- **Date:** 2026-12-03, revised 2026-12-04 (milestone 4)
+- **Context:** The five required test categories (`TenantIsolation`, `TimeSourceFailure`, `Dst`, `DoubleClock`, `Concurrency`) were kept in the `test` skill to avoid scope creep in milestone 0, with copies in `code-review` and `complete-mvp` that can drift. Milestone 4 adds the last two, so the list is final.
 - **Options considered:**
   1. Keep the list in the skill.
-  2. Move it to a document (for example a testing section in `documentation/`) and have the skill point to it.
-- **Decision:** Option 1. The categories stay in the `test` skill.
-- **Why:** To avoid scope creep in milestone 0. A new testing document is one more file to write, review and keep in sync, before there's any code or test to describe. The list is short and currently has a single reader, the skill.
-- **Consequences:** Changing a required category means editing the skill. Anyone looking for the testing strategy in `documentation/` won't find the list there.
-- **Edge cases:** If the categories start being referenced elsewhere (a plan, `complete-milestone`, the README), two copies could drift apart. That's the signal to move the list to `documentation/`.
-- **Not doing / limitations:** No separate testing document for now. Known limitation: the list probably belongs in `documentation/`, and should move there once it grows or gains a second reader.
-- **Challenged:** 2026-12-03, keep with notes: the trigger has fired, because the categories are referenced in `code-review`, `complete-mvp` and plan 00. Move the list to `documentation/` in milestone 1. *Revisited 2026-12-03 (milestone 1 plan, P7):* the user kept the list in the skill for milestone 1 and postponed the move to a later milestone, at the latest milestone 8. The drift risk is accepted until then.
+  2. Move it to `documentation/TESTING.md` and have the skill, `code-review` and `complete-mvp` point to it.
+- **Decision:** Option 2 (first decided as option 1 in milestone 0; revised in milestone 4, P7).
+- **Why:** One list, where a reader of `documentation/` expects the testing strategy, and no copies to drift.
+- **Consequences:** Changing a required category means editing `TESTING.md` only. The tools read it from there.
+- **Edge cases:** A category added in a later milestone goes into `TESTING.md` in that milestone's docs step.
+- **Not doing / limitations:** No test coverage tool or report; the categories are checked by `/test`.
+- **Challenged:** 2026-12-03, keep with notes: the trigger has fired, because the categories are referenced in `code-review`, `complete-mvp` and plan 00. Move the list to `documentation/` in milestone 1. *Revisited 2026-12-03 (milestone 1 plan, P7):* the user kept the list in the skill for milestone 1 and postponed the move. *Revised 2026-12-04 (milestone 4, P7):* moved.
 
 ## D-030: Target .NET 10
 
@@ -432,3 +473,79 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Edge cases:** Ids are guessable across tenants, so isolation rests on the query filters (D-043), never on an id being secret; a wrong id returns "not found", not another tenant's row.
 - **Not doing / limitations:** Merging data across databases or generating ids offline would need GUIDs.
 - **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Two saves for a new shift and its audit entry (see D-019).
+
+## D-050: Until login exists, a test-only header names the caller
+
+- **Date:** 2026-12-04
+- **Context:** The clock endpoints need to know which employee is calling, and login only arrives in milestone 5.
+- **Options considered:**
+  1. A stand-in authentication scheme, registered only in Development and Testing: an `X-Employee-Id` header names the employee, and the scheme sets `ITenantContext` and `ICurrentEmployee`.
+  2. Swap milestones 4 and 5, building login first.
+  3. Build milestones 4 and 5 together.
+- **Decision:** Option 1.
+- **Why:** The clock logic, its races and its failure modes are the graded core, and this gets them built and tested first. The endpoints already require an authenticated caller, so milestone 5 only swaps the scheme for JWT.
+- **Consequences:** The `/api/shifts` group requires an authenticated caller (D-033). Tests and local runs send the header.
+- **Edge cases:** An unknown or other-company employee id gets `401`. In Production the scheme isn't registered at all, and a test proves the header is ignored there.
+- **Not doing / limitations:** A header that names any employee would be a hole in production; that's why it's never registered there, and milestone 5 removes it.
+- **Challenged:** Not challenged yet.
+
+## D-051: A clock-out time that isn't after the clock-in gets `503`
+
+- **Date:** 2026-12-04
+- **Context:** Skew between provider answers, or a clock-out in the same instant, can give a clock-out time not after the clock-in (plan 02, P3). The database's check constraint would refuse it anyway.
+- **Options considered:**
+  1. Reject with `503` ("the time source returned an inconsistent time, try again"), write nothing.
+  2. Reject with `409`.
+  3. Ask the provider once more, then reject.
+- **Decision:** Option 1.
+- **Why:** It's a time-source problem, not a state conflict, and the employee's right action is the same as for an outage: try again. A second call costs latency for a case that should almost never happen with one provider.
+- **Consequences:** The clock service checks before saving and returns the same `503` problem type as an outage, with its own detail text.
+- **Edge cases:** The check constraint stays as the last guard if the service check is ever bypassed.
+- **Not doing / limitations:** No automatic retry.
+- **Challenged:** Not challenged yet.
+
+## D-052: A deactivated employee gets `403` on every shift endpoint
+
+- **Date:** 2026-12-04
+- **Context:** An employee can be deactivated while a shift is open (`DATA.md` edge cases).
+- **Options considered:**
+  1. No clock-in (`403`), but clock-out of an open shift allowed.
+  2. Neither (`403` for both).
+- **Decision:** Option 2, the user's choice, which the user extended to reading too: a deactivated employee always gets `403`.
+- **Why:** A deactivated employee shouldn't act in the system at all; the open shift is the admin's to resolve.
+- **Consequences:** Every `/api/shifts` endpoint (clock-in, clock-out, `current`, the history) returns `403` for a deactivated employee: they are deactivated, so they don't use the system. An open shift stays open and is flagged as overdue after 12 hours (D-014).
+- **Edge cases:** Until a correction API exists (D-015), such a shift can't be closed in the system; the flag makes it visible.
+- **Not doing / limitations:** No automatic close on deactivation.
+- **Challenged:** Not challenged yet.
+
+## D-053: The shift history is paged
+
+- **Date:** 2026-12-04
+- **Context:** `GET /api/shifts` returns the caller's own shifts. An employee has one or two shifts a day, about 500 a year, so an unbounded list grows forever.
+- **Options considered:**
+  1. A date range in the company's zone (default the current month, at most 62 days).
+  2. `page` and `pageSize`, newest first, with the total count.
+  3. A date range plus paging.
+  4. No limit.
+- **Decision:** Option 2, the user's choice: `page` from 1, `pageSize` default 50 and at most 100, ordered by clock-in descending (then id), returning `items`, `page`, `pageSize` and `totalCount`.
+- **Why:** A generic, bounded list that's simple to build, test and explain; the UI shows recent shifts first.
+- **Consequences:** Each request reads at most 100 rows through the `CompanyId, EmployeeId, ClockInUtc` index. A payroll period's total isn't a single call; that belongs to the admin reports.
+- **Edge cases:** A page past the end returns an empty `items` with the real `totalCount`. `page` < 1 or `pageSize` outside 1–100 gets `400`. A shift clocked in while paging can shift items between pages (offset paging).
+- **Not doing / limitations:** No date filter and no keyset paging; both are production-chapter items if histories grow.
+- **Challenged:** Not challenged yet.
+
+## D-054: `current` returns `200` with the clock state, even when not clocked in
+
+- **Date:** 2026-12-04
+- **Context:** The UI's single button (D-016) reads `GET /api/shifts/current`. Something must be returned when the employee has no open shift.
+- **Options considered:**
+  1. `200 { "isClockedIn": false, "shift": null }`, and `isClockedIn: true` with the shift when clocked in.
+  2. `204 No Content` when there's no open shift.
+  3. `404 Not Found`.
+- **Decision:** Option 1.
+- **Why:** Not being clocked in is a normal state, not an error; one response shape keeps the client simple, and `404` would show up as failures in logs and look like a missing route.
+- **Consequences:** The shift in the body carries the clock-in time in UTC and `isOverdue` (D-014). The `409` responses of D-016 carry the same state body.
+- **Edge cases:** A deactivated employee gets `403` here too, like on every shift endpoint (D-052).
+- **Not doing / limitations:** None.
+- **Challenged:** Not challenged yet.
+
