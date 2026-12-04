@@ -501,8 +501,8 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Why:** It's a time-source problem, not a state conflict, and the employee's right action is the same as for an outage: try again. A second call costs latency for a case that should almost never happen with one provider.
 - **Consequences:** The clock service checks before saving, on clock-out against the clock-in and on clock-in against the employee's last clock-out, and returns the same `503` problem type as an outage, with its own detail text.
 - **Edge cases:** The check constraint stays as the last guard for the clock-out side if the service check is ever bypassed. A clock-in 1 ms after the last clock-out is accepted.
-- **Not doing / limitations:** No automatic retry. The schema doesn't prevent overlapping shifts (that would need a trigger or an exclusion check SQL Server lacks); only the service does.
-- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep with notes, extend to clock-in versus the last clock-out; the user extended it.
+- **Not doing / limitations:** No automatic retry. The schema doesn't prevent overlapping shifts (that would need a trigger or an exclusion check SQL Server lacks); only the service does. The clock-in check trusts the last recorded clock-out completely: if a provider once answers hours ahead with a correct zone and offset (not detected, D-038) and that clock-out is stored, the employee's next clock-ins get `503` until real time passes it, and retrying can't help while there is no correction API (D-015). A warning when a provider time drifts far from the server clock is deferred to milestone 7.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep with notes, extend to clock-in versus the last clock-out; the user extended it. 2026-12-04, re-run of the close: keep with notes, a wrong-but-consistent stored clock-out blocks later clock-ins; recorded as a limitation (user's choice).
 
 ## D-052: A deactivated employee gets `403` on every shift endpoint
 

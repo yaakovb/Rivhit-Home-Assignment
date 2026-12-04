@@ -179,6 +179,10 @@ Performance tests are out of scope (D-001).
 | Correcting a forgotten clock-out: a correction API with an admin suite (P6, D-015) | Milestone 8, when closing the MVP | Revisit then; build it if time allows, otherwise it stays a known limitation |
 | `Idempotency-Key` replay for flaky networks (P2) | Milestone 8, production chapter | Not needed while a double click gets `409` |
 | A forgotten-clock-out threshold per company (P4) | Milestone 8, production chapter | One global setting for now |
+| A provider time far ahead, stored as a clock-out, blocks the employee's next clock-ins with `503` (close re-run #1, D-051) | Milestone 7, Hardening | Recorded as a D-051 limitation. Optionally log a warning when a provider time drifts far from the server clock (not a record time, so `TimeProvider` is fine) |
+| HTTPS isn't enforced (no `UseHttpsRedirection` or HSTS), and CORS isn't set up; no plan tracked either (close re-run #2, `security-standards`) | Milestone 7, Hardening | Enforce HTTPS and add a strict CORS allow-list for the UI's origin, as `security-standards` requires. Bearer tokens arrive in milestone 5 and the UI in milestone 6, so check both are in place before the MVP is called done |
+| After losing a clock-out race, the `409` body says "not clocked in" even when another device opened a new shift meanwhile (close re-run #3, `ClockService.cs:151`) | Milestone 7, Hardening | Re-read the open shift for the body, so it shows the current state that `API.md` and D-054 promise. Harmless until then: the UI refreshes from `current` (D-016) |
+| `durationSeconds` is truncated to whole seconds while the instants carry microseconds (close re-run #4, `ShiftViews.cs:70`) | Milestone 7, Hardening | Document the truncation in `API.md`, or state that reports compute durations from the instants |
 | Every item deferred to milestones 5–8 by plans 00 to 03 | As listed there | Unchanged by this plan |
 
 ## Claude corrections
