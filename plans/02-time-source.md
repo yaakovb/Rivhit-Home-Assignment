@@ -140,7 +140,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 - [x] Each agreed decision, and the rewrites of D-011, D-012, D-013 and D-017, are in `DECISIONS.md` in full format, and you approved them.
 - [x] Every item deferred to milestone 2 is done or re-deferred with a reason.
 - [x] `ITimeSource` returns a UTC instant from time.now and throws "time unavailable" when it fails; the failover path is proven with two stub providers. No server clock anywhere.
-- [ ] `TimeSourceFailure` and `Dst` tests pass, locally and in CI, without any call to time.now.
+- [x] `TimeSourceFailure` and `Dst` tests pass, locally and in CI, without any call to time.now (CI run 47304120717: 55/55).
 - [x] `/health` reports provider state as decided.
 - [x] Each verification above has passed, or is recorded as deferred with a reason.
 - [ ] `/complete-milestone` passes, and `milestone-2` is merged into `main` after your approval.
