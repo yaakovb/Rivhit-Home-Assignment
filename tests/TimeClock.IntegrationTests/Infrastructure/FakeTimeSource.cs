@@ -18,13 +18,15 @@ public sealed class FakeTimeSource : ITimeSource
 
     public bool Unavailable { get; set; }
 
-    public int Calls { get; private set; }
+    private int _calls;
+
+    public int Calls => _calls;
 
     public void Advance(TimeSpan by) => _now += by;
 
     public Task<TimeReading> GetCurrentTimeAsync(string timeZoneId, CancellationToken cancellationToken)
     {
-        Calls++;
+        Interlocked.Increment(ref _calls); // concurrency tests call it in parallel
         return Unavailable
             ? throw new TimeSourceUnavailableException()
             : Task.FromResult(new TimeReading(_now, "fake", $$"""{"utc_datetime":"{{_now:O}}","timezone":"{{timeZoneId}}"}"""));
