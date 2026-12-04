@@ -1,6 +1,6 @@
 # Plan Milestone 02: Time source
 
-- **Milestone:** 2, "Time source" (`documentation/PROJECT.md`: `ITimeSource` over two external providers, primary and failover, using the company's time zone; reject when both fail; tests)
+- **Milestone:** 2, "Time source" (`documentation/PROJECT.md`: `ITimeSource` over one external provider (time.now), failover-ready, using the company's time zone; reject when it fails; tests. When this plan was written the row still said two providers, primary and failover; P1 changed it)
 - **Branch:** `milestone-2`, from `main` after milestone 1 was merged (`1f637a3`)
 - **Status:** steps 0–8 done (2026-12-04; step 4 dropped with P1). Step 9 done: `/complete-milestone` passed on run 4 (runs 1–3 failed on important findings), merged into `main` with your approval (2026-12-04)
 - **Date:** 2026-12-03

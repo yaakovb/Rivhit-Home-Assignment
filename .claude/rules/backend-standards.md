@@ -11,7 +11,7 @@ Conventions for all ASP.NET Core and SQL Server code. If a task would break one 
 
 - Clock-in and clock-out times come **only** from the external time providers, through `ITimeSource`, for the company's time zone (`Company.TimeZone`).
 - **Never** use the server clock (`DateTime.Now`/`UtcNow`, `DateTimeOffset.Now`/`UtcNow`, `TimeProvider`, a SQL clock function or default), or a time sent by the client, for a clock-in or clock-out time. Code review checks this (D-031). There is no fallback to the server clock. If every configured provider fails, reject the action with `503`.
-- Everything that isn't a record time (logs, health, token expiry, rate limiting, audit `CreatedAt`) uses the server clock through an injected `TimeProvider`, so tests can fake it.
+- Everything that isn't a record time (logs, health, token expiry, rate limiting, `Company.CreatedAtUtc`, `ShiftAuditEntry.AtUtc`, D-045) uses the server clock through an injected `TimeProvider`, so tests can fake it.
 - Store and send every instant in **UTC** (`datetime2` columns named `...Utc`). Convert to the company's time zone only when presenting. Never hard-code a zone.
 - Compute durations from UTC instants, never from local wall-clock times, so DST changes can't distort them.
 
@@ -32,7 +32,9 @@ Conventions for all ASP.NET Core and SQL Server code. If a task would break one 
 
 ## Data
 
-- Every schema change goes through an EF Core migration. Never edit the database by hand.
+- Every schema change goes through an EF Core migration. Never edit the database by hand. The app applies migrations at startup (D-044).
+- Never use `IgnoreQueryFilters()` or raw SQL on tenant-owned tables in `src/`: the global query filters are the tenant isolation (D-043), and code review checks this.
+- Primary keys are `int` identity (D-049). Every `DateTime` is read back as UTC by a converter (D-017).
 - Enforce invariants in the database, not only in code. For example, the filtered unique index allows only one open shift per employee (see `documentation/DATA.md`).
 
 ## Logging

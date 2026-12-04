@@ -23,7 +23,6 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **D-015, Corrections out of scope for now:** Admin corrections, including an API to fix a forgotten clock-out, are out of scope. A stretch goal if time allows, otherwise a known limitation.
 - **D-016, Single button, two endpoints:** The UI shows one button driven by `GET /api/shifts/current`. The backend keeps separate clock-in and clock-out endpoints, so a double click returns `409` instead of clocking in and then straight back out.
 - **D-018, Display time zone comes from the company:** The UI shows times in the company's time zone, returned by the API, and formats them with the browser's locale. The browser's own time zone is never used, for display or for records, so the employee and the company admin see the same times. A company with sites in several time zones would need the zone moved to a site. That's a production-chapter item.
-- **D-019, Update the shift row, with an audit trail (not append-only):** Clock-out updates the existing `Shift` row, protected by `rowversion`, and every change to a shift writes a `ShiftAuditEntry` with before and after values. Shifts are never hard-deleted. We rejected append-only clock events: they guarantee history can't be rewritten, but every report would have to pair clock-in and clock-out events, which is harder to query and to explain.
 - **D-021, No type suffixes in tool names:** Rules, skills and agents are named without `-rule`, `-skill` or `-agent`, because the folder already says what each is (`/devil-advocate`, `code-review`, `backend-standards.md`).
 - **D-022, Agents are read-only by instruction, not enforcement:** Both agents can use Read, Grep, Glob and Bash. Bash can't be narrowed to specific commands in an agent's tool list, so read-only is stated in the instructions only. Rejected: no Bash, project deny rules (they also block the main session), and a per-agent allowlist hook (an extra script). Known limitation.
 - **D-023, What `CLAUDE.md` holds:** A short project summary, the time rule, the workflow, the plan and git standards, and a map of the repo. Build, run and test commands are added in milestone 1, when the solution exists.
@@ -106,10 +105,24 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
   3. Store local time.
 - **Decision:** Option 1. The provider's answer is converted to a UTC instant at the edge, in the provider client, and only that instant travels further.
 - **Why:** One representation, no offset to keep consistent, and durations are plain subtraction of instants. Local time is always derivable, so storing it adds a second truth that can disagree.
-- **Consequences:** The provider client accepts only answers with an explicit offset or UTC field, never a bare local time. The raw answer is kept for the audit (stored with the record in milestone 3), without time.now's `client_ip` field.
+- **Consequences:** The provider client accepts only answers with an explicit offset or UTC field, never a bare local time. The raw answer is kept for the audit (stored in the audit entry, D-048), without time.now's `client_ip` field.
 - **Edge cases:** The repeated October hour: 02:30+02:00 and 02:30+01:00 are different instants, and tests prove both convert correctly (milestone 2, `Dst`). Reading from the database must set `DateTimeKind.Utc` (milestone 3).
-- **Not doing / limitations:** No offset stored. A company zone change must be blocked or snapshotted (milestone 3).
+- **Not doing / limitations:** No offset stored. The zone is fixed when the company is created (D-046).
 - **Challenged:** 2026-12-03, devil's advocate, keep with notes: use a provider answer with an offset (the repeated October hour is ambiguous), set `Kind=Utc` on read, block or snapshot company zone changes, log the provider's raw answer. 2026-12-04, code-review (Opus) at the milestone 2 close: keep. The DST tests cover the repeated and skipped hours in two zones.
+
+## D-019: Clock-out updates the shift row, with an audit trail (not append-only)
+
+- **Date:** 2026-12-02 (rewritten in full on 2026-12-04, milestone 3)
+- **Context:** A shift has a clock-in and a clock-out. Payroll must be accurate and traceable, so we need to decide how a shift's history is stored.
+- **Options considered:**
+  1. One `Shift` row per shift: clock-in inserts it, clock-out updates it, protected by `rowversion`; every change writes a `ShiftAuditEntry` with before and after values.
+  2. Append-only clock events (a `ClockEvent` row per clock-in or clock-out), with shifts derived by pairing events.
+- **Decision:** Option 1.
+- **Why:** Reports, the "one open shift" rule (a filtered unique index) and the "clock-out after clock-in" rule (a check constraint) all work on one row, which is easy to query, enforce and explain. The audit trail keeps the history that append-only would give.
+- **Consequences:** Every change to a shift goes through code that also writes its audit entry. Shifts are never hard-deleted. `rowversion` turns a concurrent update into a conflict instead of a lost write.
+- **Edge cases:** Two clock-outs racing on one shift: one succeeds, the other gets a `rowversion` conflict (milestone 4 maps it to `409`). A forgotten clock-out stays an open row and is flagged (D-014).
+- **Not doing / limitations:** The history can be rewritten by anyone with direct database access; append-only storage or a ledger table would prevent that (production chapter).
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Milestone 4 must save a shift and its audit entry atomically (two saves with `int` keys).
 
 ## D-020: The required test categories stay in the `test` skill for now
 
@@ -239,7 +252,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Decision:** Option 1.
 - **Why:** One retry absorbs a network blip, and the budget still bounds the wait for an employee standing at the clock. The circuit breaker stops every request paying the timeouts during an outage. The package is the standard for `HttpClient`, and with a second provider it gives "retry once, then fail over" with no code change.
 - **Consequences:** One package. Its internals use the system `TimeProvider` for timeouts, which is fine: that isn't a record time (D-031).
-- **Edge cases:** Transient means a network error, a 5xx, a 429 or a timeout. A wrong answer (D-038) is not retried. Retries count toward the circuit breaker, so it needs 10 attempts in 30 s, half of them failing, before it opens: with one provider an open circuit means a `503` for everyone, so two network blips must not open it. The cost: an outage that returns errors opens the circuit after about 5 clock actions (two failed attempts each); one where requests hang takes about 10, each waiting the full 4 s, because the total limit cancels the retry and the breaker doesn't count that. With fewer actions than that in 30 s, the circuit never opens and each action simply waits its 4 s. The options are checked at startup against the package's own rules (total timeout above the attempt timeout, attempt timeout at most 15 s). The retried answer is at most about 2 s later than the first attempt would have been, within the network-delay limitation below.
+- **Edge cases:** Transient means a network error, a 5xx, a 429 or a timeout. A wrong answer (D-038) is not retried. Retries count toward the circuit breaker, so it needs 10 attempts in 30 s, half of them failing, before it opens: with one provider an open circuit means a `503` for everyone, so two network blips must not open it. The cost: an outage that returns errors opens the circuit after about 5 clock actions (two failed attempts each). In one where requests hang, each action is one failure (the first attempt times out) and one success (the total limit cancels the retry, which the breaker doesn't count as a failure), so the ratio is exactly 0.5 and the circuit opens after about 6 actions, each waiting the full 4 s. That works only because the ratio is compared with `>=`: raising `FailureRatio` above 0.5 would mean a hanging outage never opens the circuit. The options are checked at startup against the package's own rules (total timeout above the attempt timeout, attempt timeout at most 15 s). The retried answer is at most about 2 s later than the first attempt would have been, within the network-delay limitation below.
 - **Not doing / limitations:** The recorded time is when the provider answered, up to the budget after the button press. No compensation for network latency. The time limit doesn't cover a slow response body (D-041).
 - **Challenged:** 2026-12-04, code-review (Opus) at the milestone 2 close: keep with changes. Less sensitive breaker with one provider and a stricter options check (done); the slow-body gap is accepted in D-041. Re-run 4, 2026-12-04: keep; the hanging-outage arithmetic (about 6 actions, relies on a 0.5 ratio) is deferred to milestone 3.
 
@@ -302,3 +315,120 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Edge cases:** A provider that never sends headers is still bounded by the 4 s limit (tested).
 - **Not doing / limitations:** Option 2 is a production-chapter item: a one-line fix plus a test.
 - **Challenged:** 2026-12-04, code-review (Opus) run 4: consistent with the code.
+
+## D-042: The tenant comes from an `ITenantContext`
+
+- **Date:** 2026-12-04
+- **Context:** Milestone 3 builds tenant-owned tables and isolation before milestone 5 adds login, so the current company has to come from somewhere that both stages can share.
+- **Options considered:**
+  1. An `ITenantContext` (the current `CompanyId`) in Application, registered per request; the tests set it now and milestone 5 fills it from the token.
+  2. Pass `companyId` explicitly to every query and method.
+- **Decision:** Option 1.
+- **Why:** EF Core's global query filters read it once in the model, so a forgotten `Where` can't leak data, and milestone 5 changes only how it's filled.
+- **Consequences:** Every tenant-owned entity's filter reads `ITenantContext`; code that writes a tenant-owned row sets its `CompanyId` from it.
+- **Edge cases:** No tenant set (a bug, a background job): reads return nothing, never every tenant's rows.
+- **Not doing / limitations:** No multi-tenant admin ("see all companies") in the MVP.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Milestone 5's login needs a path to the employee before the tenant is known.
+
+## D-043: Tenant isolation by EF Core query filters only, for now
+
+- **Date:** 2026-12-04
+- **Context:** The `grade-me` baseline flagged that query filters alone don't cover writes: they can be skipped with `IgnoreQueryFilters()` or raw SQL, and they don't apply to inserts.
+- **Options considered:**
+  1. Query filters plus a `SaveChanges` check that stamps and verifies `CompanyId` on writes.
+  2. SQL Server row-level security with `SESSION_CONTEXT`.
+  3. Query filters only.
+- **Decision:** Option 3, the user's choice.
+- **Why:** It avoids scope creep in milestone 3 with about two days left for milestones 3–8. Reads, and updates or deletes through a filtered query, are already isolated; a stronger solution can be added in a later version of the product, after the MVP.
+- **Consequences:** `TenantIsolation` tests cover reads and filtered updates and deletes. `IgnoreQueryFilters()` and raw SQL aren't used in `src/`; code review checks that (D-031's approach).
+- **Edge cases:** An insert carrying another company's `CompanyId` isn't blocked by anything but the code that sets it from `ITenantContext`.
+- **Not doing / limitations:** The write layer (option 1 or 2) is deferred to a later version after the MVP, and listed in the production chapter. So are composite foreign keys (`(CompanyId, EmployeeId)` → `Employee`, and the same for `ShiftId`): today the schema accepts a shift for company A that points at company B's employee, or an audit entry pointing at B's shift. That fix needs a migration.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Entry completed: composite foreign keys are deferred too, and they need a schema change.
+
+## D-044: The app applies migrations at startup in every environment
+
+- **Date:** 2026-12-04
+- **Context:** Milestone 1 deferred how migrations are applied locally, in tests and in production. Until the first migration, the local `/health` was `Unhealthy` because the database didn't exist.
+- **Options considered:**
+  1. Automatically in Development and tests; an idempotent SQL script in production.
+  2. The app migrates at startup in every environment.
+  3. Never automatically: `dotnet ef database update`, documented in the README.
+- **Decision:** Option 2, the user's choice.
+- **Why:** One code path everywhere: a reviewer starts the database and the API and gets a working schema, and the test fixture gets it by starting the app, with no extra step.
+- **Consequences:** `Program.cs` calls `Database.Migrate()` before serving requests. Migrations are created with `dotnet-ef`, pinned as a local tool.
+- **Edge cases:** A failing migration stops the app at startup, which is visible at once rather than half-applied later.
+- **Not doing / limitations:** The app's database login needs schema (DDL) rights, which breaks least privilege: a compromised app could drop tables. A schema change isn't a separate reviewed deployment step, and during a rolling deploy old instances run against the new schema. (Instances starting together don't race: EF Core 9+ takes a database lock while migrating.) The production chapter replaces this with an idempotent script run by the deployment under a separate login.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Limitation corrected: EF Core locks migrations, so instances don't race; the real costs are a login with DDL rights and rolling deploys.
+
+## D-045: Audit entries take their time from the server clock
+
+- **Date:** 2026-12-04
+- **Context:** Milestone 0's review asked where `ShiftAuditEntry.AtUtc` comes from. Since D-031's revision only record times (clock-in and clock-out) must come from the provider.
+- **Options considered:**
+  1. A clock action's audit entry uses the same provider instant as the shift change it records.
+  2. Every audit entry uses the server clock, through an injected `TimeProvider`.
+- **Decision:** Option 2, the user's choice.
+- **Why:** The audit entry records when the change was written, which is the server's business; the payroll time is on the shift row. One rule for every audit entry, whatever its action.
+- **Consequences:** `AtUtc` comes from `TimeProvider`, so tests can fake it.
+- **Edge cases:** An audit entry's time can differ from the shift's provider time by the length of the request (up to the 4 s provider budget plus the database write). The shift row stays the payroll record.
+- **Not doing / limitations:** If the server clock drifts, audit times drift with it; payroll is unaffected.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep.
+
+## D-046: A company's time zone is fixed when the company is created
+
+- **Date:** 2026-12-04
+- **Context:** D-017's challenge noted that changing a company's zone would move old shifts to a different local day.
+- **Options considered:**
+  1. The zone is set at creation and can't be changed (no update path in the domain).
+  2. Snapshot the zone on every shift.
+- **Decision:** Option 1.
+- **Why:** Nothing in the brief changes a zone, and one source of truth is simpler. Instants are UTC, so durations are never affected either way.
+- **Consequences:** `Company.TimeZone` has no setter outside creation, and creation validates it as an IANA id.
+- **Edge cases:** A company that really moves would need a new company, or the production feature below.
+- **Not doing / limitations:** Changing a zone, with a migration of how history is presented, is a production-chapter item.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep.
+
+## D-047: A time-zone alias in the provider's answer stays a provider failure
+
+- **Date:** 2026-12-04
+- **Context:** Milestone 2's review found that the zone-echo check (D-038) compares names exactly, so a company created with a valid alias (`Europe/Kiev`) fails if the provider echoes the canonical name (`Europe/Kyiv`), and its failures flip the global `/health`.
+- **Options considered:**
+  1. Accept an echoed zone with the same rules (`TimeZoneInfo.HasSameRules`).
+  2. Accept only canonical IANA ids when a company is created.
+  3. Leave it as is.
+- **Decision:** Option 3, the user's choice.
+- **Why:** The first customer uses `Europe/Zurich`, which isn't an alias, so the case doesn't arise in the MVP.
+- **Consequences:** None in the code.
+- **Edge cases:** A company created with an alias gets `503` on every clock action, and `/health` can switch between `Healthy` and `Degraded` with that company's calls.
+- **Not doing / limitations:** Known limitation for the production chapter; option 1 is the likely fix.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep.
+
+## D-048: The provider's raw answer is kept in the audit entry
+
+- **Date:** 2026-12-04
+- **Context:** D-017's challenge asked to keep the provider's raw answer for payroll disputes. Milestone 2 deferred where to store it.
+- **Options considered:**
+  1. On the shift, next to each time (`ClockInRawAnswer`, `ClockOutRawAnswer`).
+  2. In the audit entry's `After` JSON only.
+  3. The provider id only, no raw answer.
+- **Decision:** Option 2, the user's choice. The shift keeps the provider id (`ClockInSource`, `ClockOutSource`).
+- **Why:** The shift row stays small and about the shift; the audit entry already holds the after state of each change, so the evidence for a time travels with the change that recorded it.
+- **Consequences:** A dispute reads the shift for the times and the matching audit entry for the provider's answer.
+- **Edge cases:** The raw answer is re-serialized without `client_ip` (milestone 2), so it isn't byte-identical to what was received.
+- **Not doing / limitations:** If audit entries are ever pruned, the raw answers go with them; the 5-year retention (ArGV 1) applies to both.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. The audit row is the only copy of the raw answer, so milestone 4's atomic save matters.
+
+## D-049: `int` identity primary keys
+
+- **Date:** 2026-12-04
+- **Context:** Every table needs a primary key type.
+- **Options considered:**
+  1. `Guid` version 7, generated in the code.
+  2. Random `Guid` (version 4).
+  3. `int` identity.
+- **Decision:** Option 3, the user's choice.
+- **Why:** Small, fast, readable in logs and the interview, and the SQL Server default.
+- **Consequences:** An id is known only after the insert. `DATA.md` uses `int` keys.
+- **Edge cases:** Ids are guessable across tenants, so isolation rests on the query filters (D-043), never on an id being secret; a wrong id returns "not found", not another tenant's row.
+- **Not doing / limitations:** Merging data across databases or generating ids offline would need GUIDs.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Two saves for a new shift and its audit entry (see D-019).

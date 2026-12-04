@@ -21,7 +21,7 @@ Run the tests and report the results. Don't change any code. Fixing is a separat
 4. **Check the required categories.** Each must have at least one test, marked with `[Trait("Category", "<name>")]`:
    | Category | What it proves |
    |----------|----------------|
-   | `TenantIsolation` | Company A can't read or write company B's data |
+   | `TenantIsolation` | Company A can't read, update or delete company B's data (blocking a cross-tenant insert comes after the MVP, D-043) |
    | `TimeSourceFailure` | Rejection when the provider fails; failover between configured providers (proven with stubs); slow or invalid responses |
    | `Dst` | A shift that crosses a DST change has the correct duration |
    | `DoubleClock` | Clocking in twice or out twice returns `409` |

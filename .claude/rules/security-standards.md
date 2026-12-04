@@ -15,7 +15,7 @@ Rules for every change to backend code and configuration. If a task would break 
 
 - Take the tenant (`CompanyId`) **only** from the authenticated identity. Never from the request body, route or query string.
 - Every tenant-owned entity has an EF Core global query filter on `CompanyId`.
-- An integration test must prove that company A can't read or write company B's data.
+- An integration test must prove that company A can't read, update or delete company B's data. Blocking a cross-tenant insert is deferred to a version after the MVP (D-043).
 
 ## Authorization
 

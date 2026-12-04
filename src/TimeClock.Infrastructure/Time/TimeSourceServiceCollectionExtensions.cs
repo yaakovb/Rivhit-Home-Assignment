@@ -26,6 +26,9 @@ public static class TimeSourceServiceCollectionExtensions
                     o.Providers.Add(TimeNowClient.ProviderName);
                 }
             })
+            .Validate(
+                o => o.TimeNowBaseUrl is { IsAbsoluteUri: true } url && url.AbsolutePath.EndsWith('/'),
+                "TimeSource:TimeNowBaseUrl must be an absolute URL ending with '/', or the last path segment is dropped.")
             .Validate(o => o.Providers.Distinct(StringComparer.Ordinal).Count() == o.Providers.Count, "TimeSource:Providers names a provider twice.")
             // The resilience package's own rules, checked at startup instead of on the first call.
             .Validate(
@@ -37,6 +40,8 @@ public static class TimeSourceServiceCollectionExtensions
 
         services.AddHttpClient<TimeNowClient>((sp, client) =>
                 client.BaseAddress = sp.GetRequiredService<IOptions<TimeSourceOptions>>().Value.TimeNowBaseUrl)
+            // Connections are recycled, so a long-lived client follows CDN address changes.
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(2) })
             .AddStandardResilienceHandler()
             .Configure((resilience, sp) => ApplyPolicy(resilience, sp.GetRequiredService<IOptions<TimeSourceOptions>>().Value));
 
@@ -60,7 +65,8 @@ public static class TimeSourceServiceCollectionExtensions
 
         // Ten attempts (retries count), half of them failing, open the circuit. With one
         // provider an open circuit means "503 for everyone", so two network blips in 30 s
-        // mustn't open it (D-037).
+        // mustn't open it (D-037). Keep FailureRatio at 0.5: a hanging outage is exactly one
+        // failure and one success per call, so a higher ratio would never open the circuit.
         resilience.CircuitBreaker.MinimumThroughput = 10;
         resilience.CircuitBreaker.FailureRatio = 0.5;
         resilience.CircuitBreaker.SamplingDuration = BreakerSamplingDuration;

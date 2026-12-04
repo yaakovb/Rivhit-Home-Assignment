@@ -1,3 +1,4 @@
+using TimeClock.Domain;
 using TimeClock.Application.Time;
 using TimeClock.Infrastructure.Time;
 
