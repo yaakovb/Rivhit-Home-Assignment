@@ -5,7 +5,7 @@
 A multi-tenant time-clock SaaS where employees clock in and out of shifts. Each company manages its own employees, and payroll is calculated from the data we store, so it must be accurate and traceable. The stack is mandatory: **ASP.NET Core, SQL Server and React** (a simple UI; the focus is the backend).
 
 - Brief: [ASSIGNMENT.md](ASSIGNMENT.md). Deadline: **Sunday 2026-12-06 10:00**.
-- Status: milestone 2 (Time source). The solution, local SQL Server, `/health`, the test harness, CI and `ITimeSource` over time.now exist. No clock records yet (milestones 3–4).
+- Status: milestone 2 (Time source) closed; milestone 3 (Domain + data) next. The solution, local SQL Server, `/health`, the test harness, CI and `ITimeSource` over time.now exist. No clock records yet (milestones 3–4).
 
 ## Commands
 

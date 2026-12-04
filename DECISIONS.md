@@ -153,7 +153,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** No analyzer, `BannedSymbols.txt`, CI search or `InternalsVisibleTo`; `TimeReading` stays a public record in Application. Code outside the record path uses the server clock normally (`TimeProvider` injected, so tests can fake it). The milestone 4 clock tests check the behaviour as usual (`TimeSourceFailure`: a failing provider gives `503`).
 - **Edge cases:** Audit and `CreatedAt` columns may use the server clock or a SQL default; they're never used for payroll. A record's time is never edited from a client-supplied value (corrections are out of scope, D-015).
 - **Not doing / limitations:** Nothing mechanical stops code from giving a record the server's time; a review that misses it would let it through. That's the accepted trade-off.
-- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes on the first version. 2026-12-04, code-review (Opus) at the milestone 2 close and its re-run: the type guarantee of the first revision didn't hold inside Application (re-run finding #1); the user then chose review only.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes on the first version. 2026-12-04, code-review (Opus) at the milestone 2 close and its re-run: the type guarantee of the first revision didn't hold inside Application (re-run finding #1); the user then chose review only. 2026-12-04, code-review (Opus) run 4: consistent with the code.
 
 ## D-032: Integration tests run against SQL Server in Testcontainers
 
@@ -241,7 +241,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** One package. Its internals use the system `TimeProvider` for timeouts, which is fine: that isn't a record time (D-031).
 - **Edge cases:** Transient means a network error, a 5xx, a 429 or a timeout. A wrong answer (D-038) is not retried. Retries count toward the circuit breaker, so it needs 10 attempts in 30 s, half of them failing, before it opens: with one provider an open circuit means a `503` for everyone, so two network blips must not open it. The cost: an outage that returns errors opens the circuit after about 5 clock actions (two failed attempts each); one where requests hang takes about 10, each waiting the full 4 s, because the total limit cancels the retry and the breaker doesn't count that. With fewer actions than that in 30 s, the circuit never opens and each action simply waits its 4 s. The options are checked at startup against the package's own rules (total timeout above the attempt timeout, attempt timeout at most 15 s). The retried answer is at most about 2 s later than the first attempt would have been, within the network-delay limitation below.
 - **Not doing / limitations:** The recorded time is when the provider answered, up to the budget after the button press. No compensation for network latency. The time limit doesn't cover a slow response body (D-041).
-- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 2 close: keep with changes. Less sensitive breaker with one provider and a stricter options check (done); the slow-body gap is accepted in D-041.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 2 close: keep with changes. Less sensitive breaker with one provider and a stricter options check (done); the slow-body gap is accepted in D-041. Re-run 4, 2026-12-04: keep; the hanging-outage arithmetic (about 6 actions, relies on a 0.5 ratio) is deferred to milestone 3.
 
 ## D-038: Each provider answer is checked on its own
 
@@ -301,4 +301,4 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** In that case a clock action can wait up to 100 s before it fails, and the failure isn't counted by the retry or the circuit breaker.
 - **Edge cases:** A provider that never sends headers is still bounded by the 4 s limit (tested).
 - **Not doing / limitations:** Option 2 is a production-chapter item: a one-line fix plus a test.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) run 4: consistent with the code.

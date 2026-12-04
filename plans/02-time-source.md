@@ -2,7 +2,7 @@
 
 - **Milestone:** 2, "Time source" (`documentation/PROJECT.md`: `ITimeSource` over two external providers, primary and failover, using the company's time zone; reject when both fail; tests)
 - **Branch:** `milestone-2`, from `main` after milestone 1 was merged (`1f637a3`)
-- **Status:** steps 0–8 done (2026-12-04; step 4 dropped with P1). Step 9: `/complete-milestone` failed twice (important findings each time) and is being run again in full after the fixes
+- **Status:** steps 0–8 done (2026-12-04; step 4 dropped with P1). Step 9 done: `/complete-milestone` passed on run 4 (runs 1–3 failed on important findings), merged into `main` with your approval (2026-12-04)
 - **Date:** 2026-12-03
 
 ## Goal
@@ -125,7 +125,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 | 6 | DST edges convert correctly in more than one zone | **Unit tests** (`Dst`) with fixed answers around both 2026 transitions in `Europe/Zurich` and `Europe/London` | The repeated hour is the case D-017's challenge raised **Result (2026-12-04): passed.** 16 tests (`Dst`), each run in `Europe/Zurich` and `Europe/London`, all through the real client. Both passes through the repeated October hour convert to their own UTC instant, one hour apart. Across the skipped March hour the clock moves one second. A wall-clock time inside the skipped hour is rejected, because its offset can't match the rules. Summer and winter offsets are accepted in their season and rejected in the wrong one |
 | 7 | `/health` reflects provider state without spending quota | **Integration tests:** provider up → `Healthy`; provider down → `Degraded` (200); the probe makes no provider call when the state is known | The health semantics are the decision in P4 **Result (2026-12-04): passed.** `FailoverTimeSource` records each provider's last result in `TimeProviderStatus`, and `TimeSourceHealthCheck` (in the Api, which owns `/health`) reads it. An integration test against a real SQL Server with time.now stubbed: before any call → `Healthy` with no provider call; time.now down → the clock action is rejected and `/health` is `Degraded` with 200, twice, with no extra provider call; time.now back → the next call succeeds and `/health` is `Healthy` again. Full suite 55/55. The check moved from Infrastructure to the Api because only the Api references the health-check abstractions |
 | 8 | The docs describe one provider, failover-ready, with the secondary deferred, and credit time.now | **Agent review:** a search for "two providers", "primary", "failover" across `documentation/`, the README and `CLAUDE.md`; each hit matches P1. The README credit line is present | Docs drifting from a changed decision is what milestone 0's and 1's reviews kept finding **Result (2026-12-04): passed.** I searched `documentation/` (except the research file), the README, `CLAUDE.md` and `.claude/` for two-provider, primary, failover and fallback wording. Every hit matches P1: one provider, failover-ready, and never a fallback to the server clock. The README credits Time.Now with a link and explains the `TimeSource` settings and `Degraded`. `CLAUDE.md` has the milestone 2 status, the test categories and the per-project test command. `ARCHITECTURE.md` lists the built components and the health semantics. `PROJECT.md`'s row was updated in step 0 |
-| 9 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose | The standard gate **Result (2026-12-04): three runs so far.** Run 1: `code-review` (Opus) found 2 important and 8 minor; #1 accepted as D-041, the rest fixed or deferred (correction 2). Run 2 (re-review): the `internal` `TimeReading` constructor didn't protect Application; you revised D-031 to review only (e5213ad). Run 3: an allowlist of exception types let some bad answers escape as caller errors; fixed so any provider-side fault is a provider failure, with 3 tests that fail without the fix, plus 5 minor wording fixes. Full suite 60/60. Run 4 pending |
+| 9 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose | The standard gate **Result (2026-12-04): three runs so far.** Run 1: `code-review` (Opus) found 2 important and 8 minor; #1 accepted as D-041, the rest fixed or deferred (correction 2). Run 2 (re-review): the `internal` `TimeReading` constructor didn't protect Application; you revised D-031 to review only (e5213ad). Run 3: an allowlist of exception types let some bad answers escape as caller errors; fixed so any provider-side fault is a provider failure, with 3 tests that fail without the fix, plus 5 minor wording fixes. Full suite 60/60. Run 4: passed, no important findings; 3 minor and 3 nits deferred to milestone 3 at your choice. You approved the merge |
 
 ## Risks
 
@@ -143,7 +143,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 - [x] `TimeSourceFailure` and `Dst` tests pass, locally and in CI, without any call to time.now (CI run 47304120717: 55/55).
 - [x] `/health` reports provider state as decided.
 - [x] Each verification above has passed, or is recorded as deferred with a reason.
-- [ ] `/complete-milestone` passes, and `milestone-2` is merged into `main` after your approval.
+- [x] `/complete-milestone` passes, and `milestone-2` is merged into `main` after your approval.
 
 ## Deferred to later milestones
 
@@ -157,6 +157,12 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 | `FailoverTimeSource` is a singleton holding one typed `HttpClient`, so its handler never rotates (review #3) | Milestone 3, Domain + data | Set `PooledConnectionLifetime` on the primary handler, or make `FailoverTimeSource` scoped (`TimeProviderStatus` stays a singleton) |
 | A valid IANA alias (`Europe/Kiev`) fails the exact zone-echo check, and one tenant's failures flip the global `/health` (review #7) | Milestone 3, Domain + data | Accept only canonical IANA ids for `Company.TimeZone`, or compare zones by resolving both names |
 | The time limit doesn't cover a slow response body (review #1, D-041) | Milestone 8, production chapter | Accepted limitation; the fix is `HttpClient.Timeout` just above the total limit, plus a stalled-body test |
+| D-037's hanging-outage arithmetic is wrong: the breaker counts the cancelled retry as a success, so a hang opens the circuit after about 6 actions, and only because `FailureRatio` is exactly 0.5 (review run 4 #1) | Milestone 3, Domain + data | Reword D-037; optionally a test where a hanging stub opens the circuit |
+| No test for a non-caller `OperationCanceledException` counting as a provider failure (the D-041 path) (review run 4 #2) | Milestone 3, Domain + data | A stub throwing `TaskCanceledException` with the caller's token not cancelled, expecting failover or "time unavailable" |
+| `TimeNowBaseUrl` isn't validated; a base without a trailing `/` silently drops a path segment (review run 4 #3) | Milestone 3, Domain + data | `.Validate` an absolute URI whose path ends with `/`, or normalise it in `PostConfigure` |
+| A code bug inside a provider call and an outage both log at Warning, and `/health` records only the outer type (review run 4 #4) | Milestone 3, Domain + data | Log unexpected exception types at Error, or record the innermost type |
+| `ITimeProviderClient`'s `<exception>` docs still read as an allowlist (review run 4 #5) | Milestone 3, Domain + data | Say "anything except the caller's cancellation is a provider failure" |
+| Plan 02's header quotes PROJECT.md's old two-provider row (review run 4 #6) | Milestone 3, Domain + data | Fix in passing; it's this plan's own text |
 | Every item deferred to milestones 3–8 by plans 00 and 01 | As listed there, except plan 01's "current time for non-record uses", which is closed (the analyzer is gone) | Unchanged by this plan |
 
 ## Claude corrections
