@@ -66,7 +66,7 @@ Proposals with a recommendation. **Nothing is agreed until you decide.** Each ag
 
 **Design points from the research (not decisions, they follow from P1 and the rules):** every request sends `Cache-Control: no-cache`; a 429 counts as a failure and fails over; the stored raw answer drops time.now's `client_ip` field (it's the server's IP, but it doesn't belong in an audit record); parsing accepts only an explicit offset or UTC field, never a bare local time.
 
-**P2. Retry, timeouts and the circuit breaker (deferred from milestone 0; rewritten 2026-12-04 for one provider).**
+**P2. Retry, timeouts and the circuit breaker (deferred from milestone 0; rewritten 2026-12-04 for one provider). Decided 2026-12-04: option 1, as recommended.**
 1. One quick retry on a transient failure (network error, 5xx, 429, timeout), then the next provider in the list, which today means "time unavailable". Each attempt has a 2 s timeout and the whole call a 4 s budget. A circuit breaker per provider fails fast for 30 s after repeated failures. Built with `Microsoft.Extensions.Http.Resilience`, Microsoft's standard package.
 2. No retry: one attempt with a 2 s timeout, then "time unavailable". The employee presses the button again.
 3. Hand-written: a timeout and a try/catch, no circuit breaker.
@@ -136,7 +136,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 
 ## Done criteria
 
-- [ ] Every proposal is decided. (P1 decided 2026-12-04.)
+- [ ] Every proposal is decided. (P1 and P2 decided 2026-12-04.)
 - [ ] Each agreed decision, and the rewrites of D-011, D-012, D-013 and D-017, are in `DECISIONS.md` in full format, and you approved them.
 - [ ] Every item deferred to milestone 2 is done or re-deferred with a reason.
 - [ ] `ITimeSource` returns a UTC instant from time.now and throws "time unavailable" when it fails; the failover path is proven with two stub providers. No server clock anywhere.
