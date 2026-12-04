@@ -32,7 +32,9 @@ Conventions for all ASP.NET Core and SQL Server code. If a task would break one 
 
 ## Data
 
-- Every schema change goes through an EF Core migration. Never edit the database by hand.
+- Every schema change goes through an EF Core migration. Never edit the database by hand. The app applies migrations at startup (D-044).
+- Never use `IgnoreQueryFilters()` or raw SQL on tenant-owned tables in `src/`: the global query filters are the tenant isolation (D-043), and code review checks this.
+- Primary keys are `int` identity (D-049). Every `DateTime` is read back as UTC by a converter (D-017).
 - Enforce invariants in the database, not only in code. For example, the filtered unique index allows only one open shift per employee (see `documentation/DATA.md`).
 
 ## Logging

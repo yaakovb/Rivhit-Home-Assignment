@@ -2,7 +2,7 @@
 
 A multi-tenant time-clock SaaS: employees clock in and out of shifts, and each company manages its own employees. Every clock time comes from an external time API for the company's time zone, never from the server or browser clock. Built with ASP.NET Core (.NET 10), SQL Server and React.
 
-**Status:** milestone 2 (Time source). The solution, the local database, `/health`, the test harness, CI and the external time source (`ITimeSource` over time.now) are in place. The clock-in/out features arrive in milestones 3–6 ([plans](plans/), [project plan](documentation/PROJECT.md)).
+**Status:** milestone 3 (Domain + data). The solution, the local database, `/health`, the test harness, CI, the external time source (`ITimeSource` over time.now) and the data model (companies, employees, shifts, the shift audit trail, with tenant isolation) are in place. The clock-in/out endpoints, login and the UI arrive in milestones 4–6 ([plans](plans/), [project plan](documentation/PROJECT.md)).
 
 ## Prerequisites
 
@@ -25,10 +25,10 @@ docker compose ps             # wait until the container shows "healthy"
 **2. Give the API its connection string.** It's kept in .NET user-secrets, never in `appsettings*.json`. Use the same password as in `.env`:
 
 ```bash
-dotnet user-secrets set "ConnectionStrings:TimeClock" "Server=localhost,1433;Database=TimeClock;User Id=sa;Password=<your password>;TrustServerCertificate=True" --project src/TimeClock.Api
+dotnet user-secrets set "ConnectionStrings:TimeClock" "Server=127.0.0.1,1433;Database=TimeClock;User Id=sa;Password=<your password>;TrustServerCertificate=True" --project src/TimeClock.Api
 ```
 
-If you changed `SQL_PORT` in `.env`, use that port instead of `1433`. A wrong port also gives the 503 described below, so check it first. Outside development, set the `ConnectionStrings__TimeClock` environment variable instead.
+Use `127.0.0.1`, not `localhost`: `docker-compose.yml` publishes SQL Server on `127.0.0.1` only, and on machines where `localhost` resolves to IPv6 first the connection times out. If you changed `SQL_PORT` in `.env`, use that port instead of `1433`. Outside development, set the `ConnectionStrings__TimeClock` environment variable instead.
 
 **3. Run the API.**
 
@@ -36,9 +36,11 @@ If you changed `SQL_PORT` in `.env`, use that port instead of `1433`. A wrong po
 dotnet run --project src/TimeClock.Api --launch-profile http
 ```
 
-Then open <http://localhost:5168/health>. It returns `Unhealthy` (HTTP 503) until milestone 3. The API checks its own `TimeClock` database, which the first migration creates in milestone 3. A 503 here means the check works. Once the database exists, it returns `Healthy` (200). If the time provider's last call failed, it returns `Degraded`, still with 200: clocking is rejected until the provider is back, but the rest of the API works (D-039).
+At startup the API applies its EF Core migrations, creating the `TimeClock` database on first run (D-044). If it can't reach the database, it stops with the SQL error instead of starting, so check the connection string and that the container is healthy. Then open <http://localhost:5168/health>: it returns `Healthy` (200), or `Unhealthy` (503) if the database is lost while the API runs. If the time provider's last call failed, it returns `Degraded`, still with 200: clocking is rejected until the provider is back, but the rest of the API works (D-039).
 
 Stop the database with `docker compose down`. Add `-v` to delete its data as well.
+
+To add a migration after a model change: `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/TimeClock.Infrastructure --output-dir Persistence/Migrations`. The API applies it on its next start.
 
 ## Test
 
@@ -48,7 +50,7 @@ dotnet test
 
 Docker must be running. The integration tests start their own SQL Server container with [Testcontainers](https://dotnet.testcontainers.org/), so they don't need the database from step 1. The first run pulls the SQL Server image (about 1.5 GB).
 
-To run one category: `dotnet test --filter-trait "Category=Health"`. The categories so far are `Health`, `TimeSourceFailure` and `Dst`. No test calls the real time provider: they replay recorded answers through a stub HTTP handler (D-040).
+To run one category: `dotnet test --filter-trait "Category=Health"`. The categories so far are `Health`, `TimeSourceFailure`, `Dst`, `Schema` (the database's own invariants) and `TenantIsolation` (company A can't read, update or delete company B's data). No test calls the real time provider: they replay recorded answers through a stub HTTP handler (D-040).
 
 ## CI
 
@@ -65,9 +67,9 @@ The rule is about the record's time only. Everything else (logs, health, token e
 | Path | What |
 |------|------|
 | `src/TimeClock.Api` | ASP.NET Core host: endpoints, DI, `/health` |
-| `src/TimeClock.Application` | Use cases and interfaces |
-| `src/TimeClock.Domain` | Entities and invariants |
-| `src/TimeClock.Infrastructure` | EF Core `DbContext`, the time.now client and the failover time source |
+| `src/TimeClock.Application` | Use cases and interfaces (`ITimeSource`, `ITenantContext`) |
+| `src/TimeClock.Domain` | Entities and invariants: `Company`, `Employee`, `Shift`, `ShiftAuditEntry` |
+| `src/TimeClock.Infrastructure` | EF Core `DbContext` with the tenant query filters, the migrations, the time.now client and the failover time source |
 | `tests/TimeClock.UnitTests` | Unit tests (xUnit v3, Shouldly) |
 | `tests/TimeClock.IntegrationTests` | Integration tests against a real SQL Server (Testcontainers) |
 | `documentation/` | [Architecture](documentation/ARCHITECTURE.md), [data model](documentation/DATA.md), [time providers](documentation/TIME_PROVIDERS.md), [project plan](documentation/PROJECT.md), [AI development guide](documentation/AI_DEVELOPMENT_GUIDE.md) |

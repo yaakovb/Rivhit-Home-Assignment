@@ -1,6 +1,6 @@
 # Data Model
 
-Status: **proposed** — initial schema, to be finalized with the first migration.
+Status: **built** in milestone 3. The `InitialSchema` migration (`src/TimeClock.Infrastructure/Persistence/Migrations`) creates exactly this, and the app applies it at startup (D-044).
 
 ## Entities
 
@@ -11,58 +11,67 @@ erDiagram
     Shift ||--o{ ShiftAuditEntry : "history of"
 
     Company {
-        guid Id PK
+        int Id PK
         string Name
-        string TimeZone "IANA name, e.g. Europe/Zurich"
-        datetime2 CreatedAtUtc
+        string TimeZone "IANA name, e.g. Europe/Zurich; fixed at creation (D-046)"
+        datetime2 CreatedAtUtc "server clock"
     }
     Employee {
-        guid Id PK
-        guid CompanyId FK
-        string Email "unique per company"
+        int Id PK
+        int CompanyId FK
+        string Email "lower-case, unique per company"
         string FullName
-        string Role "CompanyAdmin | Employee"
+        string Role "Employee | CompanyAdmin"
         bool IsActive
     }
     Shift {
-        guid Id PK
-        guid CompanyId FK
-        guid EmployeeId FK
-        datetime2 ClockInUtc "UTC instant, from external API"
+        int Id PK
+        int CompanyId FK
+        int EmployeeId FK
+        datetime2 ClockInUtc "UTC instant, from the external API"
         string ClockInSource "time provider id"
         datetime2 ClockOutUtc "nullable"
         string ClockOutSource "nullable"
         rowversion RowVersion
     }
     ShiftAuditEntry {
-        guid Id PK
-        guid CompanyId FK
-        guid ShiftId FK
+        int Id PK
+        int CompanyId FK
+        int ShiftId FK
         string Action "ClockIn | ClockOut | Corrected"
-        guid ActorEmployeeId
-        string Before "json"
-        string After "json"
-        datetime2 AtUtc
+        int ActorEmployeeId FK
+        string Before "json, null for a clock-in"
+        string After "json, with the provider's raw answer for a clock action"
+        datetime2 AtUtc "server clock"
     }
 ```
+
+Keys are `int` identity (D-049). Every `DateTime` is stored as `datetime2` and read back as UTC (D-017). Deletes are `Restrict` everywhere: shifts are never hard-deleted.
 
 ## Constraints & indexes
 
 | Table | Constraint / Index | Purpose |
 |-------|--------------------|---------|
-| Employee | Unique `(CompanyId, Email)` | Same email can exist in different tenants |
-| Shift | Filtered unique `(EmployeeId) WHERE ClockOutUtc IS NULL` | At most one open shift per employee, enforced by DB under concurrency |
-| Shift | Check `ClockOutUtc > ClockInUtc` | No zero or negative shifts |
-| Shift | Index `(CompanyId, EmployeeId, ClockInUtc)` | Shift history / payroll export queries |
-| Shift | `rowversion` | Optimistic concurrency on updates |
-| All tenant tables | `CompanyId` + EF global query filter | Tenant isolation |
+| Employee | Unique `(CompanyId, Email)` | The same email can exist in different companies; stored lower-case, so case can't dodge it |
+| Shift | Filtered unique `(EmployeeId) WHERE ClockOutUtc IS NULL` | At most one open shift per employee, enforced by the database under concurrency |
+| Shift | Check `ClockOutUtc IS NULL OR ClockOutUtc > ClockInUtc` | No zero or negative shifts |
+| Shift | Index `(CompanyId, EmployeeId, ClockInUtc)` | Shift history and payroll queries |
+| Shift | `rowversion` | Optimistic concurrency: a stale update is a conflict, not a lost write (D-019) |
+| ShiftAuditEntry | Index `(ShiftId)` | A shift's history |
+| All tables | `CompanyId` (or `Id` for `Company`) + EF global query filter on the current tenant | Tenant isolation for reads, updates and deletes (D-042, D-043) |
+
+The `Schema` and `TenantIsolation` integration tests prove each of these on a real SQL Server.
 
 ## Data rules
 
-- **Clock timestamps come only from the external time API.** The server and client clocks are never used for these fields.
-- Shifts are **not hard-deleted**. Corrections create audit entries (payroll data must be traceable).
+- **Clock timestamps come only from the external time API** (`ClockInUtc`, `ClockOutUtc`). The server and client clocks are never used for these fields, and they have no SQL default. Code review checks it (D-031).
+- **Other timestamps use the server clock:** `Company.CreatedAtUtc` and `ShiftAuditEntry.AtUtc` (D-045). An audit entry's time can differ from the shift's provider time by the length of the request; the shift row is the payroll record.
+- **Provenance:** each shift stores which provider gave each time (`ClockInSource`, `ClockOutSource`); the provider's raw answer, without the caller's IP, is kept in the audit entry's `After` JSON (D-048).
+- Shifts are **not hard-deleted**. Every change to a shift writes an audit entry (D-019).
+- A company's time zone is set at creation and can't be changed (D-046).
 - Swiss labour law (ArGV 1, Art. 73) requires working-time records to be kept for **5 years**. This is documented as a retention requirement.
 - Personal data is subject to the Swiss revised FADP (nDSG). Hosting region and data-residency concerns are noted for the production chapter.
+- **Known limitation (D-043):** the query filters don't block an insert with another company's `CompanyId`; the code sets it from `ITenantContext`. A write check or row-level security comes after the MVP.
 
 ## Edge cases the model must support
 

@@ -34,7 +34,7 @@ tests/
 
 This is a light clean architecture. It is kept small enough to explain and modify live in the interview.
 
-Built in milestone 1, except `web/` (milestone 6). References point inward only: Api → Application and Infrastructure; Infrastructure → Application; Application → Domain. Shared build settings are in `Directory.Build.props`. Warnings as errors are enforced in `Directory.Build.targets`, which a project file can't override (D-035). Package versions are in `Directory.Packages.props`. Tests use xUnit v3 with Shouldly (D-034) on the Microsoft.Testing.Platform runner (`global.json`).
+Built in milestone 1, except `web/` (milestone 6). References point inward only: Api → Application and Infrastructure; Infrastructure → Application; Application → Domain. `TimeZones` (IANA validation) lives in Domain, so a company validates its own zone. Shared build settings are in `Directory.Build.props`. Warnings as errors are enforced in `Directory.Build.targets`, which a project file can't override (D-035). Package versions are in `Directory.Packages.props`. Tests use xUnit v3 with Shouldly (D-034) on the Microsoft.Testing.Platform runner (`global.json`).
 
 ## Key components
 
@@ -44,13 +44,18 @@ Built in milestone 1, except `web/` (milestone 6). References point inward only:
 - Implementation: a typed `HttpClient` per provider, with one retry on a transient failure, 2 s per attempt, a 4 s budget and a circuit breaker (D-037).
 - **No fallback to the server clock.** If the provider fails, the clock action is **rejected** with a clear error (`503`). The UI tells the user to try again.
 - Sanity check (D-038): the response must parse, its zone must match the requested zone, and it must carry an explicit offset that matches the zone's rules at that instant. Otherwise the response is rejected and treated as a failure.
-- Each record stores which provider produced its timestamp, and the provider's raw answer for the audit, without the caller's IP (D-017).
+- Each shift stores which provider produced each timestamp; the provider's raw answer, without the caller's IP, goes in the shift's audit entry (D-048).
 - **Built in milestone 2:** `ITimeSource`, `TimeReading` (a UTC instant, the provider, the raw answer) and `TimeSourceUnavailableException` in Application. In Infrastructure: `TimeNowClient`, `FailoverTimeSource` (walks the `TimeSource:Providers` list) and `TimeProviderStatus`, which records each provider's last result. An unknown or non-IANA zone is a caller error, rejected before any call. Tests never call the provider (D-040).
 
 ### Multi-tenancy
 - Shared database, shared schema, and a `CompanyId` column on every tenant-owned table.
-- Tenant is resolved **from the authenticated user's token**, never from the request body or query.
-- EF Core **global query filters** enforce isolation. Integration tests prove cross-tenant access fails.
+- Tenant is resolved **from the authenticated user's token**, never from the request body or query. The current company lives in a per-request `ITenantContext` (D-042): milestone 3's tests set it, and milestone 5 fills it from the token.
+- EF Core **global query filters** on every table (`Companies` included) enforce isolation, and the app refuses to start if a tenant-owned entity has no filter. With no tenant set, queries return nothing. `TenantIsolation` tests prove company A can't read, update or delete company B's rows.
+- **Known limitation (D-043):** the filters don't cover inserts, so a row written with another company's `CompanyId` is blocked only by the code that sets it from `ITenantContext`. A write check or SQL Server row-level security is deferred to a version after the MVP.
+
+### Data and migrations
+- The model is in `DATA.md`. Built in milestone 3: the entities in Domain, one EF configuration per table in Infrastructure, and the `InitialSchema` migration.
+- The app applies its migrations at startup in every environment (D-044), so the database is created on first run and the test fixtures get the schema by starting the app. An unreachable database stops the app at startup. Production should run an idempotent script instead (production chapter).
 
 ### Clock in / out flow
 1. Authenticated employee calls `POST /api/shifts/clock-in` (with an `Idempotency-Key` header).
