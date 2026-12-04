@@ -25,11 +25,6 @@ public sealed class TimeSourceHealthTests(SqlServerFixture sqlServer)
         await using var factory = new TimeClockApiFactory(
             sqlServer.ConnectionStringFor("TimeClock_TimeSourceHealth"),
             services => services.AddHttpClient<TimeNowClient>().ConfigurePrimaryHttpMessageHandler(() => timeNow));
-        using (var scope = factory.Services.CreateScope())
-        {
-            await scope.ServiceProvider.GetRequiredService<TimeClockDbContext>().Database.EnsureCreatedAsync(ct);
-        }
-
         using var client = factory.CreateClient();
         var timeSource = factory.Services.GetRequiredService<ITimeSource>();
 
