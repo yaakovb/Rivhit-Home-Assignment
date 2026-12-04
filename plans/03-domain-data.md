@@ -2,7 +2,7 @@
 
 - **Milestone:** 3, "Domain + data" (`documentation/PROJECT.md`: tenants, employees, shifts, audit log; migrations; tenant isolation)
 - **Branch:** `milestone-3`, from `main` after milestone 2 was merged (`b2e92b3`)
-- **Status:** P1–P8 decided (2026-12-04); steps 0–5 done; step 6 (docs, your review) next
+- **Status:** P1–P8 decided (2026-12-04); steps 0–5 done; step 6's doc changes are waiting for your review
 - **Date:** 2026-12-04
 
 ## Goal
@@ -160,6 +160,7 @@ Performance tests are out of scope (D-001).
 | Finding | Moves to | What to do there |
 |---------|----------|------------------|
 | A write layer for tenant isolation: a `SaveChanges` check that stamps and verifies `CompanyId`, or SQL Server row-level security (P2) | After the MVP (a later version); listed in the milestone 8 production chapter | Deferred to avoid scope creep; add cross-tenant insert tests with it |
+| Composite foreign keys, so a shift can't point at another company's employee and an audit entry can't point at another company's shift: `(CompanyId, EmployeeId)` → `Employee(CompanyId, Id)`, and the same for `ShiftId` | After the MVP (a later version); listed in the milestone 8 production chapter | Raised by Claude in step 6, deferred by you with the write check (D-043) to avoid scope creep; needs a migration and a `Schema` test |
 | A zone alias gets `503` and can flip `/health` (P6) | Milestone 8, production chapter | Known limitation; fix by comparing zone rules, or by canonical ids at company creation |
 | Migrations run by the app in every environment (P3) | Milestone 8, production chapter | Production should run an idempotent script in deployment, so instances don't race |
 | Every item deferred to milestones 4–8 by plans 00, 01 and 02 | As listed there | Unchanged by this plan |
