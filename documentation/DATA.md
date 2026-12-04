@@ -70,5 +70,5 @@ erDiagram
 - Two concurrent clock-in requests (double click, two devices).
 - Shift crossing midnight or a DST change (last Sunday of March / October).
 - Forgotten clock-out (very long open shift). It's flagged for the company admin (`CompanyAdmin`). Fixing it through an API is out of scope for now.
-- External time API down, slow, or returning an unexpected value. We fail over to the second provider, and reject the action if both fail.
+- External time API down, slow, or returning an unexpected value. One retry, then the action is rejected (D-012, D-037).
 - Employee deactivated while a shift is open.

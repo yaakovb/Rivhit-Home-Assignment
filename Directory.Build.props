@@ -1,6 +1,6 @@
 <Project>
   <!-- Shared defaults for every project (D-035). The settings a project must not
-       drop (warnings as errors, the time-rule analyzer) are enforced again in
+       drop (warnings as errors) are enforced again in
        Directory.Build.targets, which is imported after the project file. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -12,7 +12,7 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
 
-  <!-- Test projects are the only ones exempt from the time-rule analyzer (D-031). -->
+  <!-- Test projects: names ending in Tests. -->
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('Tests'))">
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>

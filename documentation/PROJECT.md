@@ -26,7 +26,7 @@ Ship a production-minded, multi-tenant time-clock SaaS (ASP.NET Core + SQL Serve
 |---|-----------|---------|
 | 0 | Setup | Repo, docs, CLAUDE.md, AI development guide (rules, skills, agents) |
 | 1 | Skeleton | Solution structure, Docker SQL Server, EF Core, health check, CI build |
-| 2 | Time source | `ITimeSource` over two external providers (primary + failover), using the company's time zone; reject when both fail; tests |
+| 2 | Time source | `ITimeSource` over one external provider (time.now), failover-ready, using the company's time zone; reject when it fails; tests |
 | 3 | Domain + data | Tenants, employees, shifts, audit log; migrations; tenant isolation |
 | 4 | Clock in/out API | Endpoints, validation, idempotency, concurrency safety |
 | 5 | Auth | Login, roles (CompanyAdmin / Employee), tenant from token |
@@ -47,11 +47,11 @@ Deadline: **Sunday 2026-12-06 10:00**.
 
 See `DECISIONS.md` for each one.
 
-- **Time providers:** two external providers, a primary and a failover. If a call fails, we switch to the other. The exact providers are chosen during development.
-- **Time API down:** if both providers fail, the clock action is rejected.
+- **Time providers:** one provider, time.now, failover-ready (D-012). A second provider is a production-chapter item.
+- **Time API down:** if the provider fails, the clock action is rejected (D-013).
 - **Forgotten clock-outs:** flagged for the company admin (`CompanyAdmin`).
 - **Manual corrections, including the API to fix a forgotten clock-out:** out of scope for now. A stretch goal if time allows.
-- **Workflow enforcement:** CI build and test only, set up in milestone 1. No hooks that force workflow steps. The time rule is enforced at build time since milestone 1: a banned-API analyzer and a CI search for SQL clock functions (D-031).
+- **Workflow enforcement:** CI build and test only, set up in milestone 1. No hooks that force workflow steps. The time rule (record times only from the provider) is enforced by code review, not by tooling (D-031, revised in milestone 2).
 
 ## Open questions
 

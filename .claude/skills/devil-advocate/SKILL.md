@@ -15,7 +15,7 @@ This is a working tool, not a deliverable. The full output isn't saved anywhere.
 1. **Find the decision.** It's a `D-NNN` entry in `DECISIONS.md`, an item in a plan's Decisions section, or text given in the arguments. If it's unclear what's being challenged, ask.
 2. **Read its context:** `ASSIGNMENT.md` and the docs the decision touches (`documentation/ARCHITECTURE.md`, `DATA.md`, `PROJECT.md`, or the plan).
 3. **Build the strongest case against it.** Steelman the alternatives. Don't argue against a straw man. Test it against:
-   - **The brief:** external time only (never the server clock), multi-tenant, payroll-grade accuracy, a Zurich customer, the mandatory stack.
+   - **The brief:** clock-in and clock-out record times from an external API only (never the server or browser clock), multi-tenant, payroll-grade accuracy, a Zurich customer, the mandatory stack.
    - **Edge cases:** DST changes, a time API that is down, slow or returns a bad value, double clicks and concurrent requests, tenant data leaks, forgotten clock-outs, an employee deactivated mid-shift.
    - **Cost:** the deadline is Sunday 2026-12-06 10:00. Is this worth its time?
    - **Explainability:** can it be explained, and changed live, in the Teams interview?

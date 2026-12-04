@@ -4,14 +4,15 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
-  <ItemGroup Label="Analyzers">
-    <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
-  </ItemGroup>
-
   <!-- EF Core 10.x: EF Core 11 targets net11.0 only, and we're on .NET 10 (D-030). -->
   <ItemGroup Label="Data">
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.15" />
+  </ItemGroup>
+
+  <!-- 10.x line, like EF Core: 11.x pulls Microsoft.Extensions 11 onto the .NET 10 framework. -->
+  <ItemGroup Label="Http">
+    <PackageVersion Include="Microsoft.Extensions.Http.Resilience" Version="10.11.1" />
   </ItemGroup>
 
   <ItemGroup Label="Tests">

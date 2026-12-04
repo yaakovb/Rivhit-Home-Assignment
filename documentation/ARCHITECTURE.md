@@ -10,8 +10,8 @@ Status: **proposed** — initial design, to be refined as we build.
 │  (simple UI) │              │                            │             └──────────────┘
 └──────────────┘              │  Auth (JWT) → TenantContext│
                               │  Clock service             │   HTTPS     ┌──────────────────────┐
-                              │  ITimeSource ──────────────┼───────────▶ │ External Time APIs   │
-                              └────────────────────────────┘             │ primary + failover   │
+                              │  ITimeSource ──────────────┼───────────▶ │ External Time API    │
+                              └────────────────────────────┘             │ time.now             │
                                                                          │ (company time zone)  │
                                                                          └──────────────────────┘
 ```
@@ -34,17 +34,18 @@ tests/
 
 This is a light clean architecture. It is kept small enough to explain and modify live in the interview.
 
-Built in milestone 1, except `web/` (milestone 6). References point inward only: Api → Application and Infrastructure; Infrastructure → Application; Application → Domain. Shared build settings are in `Directory.Build.props`. Warnings as errors and the banned-API analyzer (every project except the tests) are enforced in `Directory.Build.targets`, which a project file can't override (D-031, D-035). Package versions are in `Directory.Packages.props`. Tests use xUnit v3 with Shouldly (D-034) on the Microsoft.Testing.Platform runner (`global.json`).
+Built in milestone 1, except `web/` (milestone 6). References point inward only: Api → Application and Infrastructure; Infrastructure → Application; Application → Domain. Shared build settings are in `Directory.Build.props`. Warnings as errors are enforced in `Directory.Build.targets`, which a project file can't override (D-035). Package versions are in `Directory.Packages.props`. Tests use xUnit v3 with Shouldly (D-034) on the Microsoft.Testing.Platform runner (`global.json`).
 
 ## Key components
 
 ### External time source
 - Interface `ITimeSource`, which takes a time zone (e.g. `Europe/Zurich`) and returns an absolute instant in UTC. The provider is queried for the company's zone, as the brief requires, and its answer is converted to UTC. Nothing in the code is tied to Zurich. The zone comes from the company (`Company.TimeZone`), so a customer in London is a data change, not a code change.
-- **Two external providers:** a primary and a failover. If a call to the primary fails (error, timeout or an invalid response), we switch to the failover. The exact providers are chosen during development.
-- Implementation: a typed `HttpClient` per provider, with a timeout and a circuit breaker.
-- **No fallback to the server clock.** If both providers fail, the clock action is **rejected** with a clear error (`503`). The UI tells the user to try again.
-- Sanity check: the response must parse, and its zone must match the requested zone. Otherwise the response is rejected and treated as a failure.
-- Each record stores which provider produced its timestamp.
+- **One external provider, time.now, failover-ready (D-012):** the providers are an ordered list in configuration, and `ITimeSource` tries them in order, so a second provider is one client plus a config entry. A second provider is deferred to production; the research is in `TIME_PROVIDERS.md`.
+- Implementation: a typed `HttpClient` per provider, with one retry on a transient failure, 2 s per attempt, a 4 s budget and a circuit breaker (D-037).
+- **No fallback to the server clock.** If the provider fails, the clock action is **rejected** with a clear error (`503`). The UI tells the user to try again.
+- Sanity check (D-038): the response must parse, its zone must match the requested zone, and it must carry an explicit offset that matches the zone's rules at that instant. Otherwise the response is rejected and treated as a failure.
+- Each record stores which provider produced its timestamp, and the provider's raw answer for the audit, without the caller's IP (D-017).
+- **Built in milestone 2:** `ITimeSource`, `TimeReading` (a UTC instant, the provider, the raw answer) and `TimeSourceUnavailableException` in Application. In Infrastructure: `TimeNowClient`, `FailoverTimeSource` (walks the `TimeSource:Providers` list) and `TimeProviderStatus`, which records each provider's last result. An unknown or non-IANA zone is a caller error, rejected before any call. Tests never call the provider (D-040).
 
 ### Multi-tenancy
 - Shared database, shared schema, and a `CompanyId` column on every tenant-owned table.
@@ -72,7 +73,7 @@ Built in milestone 1, except `web/` (milestone 6). References point inward only:
 - Roles: `CompanyAdmin` (manages employees, views all shifts in their company) and `Employee` (clocks in/out, views own shifts).
 
 ### Cross-cutting
-- `ProblemDetails` for errors, structured logging (Serilog), health checks (`/health`: the database since milestone 1, the time API from milestone 2).
+- `ProblemDetails` for errors, structured logging (Serilog), health checks (`/health`: the database, `Unhealthy` when it's down; the time provider since milestone 2, `Degraded` after a failed call, read from the last result without calling it, D-039).
 - Configuration via `appsettings` + environment variables; no secrets in the repo.
 
 ## Time handling rules
