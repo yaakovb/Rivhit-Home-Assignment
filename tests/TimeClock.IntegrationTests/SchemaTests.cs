@@ -62,7 +62,8 @@ public sealed class SchemaTests(SqlServerFixture sqlServer) : IAsyncLifetime
 
             // A second one in the same company, differently cased, isn't.
             db.Employees.Add(new Employee(_acme.CompanyId, email.ToUpperInvariant(), "Anna Zwei", EmployeeRole.Employee));
-            await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync(Ct));
+            var ex = await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync(Ct));
+            ex.InnerException.ShouldBeOfType<SqlException>().Number.ShouldBe(2601); // unique index violation
         }
     }
 

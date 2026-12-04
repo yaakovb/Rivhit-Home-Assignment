@@ -83,7 +83,7 @@ Optional, not a workflow step. Argues against one decision in depth, and gives a
 Writes a decision into `DECISIONS.md` in the standard format, including whether it was challenged. It proposes edits to contradicting docs instead of making them silently. Full skill: [.claude/skills/decision-document/SKILL.md](../.claude/skills/decision-document/SKILL.md).
 
 ### `test`
-Runs the backend and frontend tests, explains failures, and reports any of the 5 required test categories that are missing (tagged with `[Trait("Category", ...)]`). Full skill: [.claude/skills/test/SKILL.md](../.claude/skills/test/SKILL.md).
+Runs the backend and frontend tests, explains failures, and reports any of the 5 required test categories that are missing (tagged with `[Trait("Category", ...)]`; the list is in [TESTING.md](TESTING.md)). Full skill: [.claude/skills/test/SKILL.md](../.claude/skills/test/SKILL.md).
 
 ### `complete-milestone`
 The 7-item checklist for closing a milestone, including `/test` and a `code-review` run. It only reports. Merging waits for the user's approval. Full skill: [.claude/skills/complete-milestone/SKILL.md](../.claude/skills/complete-milestone/SKILL.md).

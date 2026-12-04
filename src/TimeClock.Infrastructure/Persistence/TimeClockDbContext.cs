@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+using TimeClock.Application.Persistence;
 using TimeClock.Application.Tenancy;
 using TimeClock.Domain;
 using TimeClock.Domain.Companies;
@@ -13,7 +15,7 @@ namespace TimeClock.Infrastructure.Persistence;
 /// and with no tenant set it sees none. <c>IgnoreQueryFilters()</c> is never used in <c>src/</c>.
 /// </summary>
 public sealed class TimeClockDbContext(DbContextOptions<TimeClockDbContext> options, ITenantContext tenant)
-    : DbContext(options)
+    : DbContext(options), ITimeClockDbContext
 {
     public DbSet<Company> Companies => Set<Company>();
 
@@ -41,8 +43,16 @@ public sealed class TimeClockDbContext(DbContextOptions<TimeClockDbContext> opti
         modelBuilder.Entity<Shift>().HasQueryFilter(s => s.CompanyId == CurrentCompanyId);
         modelBuilder.Entity<ShiftAuditEntry>().HasQueryFilter(a => a.CompanyId == CurrentCompanyId);
 
-        // A new tenant-owned entity without a filter would leak across companies, so fail fast.
-        foreach (var entity in modelBuilder.Model.GetEntityTypes())
+        RequireTenantFilters(modelBuilder.Model);
+    }
+
+    /// <summary>
+    /// A new tenant-owned entity without a filter would leak across companies, so building the
+    /// model fails instead.
+    /// </summary>
+    public static void RequireTenantFilters(IMutableModel model)
+    {
+        foreach (var entity in model.GetEntityTypes())
         {
             if (typeof(ITenantOwned).IsAssignableFrom(entity.ClrType) && entity.GetDeclaredQueryFilters().Count == 0)
             {

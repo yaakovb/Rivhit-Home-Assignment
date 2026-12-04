@@ -48,6 +48,20 @@ erDiagram
 
 Keys are `int` identity (D-049). Every `DateTime` is stored as `datetime2` and read back as UTC (D-017). Deletes are `Restrict` everywhere: shifts are never hard-deleted.
 
+### Audit entry JSON
+
+Written by the clock service in milestone 4, in the same transaction as the shift change. `Before` and `After` hold the shift's state; a clock action's `After` adds the provider and its raw answer (D-048), without the caller's IP. A clock-out entry:
+
+```json
+// Before
+{"clockInUtc":"2026-12-07T07:02:11Z","clockInSource":"time.now","clockOutUtc":null,"clockOutSource":null}
+// After
+{"clockInUtc":"2026-12-07T07:02:11Z","clockInSource":"time.now","clockOutUtc":"2026-12-07T15:31:40.120481Z","clockOutSource":"time.now",
+ "provider":"time.now","providerAnswer":{"abbreviation":"CET","datetime":"2026-12-07T16:31:40.120481+01:00","timezone":"Europe/Zurich","utc_datetime":"2026-12-07T15:31:40.120481Z","...":"..."}}
+```
+
+A clock-in has `Before = null`. `AtUtc` is when the entry was written, from the server clock (D-045); the record times are the ones inside the JSON, from the provider.
+
 ## Constraints & indexes
 
 | Table | Constraint / Index | Purpose |
@@ -78,6 +92,6 @@ The `Schema` and `TenantIsolation` integration tests prove the unique indexes, t
 - Clock in while a shift is already open, or clock out with no open shift.
 - Two concurrent clock-in requests (double click, two devices).
 - Shift crossing midnight or a DST change (last Sunday of March / October).
-- Forgotten clock-out (very long open shift). It's flagged for the company admin (`CompanyAdmin`). Fixing it through an API is out of scope for now.
+- Forgotten clock-out (a shift open longer than 12 hours). It's flagged for the company admin (`CompanyAdmin`) with `isOverdue` (D-014). Fixing it through an API is out of scope for now (D-015).
 - External time API down, slow, or returning an unexpected value. One retry, then the action is rejected (D-012, D-037).
-- Employee deactivated while a shift is open.
+- Employee deactivated while a shift is open. They get `403` on every shift endpoint, so the shift stays open and is flagged as overdue (D-052).

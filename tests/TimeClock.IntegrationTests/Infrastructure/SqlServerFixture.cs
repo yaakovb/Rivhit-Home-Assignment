@@ -10,8 +10,10 @@ namespace TimeClock.IntegrationTests.Infrastructure;
 /// </summary>
 public sealed class SqlServerFixture : IAsyncLifetime
 {
-    private readonly MsSqlContainer _container =
-        new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest").Build();
+    // The same pinned cumulative update as docker-compose.yml; change both together.
+    public const string Image = "mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04";
+
+    private readonly MsSqlContainer _container = new MsSqlBuilder(Image).Build();
 
     /// <summary>A connection string to <paramref name="database"/> on the container.</summary>
     public string ConnectionStringFor(string database) =>

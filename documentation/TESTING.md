@@ -1,0 +1,45 @@
+# Testing
+
+How the code is tested, and the test categories the brief's risks require. This is the single list of required categories (D-020): the `test` skill, the `code-review` agent and `complete-mvp` point here.
+
+## Strategy
+
+- **Unit tests** (`tests/TimeClock.UnitTests`): pure logic with no database. The domain invariants (`Company`, `Employee`, `Shift`), the time provider's parsing and checks, the failover and resilience pipeline with a stub HTTP handler, the shift views (overdue flag, durations, audit JSON) and the tenant-filter guard.
+- **Integration tests** (`tests/TimeClock.IntegrationTests`): the real API hosted in memory (`WebApplicationFactory`, environment `Testing`) against a **real SQL Server** started by Testcontainers (D-032), with the image pinned to the same cumulative update as `docker-compose.yml`. One container per run; each test class creates its own database, which the app migrates at startup (D-044). The filtered unique index, the check constraint, `rowversion`, transactions and the tenant query filters only exist in a real SQL Server, so an in-memory provider would prove little (D-055).
+- **The time provider is never called** (D-040). Unit tests replay recorded time.now answers through a stub HTTP handler. Integration tests replace `ITimeSource` with `FakeTimeSource`, whose time the test sets and moves, or which fails like an outage.
+- **Callers** are named with the stand-in headers `X-Company-Id` and `X-Employee-Id`, which exist only in Development and Testing (D-050). A test proves Production ignores them.
+- **Tests that must be able to fail were checked to fail.** For the atomic save, the races and the Production check, the code under test was broken on purpose once, and the test failed (recorded in plan 04).
+- **Performance tests are out of scope** (D-001).
+
+## Running
+
+```bash
+dotnet test                                          # everything; Docker must be running
+dotnet test --filter-trait "Category=Concurrency"    # one category
+dotnet test --project tests/TimeClock.UnitTests      # one project
+```
+
+The runner is Microsoft.Testing.Platform, so VSTest's `--filter` doesn't work. CI runs the full suite on every push.
+
+## Required categories
+
+The brief's risks. Each must have at least one test, marked with `[Trait("Category", "<name>")]`, and `/test` reports any that is missing.
+
+| Category | What it proves |
+|----------|----------------|
+| `TenantIsolation` | Company A can't read, update or delete company B's data, in the database and through the endpoints; a tenant-owned entity without a filter stops the app (blocking a cross-tenant insert comes after the MVP, D-043) |
+| `TimeSourceFailure` | A provider that fails, hangs or answers wrongly rejects the action (`503`) and writes nothing; failover between configured providers (proven with stubs); a clock-out time not after the clock-in, or a clock-in time not after the last clock-out, is rejected (D-051) |
+| `Dst` | The provider's answers around a DST change convert correctly, and a shift across a Zurich DST change has its true length |
+| `DoubleClock` | Clocking in twice or out twice returns `409` and changes nothing |
+| `Concurrency` | Parallel clock-ins open exactly one shift; parallel clock-outs close it once |
+
+## Other categories
+
+| Category | What it covers |
+|----------|----------------|
+| `Health` | `/health`: healthy, unhealthy when the database is lost after startup, no start without a database |
+| `Schema` | The database's own invariants: one open shift per employee, clock-out after clock-in, email unique per company, `rowversion`, UTC reads |
+| `Clock` | The clock service's rules against SQL Server: audit entries, deactivated employees (D-052), paging (D-053), atomic shift and audit save |
+| `Endpoints` | The HTTP contract: a caller is required, each refusal is a `ProblemDetails` with its status, the end-to-end flow |
+
+Some tests carry two categories, such as an endpoint test that is also `TimeSourceFailure`.

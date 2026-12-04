@@ -5,7 +5,7 @@
 A multi-tenant time-clock SaaS where employees clock in and out of shifts. Each company manages its own employees, and payroll is calculated from the data we store, so it must be accurate and traceable. The stack is mandatory: **ASP.NET Core, SQL Server and React** (a simple UI; the focus is the backend).
 
 - Brief: [ASSIGNMENT.md](ASSIGNMENT.md). Deadline: **Sunday 2026-12-06 10:00**.
-- Status: milestone 3 (Domain + data) closed; milestone 4 (Clock in/out API) next. The solution, local SQL Server, `/health`, the test harness, CI, `ITimeSource` over time.now, and the data model (entities, the `InitialSchema` migration applied at startup, tenant query filters) exist. No clock endpoints yet (milestone 4).
+- Status: milestone 4 (Clock in/out API) built, closing. The solution, local SQL Server, `/health`, the test harness, CI, `ITimeSource` over time.now, the data model (entities, the `InitialSchema` migration applied at startup, tenant query filters) and the clock API (`ClockService`, `/api/shifts` behind a Development/Testing-only stand-in caller scheme, D-050) exist. Login is milestone 5.
 
 ## Commands
 
@@ -15,7 +15,7 @@ Run from the repo root. Needs the .NET 10 SDK (`global.json`) and Docker running
 |------|---------|
 | Build | `dotnet build TimeClock.slnx` (warnings are errors) |
 | Test, all | `dotnet test` (integration tests start their own SQL Server with Testcontainers) |
-| Test, one category | `dotnet test --filter-trait "Category=Dst"` (the Microsoft.Testing.Platform runner, not VSTest's `--filter`). Categories so far: `Health`, `TimeSourceFailure`, `Dst`, `Schema`, `TenantIsolation` |
+| Test, one category | `dotnet test --filter-trait "Category=Dst"` (the Microsoft.Testing.Platform runner, not VSTest's `--filter`). Categories, and the five required ones: [documentation/TESTING.md](documentation/TESTING.md) |
 | Test, one project | `dotnet test --project tests/TimeClock.UnitTests` |
 | Start the local database | `docker compose up -d` (needs `.env`, copied from `.env.example`) |
 | Stop the local database | `docker compose down` |
@@ -72,6 +72,8 @@ The commit history is a graded deliverable, so it must read as a clear record of
 | `documentation/PROJECT.md` | Deliverables, milestones, open questions |
 | `documentation/ARCHITECTURE.md` | Components, the clock flow, the time-handling rules, roles |
 | `documentation/DATA.md` | Schema, constraints, edge cases |
+| `documentation/API.md` | Each endpoint: auth, request, responses, examples |
+| `documentation/TESTING.md` | Test strategy and the required test categories (D-020) |
 | `documentation/TIME_PROVIDERS.md` | Research on the external time providers (milestone 2, P1) |
 | `documentation/AI_DEVELOPMENT_GUIDE.md` | Rules, skills, agents and the workflow |
 | `DECISIONS.md` | Every decision, with alternatives and limitations |

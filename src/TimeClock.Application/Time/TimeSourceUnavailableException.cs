@@ -2,7 +2,7 @@ namespace TimeClock.Application.Time;
 
 /// <summary>
 /// No configured time provider gave a valid answer. The clock action is rejected (D-013);
-/// milestone 4 maps this to <c>503</c>.
+/// the clock service returns it as a <c>503</c> refusal and writes nothing.
 /// </summary>
 public sealed class TimeSourceUnavailableException : Exception
 {

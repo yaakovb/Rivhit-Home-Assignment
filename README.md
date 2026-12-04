@@ -2,7 +2,7 @@
 
 A multi-tenant time-clock SaaS: employees clock in and out of shifts, and each company manages its own employees. Every clock time comes from an external time API for the company's time zone, never from the server or browser clock. Built with ASP.NET Core (.NET 10), SQL Server and React.
 
-**Status:** milestone 3 (Domain + data). The solution, the local database, `/health`, the test harness, CI, the external time source (`ITimeSource` over time.now) and the data model (companies, employees, shifts, the shift audit trail, with tenant isolation) are in place. The clock-in/out endpoints, login and the UI arrive in milestones 4–6 ([plans](plans/), [project plan](documentation/PROJECT.md)).
+**Status:** milestone 4 (Clock in/out API). The solution, the local database, `/health`, the test harness, CI, the external time source (`ITimeSource` over time.now), the data model (companies, employees, shifts, the shift audit trail, with tenant isolation) and the clock API (clock in, clock out, the current state, the history) are in place. Login and the UI arrive in milestones 5–6 ([plans](plans/), [project plan](documentation/PROJECT.md)).
 
 ## Prerequisites
 
@@ -38,6 +38,8 @@ dotnet run --project src/TimeClock.Api --launch-profile http
 
 At startup the API applies its EF Core migrations, creating the `TimeClock` database on first run (D-044). If it can't reach the database, it stops with the SQL error instead of starting, so check the connection string and that the container is healthy. Then open <http://localhost:5168/health>: it returns `Healthy` (200), or `Unhealthy` (503) if the database is lost while the API runs. If the time provider's last call failed, it returns `Degraded`, still with 200: clocking is rejected until the provider is back, but the rest of the API works (D-039).
 
+**The clock API.** `POST /api/shifts/clock-in`, `POST /api/shifts/clock-out`, `GET /api/shifts/current` and `GET /api/shifts?page=1&pageSize=50`, for the calling employee; each endpoint, with its responses and examples, is in [`API.md`](documentation/API.md), and the flow behind them in [`ARCHITECTURE.md`](documentation/ARCHITECTURE.md#clock-in--out-flow). They can't be tried by hand yet: the local database starts with no company or employee, and login arrives in milestone 5 (D-056). Until then the integration tests exercise them over HTTP against a real SQL Server, naming the caller with the Development/Testing-only `X-Company-Id` and `X-Employee-Id` headers (D-050); see [`TESTING.md`](documentation/TESTING.md).
+
 Stop the database with `docker compose down`. Add `-v` to delete its data as well.
 
 To add a migration after a model change: `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/TimeClock.Infrastructure --output-dir Persistence/Migrations`. The API applies it on its next start.
@@ -50,7 +52,7 @@ dotnet test
 
 Docker must be running. The integration tests start their own SQL Server container with [Testcontainers](https://dotnet.testcontainers.org/), so they don't need the database from step 1. The first run pulls the SQL Server image (about 1.5 GB).
 
-To run one category: `dotnet test --filter-trait "Category=Health"`. The categories so far are `Health`, `TimeSourceFailure`, `Dst`, `Schema` (the database's own invariants) and `TenantIsolation` (company A can't read, update or delete company B's data). No test calls the real time provider: they replay recorded answers through a stub HTTP handler (D-040).
+To run one category: `dotnet test --filter-trait "Category=Concurrency"`. The strategy and the categories, including the five the brief's risks require (`TenantIsolation`, `TimeSourceFailure`, `Dst`, `DoubleClock`, `Concurrency`), are in [`documentation/TESTING.md`](documentation/TESTING.md). No test calls the real time provider: unit tests replay recorded answers through a stub HTTP handler, and integration tests use a fake time source (D-040).
 
 ## CI
 
@@ -66,13 +68,13 @@ The rule is about the record's time only. Everything else (logs, health, token e
 
 | Path | What |
 |------|------|
-| `src/TimeClock.Api` | ASP.NET Core host: endpoints, DI, `/health` |
-| `src/TimeClock.Application` | Use cases and interfaces (`ITimeSource`, `ITenantContext`) |
+| `src/TimeClock.Api` | ASP.NET Core host: the `/api/shifts` endpoints, the stand-in caller scheme, DI, `/health` |
+| `src/TimeClock.Application` | Use cases (`ClockService`) and interfaces (`ITimeSource`, `ITenantContext`, `ITimeClockDbContext`) |
 | `src/TimeClock.Domain` | Entities and invariants: `Company`, `Employee`, `Shift`, `ShiftAuditEntry` |
 | `src/TimeClock.Infrastructure` | EF Core `DbContext` with the tenant query filters, the migrations, the time.now client and the failover time source |
 | `tests/TimeClock.UnitTests` | Unit tests (xUnit v3, Shouldly) |
 | `tests/TimeClock.IntegrationTests` | Integration tests against a real SQL Server (Testcontainers) |
-| `documentation/` | [Architecture](documentation/ARCHITECTURE.md), [data model](documentation/DATA.md), [time providers](documentation/TIME_PROVIDERS.md), [project plan](documentation/PROJECT.md), [AI development guide](documentation/AI_DEVELOPMENT_GUIDE.md) |
+| `documentation/` | [Architecture](documentation/ARCHITECTURE.md), [API](documentation/API.md), [data model](documentation/DATA.md), [testing](documentation/TESTING.md), [time providers](documentation/TIME_PROVIDERS.md), [project plan](documentation/PROJECT.md), [AI development guide](documentation/AI_DEVELOPMENT_GUIDE.md) |
 | `DECISIONS.md` | Every decision, with alternatives and limitations |
 | `plans/` | One plan per milestone, each with its Claude corrections |
 | `CLAUDE.md`, `.claude/` | How Claude Code works on this repo: rules, skills, agents |

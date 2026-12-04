@@ -28,7 +28,7 @@ Ship a production-minded, multi-tenant time-clock SaaS (ASP.NET Core + SQL Serve
 | 1 | Skeleton | Solution structure, Docker SQL Server, EF Core, health check, CI build |
 | 2 | Time source | `ITimeSource` over one external provider (time.now), failover-ready, using the company's time zone; reject when it fails; tests |
 | 3 | Domain + data | Tenants, employees, shifts, audit log; migrations; tenant isolation |
-| 4 | Clock in/out API | Endpoints, validation, idempotency, concurrency safety |
+| 4 | Clock in/out API | Endpoints, validation, double-click safety (`409`), concurrency safety |
 | 5 | Auth | Login, roles (CompanyAdmin / Employee), tenant from token |
 | 6 | Frontend | Minimal React UI over the API |
 | 7 | Hardening | Edge-case tests, logging, error handling (ProblemDetails) |
@@ -49,10 +49,10 @@ See `DECISIONS.md` for each one.
 
 - **Time providers:** one provider, time.now, failover-ready (D-012). A second provider is a production-chapter item.
 - **Time API down:** if the provider fails, the clock action is rejected (D-013).
-- **Forgotten clock-outs:** flagged for the company admin (`CompanyAdmin`).
-- **Manual corrections, including the API to fix a forgotten clock-out:** out of scope for now. A stretch goal if time allows.
+- **Forgotten clock-outs:** flagged for the company admin (`CompanyAdmin`) after 12 hours (D-014).
+- **Manual corrections, including the API to fix a forgotten clock-out:** out of scope for now; revisited at milestone 8, built if time allows (D-015).
 - **Workflow enforcement:** CI build and test only, set up in milestone 1. No hooks that force workflow steps. The time rule (record times only from the provider) is enforced by code review, not by tooling (D-031, revised in milestone 2).
 
 ## Open questions
 
-- The threshold for flagging a forgotten clock-out (to decide in the plan).
+None. The last one, the threshold for flagging a forgotten clock-out, was settled in milestone 4 (12 hours, D-014).
