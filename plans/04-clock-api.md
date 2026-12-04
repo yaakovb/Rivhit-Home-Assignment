@@ -2,7 +2,7 @@
 
 - **Milestone:** 4, "Clock in/out API" (`documentation/PROJECT.md`: endpoints, validation, double-click safety, concurrency safety)
 - **Branch:** `milestone-4`, from `main` after milestone 3 was merged (`a22d8f3`)
-- **Status:** steps 0–6 done; P1–P11 decided (2026-12-04). Step 7: the first `/complete-milestone` run failed on check 6 (plan bookkeeping); fixes applied, re-run next
+- **Status:** steps 0–6 done; P1–P11 decided (2026-12-04). Step 7: the first `/complete-milestone` run failed on check 6 (plan bookkeeping); the re-run passed (2026-12-04, in a cloud session). Waiting for your approval to merge
 - **Date:** 2026-12-04
 
 ## Goal
@@ -153,7 +153,7 @@ Performance tests are out of scope (D-001).
 | 4 | The feature works end to end, fails safely, and can't cross tenants | **Integration tests** against a real SQL Server with a stub time source | The brief's core; only a real database proves it **Result (2026-12-04): passed.** 12 HTTP tests (`Endpoints`, with `TimeSourceFailure` and `TenantIsolation` cases): clock in (`201`, `Location`), current, clock out with the duration, then the history (paged, defaults page 1 of 50); an open shift past 12 h is `isOverdue`; an outage on clock-in is `503` with nothing written, on clock-out `503` with the shift still open, and a non-after provider time `503` with the shift open; a deactivated employee gets `403` on all four endpoints; one company's clocking and history never show in another's, and another company's employee under Acme's company id is `401`. The Production test seeds a real employee and checks the same headers give `200` in Testing and `401` in Production; checked that it bites by registering the stand-in in Production (it failed), after a first version didn't (correction 4). Full suite 141/141 |
 | 5 | The brief's hard edges hold | **Integration tests:** `DoubleClock`, `Concurrency` (parallel requests on a real SQL Server), `Dst` durations | Races and DST can't be proven by reading code **Result (2026-12-04): passed.** `DoubleClock` (3): a second clock-in gets `409` with one open shift and one audit entry, a second clock-out gets `409` and closes the shift once, and a double clock-in never becomes a clock-out. `Concurrency` (2): 10 parallel clock-ins give exactly one `201`, nine `409` and one open shift with one audit entry; 10 parallel clock-outs give one `200` and nine `409`, with one clock-out entry. Stable over 5 runs; with the race handling switched off both failed, so the races really happen. `Dst` (3): 22:00 to 06:00 in Zurich is 9 h across the October 2026 change and 7 h across the March 2027 change (8 h on the wall clock), and 8 h on an ordinary night. P3 (`503` on a non-after time) and P4 (`isOverdue` after 12 h) are covered in steps 2 and 4. All five required categories present. Full suite 149/149 |
 | 6 | The docs describe what was built | **Agent review**, then **your review** before the commit | The docs are graded **Result (2026-12-04): agent review passed; your review handed to `code-review` at the close (your call).** New `documentation/API.md` (each endpoint, examples from captured real responses, correction 5) and `documentation/TESTING.md` (strategy, running, the required and other categories); the `test` skill, `code-review`, `complete-mvp` and the AI guide point to it (D-020). `ARCHITECTURE.md`: the clock flow as built, errors, history, the stand-in auth; status "built through milestone 4". `DATA.md`: the audit JSON. README and `CLAUDE.md`: status, API and testing links, categories. P11 / D-056 (no local try until login). A search found no stale statement |
-| 7 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose | The standard gate |
+| 7 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose | The standard gate. **Result (2026-12-04):** the first run **failed** on check 6; its 9 findings were handled with your choices (`3b2b5e0`, `c14a521`, `0ffe0a8`). **The re-run passed** all 7 checks. `/test` took its evidence from CI on `728af18`, your choice, because the cloud session has no .NET or Docker: build 0 warnings, 157/157 passed, 0 skipped, all five required categories present. `code-review` (Opus, your choice) confirmed the earlier fixes hold and found no important issues, 2 minor and 3 nits. Per your choices, #1 became a D-051 limitation, #1's drift warning, #2, #3 and #4 moved to milestone 7 (deferred table), and #5's handover file was deleted (`c1893a7`) |
 
 ## Risks
 
@@ -169,7 +169,7 @@ Performance tests are out of scope (D-001).
 - [x] Every item deferred to milestone 4 is done or re-deferred with a reason.
 - [x] Clock in, clock out, current and history work over HTTP against a real SQL Server, with times only from `ITimeSource`.
 - [x] All five required categories are present and pass, locally and in CI.
-- [ ] Each verification above has passed, or is recorded as deferred with a reason.
+- [x] Each verification above has passed, or is recorded as deferred with a reason.
 - [ ] `/complete-milestone` passes, and `milestone-4` is merged into `main` after your approval.
 
 ## Deferred to later milestones
