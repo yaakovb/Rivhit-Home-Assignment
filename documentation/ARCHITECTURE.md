@@ -44,7 +44,8 @@ Built in milestone 1, except `web/` (milestone 6). References point inward only:
 - Implementation: a typed `HttpClient` per provider, with one retry on a transient failure, 2 s per attempt, a 4 s budget and a circuit breaker (D-037).
 - **No fallback to the server clock.** If the provider fails, the clock action is **rejected** with a clear error (`503`). The UI tells the user to try again.
 - Sanity check (D-038): the response must parse, its zone must match the requested zone, and it must carry an explicit offset that matches the zone's rules at that instant. Otherwise the response is rejected and treated as a failure.
-- Each record stores which provider produced its timestamp.
+- Each record stores which provider produced its timestamp, and the provider's raw answer for the audit, without the caller's IP (D-017).
+- **Built in milestone 2:** `ITimeSource`, `TimeReading` (a UTC instant, the provider, the raw answer) and `TimeSourceUnavailableException` in Application. In Infrastructure: `TimeNowClient`, `FailoverTimeSource` (walks the `TimeSource:Providers` list) and `TimeProviderStatus`, which records each provider's last result. An unknown or non-IANA zone is a caller error, rejected before any call. Tests never call the provider (D-040).
 
 ### Multi-tenancy
 - Shared database, shared schema, and a `CompanyId` column on every tenant-owned table.
@@ -72,7 +73,7 @@ Built in milestone 1, except `web/` (milestone 6). References point inward only:
 - Roles: `CompanyAdmin` (manages employees, views all shifts in their company) and `Employee` (clocks in/out, views own shifts).
 
 ### Cross-cutting
-- `ProblemDetails` for errors, structured logging (Serilog), health checks (`/health`: the database since milestone 1, the time API from milestone 2).
+- `ProblemDetails` for errors, structured logging (Serilog), health checks (`/health`: the database, `Unhealthy` when it's down; the time provider since milestone 2, `Degraded` after a failed call, read from the last result without calling it, D-039).
 - Configuration via `appsettings` + environment variables; no secrets in the repo.
 
 ## Time handling rules

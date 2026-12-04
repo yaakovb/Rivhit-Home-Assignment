@@ -2,7 +2,7 @@
 
 - **Milestone:** 2, "Time source" (`documentation/PROJECT.md`: `ITimeSource` over two external providers, primary and failover, using the company's time zone; reject when both fail; tests)
 - **Branch:** `milestone-2`, from `main` after milestone 1 was merged (`1f637a3`)
-- **Status:** draft, waiting for your review. Nothing is built until you approve the plan and decide the proposals
+- **Status:** steps 0–8 done (2026-12-04; step 4 dropped with P1). Step 9, the close, is next
 - **Date:** 2026-12-03
 
 ## Goal
@@ -124,7 +124,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 | 5 | Rejection, timeouts and the failover path behave as decided | **Unit tests** (`TimeSourceFailure`) with stub handlers that fail, hang or return garbage, run through the real DI and resilience pipeline | These are the brief's failure modes; only stubs can produce them on demand **Result (2026-12-04): passed.** `FailoverTimeSource` walks `TimeSource:Providers` (default: time.now). Each client sits behind `Microsoft.Extensions.Http.Resilience` 10.11.1's standard handler, set to one retry after 100 ms, a 2 s attempt and 4 s total timeout, and a circuit breaker that opens after 3 calls at 50% failures, for 30 s. All of these are configurable. 12 new tests (`TimeSourceFailure`) run the real DI registration and pipeline with 0.3 s and 1 s timeouts: a 502 or 429 is retried once and succeeds; a persistent 500 is rejected after exactly 2 calls; an invalid answer is rejected after 1 call (not retried); a hanging provider is cut off by the budget; an open circuit fails fast with no provider call (it opens after 3 calls); with `[time.now, backup]` a time.now failure moves on to the backup, and the backup isn't asked when time.now answers; an unregistered configured provider fails at startup; an unknown zone calls no provider; the caller's cancellation propagates instead of becoming "time unavailable". Stable over 3 runs. Full suite 38/38, including the `/health` integration tests with the time source registered |
 | 6 | DST edges convert correctly in more than one zone | **Unit tests** (`Dst`) with fixed answers around both 2026 transitions in `Europe/Zurich` and `Europe/London` | The repeated hour is the case D-017's challenge raised **Result (2026-12-04): passed.** 16 tests (`Dst`), each run in `Europe/Zurich` and `Europe/London`, all through the real client. Both passes through the repeated October hour convert to their own UTC instant, one hour apart. Across the skipped March hour the clock moves one second. A wall-clock time inside the skipped hour is rejected, because its offset can't match the rules. Summer and winter offsets are accepted in their season and rejected in the wrong one |
 | 7 | `/health` reflects provider state without spending quota | **Integration tests:** provider up → `Healthy`; provider down → `Degraded` (200); the probe makes no provider call when the state is known | The health semantics are the decision in P4 **Result (2026-12-04): passed.** `FailoverTimeSource` records each provider's last result in `TimeProviderStatus`, and `TimeSourceHealthCheck` (in the Api, which owns `/health`) reads it. An integration test against a real SQL Server with time.now stubbed: before any call → `Healthy` with no provider call; time.now down → the clock action is rejected and `/health` is `Degraded` with 200, twice, with no extra provider call; time.now back → the next call succeeds and `/health` is `Healthy` again. Full suite 55/55. The check moved from Infrastructure to the Api because only the Api references the health-check abstractions |
-| 8 | The docs describe one provider, failover-ready, with the secondary deferred, and credit time.now | **Agent review:** a search for "two providers", "primary", "failover" across `documentation/`, the README and `CLAUDE.md`; each hit matches P1. The README credit line is present | Docs drifting from a changed decision is what milestone 0's and 1's reviews kept finding |
+| 8 | The docs describe one provider, failover-ready, with the secondary deferred, and credit time.now | **Agent review:** a search for "two providers", "primary", "failover" across `documentation/`, the README and `CLAUDE.md`; each hit matches P1. The README credit line is present | Docs drifting from a changed decision is what milestone 0's and 1's reviews kept finding **Result (2026-12-04): passed.** I searched `documentation/` (except the research file), the README, `CLAUDE.md` and `.claude/` for two-provider, primary, failover and fallback wording. Every hit matches P1: one provider, failover-ready, and never a fallback to the server clock. The README credits Time.Now with a link and explains the `TimeSource` settings and `Degraded`. `CLAUDE.md` has the milestone 2 status, the test categories and the per-project test command. `ARCHITECTURE.md` lists the built components and the health semantics. `PROJECT.md`'s row was updated in step 0 |
 | 9 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose | The standard gate |
 
 ## Risks
@@ -138,11 +138,11 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 
 - [x] Every proposal is decided (all five on 2026-12-04).
 - [x] Each agreed decision, and the rewrites of D-011, D-012, D-013 and D-017, are in `DECISIONS.md` in full format, and you approved them.
-- [ ] Every item deferred to milestone 2 is done or re-deferred with a reason.
-- [ ] `ITimeSource` returns a UTC instant from time.now and throws "time unavailable" when it fails; the failover path is proven with two stub providers. No server clock anywhere.
+- [x] Every item deferred to milestone 2 is done or re-deferred with a reason.
+- [x] `ITimeSource` returns a UTC instant from time.now and throws "time unavailable" when it fails; the failover path is proven with two stub providers. No server clock anywhere.
 - [ ] `TimeSourceFailure` and `Dst` tests pass, locally and in CI, without any call to time.now.
-- [ ] `/health` reports provider state as decided.
-- [ ] Each verification above has passed, or is recorded as deferred with a reason.
+- [x] `/health` reports provider state as decided.
+- [x] Each verification above has passed, or is recorded as deferred with a reason.
 - [ ] `/complete-milestone` passes, and `milestone-2` is merged into `main` after your approval.
 
 ## Deferred to later milestones
