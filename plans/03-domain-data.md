@@ -2,12 +2,12 @@
 
 - **Milestone:** 3, "Domain + data" (`documentation/PROJECT.md`: tenants, employees, shifts, audit log; migrations; tenant isolation)
 - **Branch:** `milestone-3`, from `main` after milestone 2 was merged (`b2e92b3`)
-- **Status:** P1–P8 decided (2026-12-04); steps 0–6 done; step 7 (the close) next
+- **Status:** done. `/complete-milestone` passed (2026-12-04) and `milestone-3` was merged into `main` with your approval
 - **Date:** 2026-12-04
 
 ## Goal
 
-The data the brief's payroll depends on, stored so it can't be wrong or leak. After this milestone the database has companies, employees, shifts and the shift audit trail, created by an EF Core migration, with the invariants in the database itself: at most one open shift per employee, no clock-out before clock-in, one email per company. Every tenant-owned row carries its `CompanyId`, and integration tests against a real SQL Server prove that company A can't read or write company B's data.
+The data the brief's payroll depends on, stored so it can't be wrong or leak. After this milestone the database has companies, employees, shifts and the shift audit trail, created by an EF Core migration, with the invariants in the database itself: at most one open shift per employee, no clock-out before clock-in, one email per company. Every tenant-owned row carries its `CompanyId`, and integration tests against a real SQL Server prove that company A can't read, update or delete company B's data (blocking a cross-tenant insert comes after the MVP, D-043).
 
 There are still no endpoints and no login: milestone 4 adds clock in and out on top of this model, and milestone 5 fills the tenant from the token. Here the tenant comes from a small `ITenantContext` that the tests set (P1).
 
@@ -59,7 +59,7 @@ All eight decided on 2026-12-04 (you answered each as a multiple-choice question
 2. Pass `companyId` explicitly to every query and repository method.
 
 *Recommendation: option 1.* It's the standard EF Core multi-tenancy shape, so the filters are applied once in the model instead of in every query, and a forgotten `Where` can't leak data. Option 2 is easy to get wrong in one place.
-*Edge case:* no tenant set (a background job, a bug): reads return nothing and writes are refused, never "all tenants".
+*Edge case:* no tenant set (a background job, a bug): reads return nothing, never "all tenants". Writes aren't blocked by the filters (D-043).
 
 **P2. The second isolation layer (the `grade-me` baseline's concern). Decided: option 3, query filters only** (your choice, not the recommendation): we avoid scope creep in this milestone, and a stronger solution (the `SaveChanges` write check, or row-level security) can come in a later version of the product, after the MVP. Until then a write to another tenant's `CompanyId` is blocked only by the code setting it from `ITenantContext`; the `TenantIsolation` tests cover reads, and updates or deletes through a filtered query.
 1. **Global query filters for reads, plus a `SaveChanges` check for writes:** a new tenant-owned row gets the current `CompanyId` stamped, and saving a row whose `CompanyId` differs from the current tenant throws. `IgnoreQueryFilters()` is banned in `src/` by the rules and checked by review.
@@ -69,13 +69,13 @@ All eight decided on 2026-12-04 (you answered each as a multiple-choice question
 *Recommendation: option 1.* Filters don't cover inserts or updates; the `SaveChanges` check closes that in about 30 lines and is easy to explain and test. Row-level security is the stronger production answer, but it costs a session-context interceptor, a security policy per table and harder debugging, which isn't worth it before the deadline; it goes in the production chapter.
 *Limitation:* raw SQL bypasses both layers; the code uses none.
 
-**P3. How migrations are applied. Decided: option 2, the app migrates at startup in every environment** (your choice). Known limitations: several instances starting together can race, and a schema change isn't a separate reviewed deployment step; both go in the production chapter.
+**P3. How migrations are applied. Decided: option 2, the app migrates at startup in every environment** (your choice). Known limitations: the app's database login needs schema (DDL) rights, a schema change isn't a separate reviewed deployment step, and during a rolling deploy old instances run against the new schema; all go in the production chapter. (Instances starting together don't race: EF Core 9+ locks the database while migrating. This said "race" until the close review, re-run 1 #4.)
 1. **Development and tests apply them automatically** (`Database.Migrate()` at startup in the Development environment, and in the test fixture). Production uses an idempotent SQL script generated from the migrations, run by the deployment, never by the app.
 2. The app migrates at startup in every environment.
 3. Never automatic: `dotnet ef database update` locally, documented in the README.
 
 *Recommendation: option 1.* A reviewer runs `docker compose up` and the API, and `/health` turns `Healthy` with no extra step. Production keeps schema changes as a reviewed, separate deployment step, and several app instances never race to migrate. Option 3 adds a step the reviewer can miss; option 2 is the production anti-pattern.
-*Needs:* the `dotnet-ef` tool as a local tool (`.config/dotnet-tools.json`), so `dotnet tool restore` gets the right version.
+*Needs:* the `dotnet-ef` tool as a local tool (`dotnet-tools.json` at the repo root), so `dotnet tool restore` gets the right version.
 
 **P4. Where an audit entry's time comes from.** (D-031 now allows the server clock outside records.) **Decided: option 2, the server clock** (your choice), through an injected `TimeProvider`. The audit time can differ from the shift's provider time by the length of the request; the shift row stays the payroll record.
 1. **A clock action's audit entry uses the same provider instant as the shift change it records.** Any later non-clock audit entry (none exists yet) uses the server clock through `TimeProvider`.
@@ -136,7 +136,7 @@ Performance tests are out of scope (D-001).
 | 4 | The schema is created the way P3 says | **Integration tests** run on the migrated database; **agent test:** a fresh local database, the API started, `/health` returns `Healthy` | Proves the reviewer's path works end to end **Result (2026-12-04): passed.** `InitialSchema` reviewed against `DATA.md`: four tables, `int` identity keys (D-049), the unique `(CompanyId, Email)`, the filtered unique open-shift index, the clock-out check constraint, the payroll index, `rowversion`, `Restrict` deletes, and no SQL default on any record time. `dotnet-ef` 10.0.15 is a local tool; `Microsoft.EntityFrameworkCore.Design` is a private asset of Infrastructure; `.editorconfig` marks the migrations as generated code (CA1861 fired on them). `Program.cs` migrates before serving (D-044); the fixtures dropped `EnsureCreated`, and the old "Unhealthy when unreachable" test became "the app doesn't start when the database is unreachable", as D-044's edge case says. Full suite 82/82. Locally the API migrated the fresh `TimeClock` database and `/health` returned `200 Healthy`, but only with `127.0.0.1` in the connection string (correction 1) |
 | 5 | The database enforces the invariants, and tenants can't see or change each other's data | **Integration tests** against a real SQL Server (Testcontainers), `Schema` and `TenantIsolation` | Constraints and filters only exist in a real SQL Server; an in-memory provider would prove nothing **Result (2026-12-04): passed.** 5 `Schema` tests: a second open shift fails with SQL error 2601, a clock-out equal to the clock-in fails the check constraint (547) even through raw SQL, an email is unique per company only (case-insensitively, since it's stored lower-case), a stale `rowversion` gives `DbUpdateConcurrencyException`, times read back with `Kind=Utc`. 4 `TenantIsolation` tests: A reads only its own companies, employees, shifts and audit entries; B's rows aren't found by id (`FindAsync` included); `ExecuteUpdate` and `ExecuteDelete` on B's rows affect 0 rows and B's data is unchanged; with no tenant nothing is read. Checked that they bite: with the shift filter broken on purpose, 3 of the 4 failed. Full suite 91/91 |
 | 6 | The docs describe what was built | **Agent review:** `DATA.md`, `ARCHITECTURE.md`, the README and `CLAUDE.md` against the code and migration. **Manual review:** you review the doc changes before the step is committed | Docs drifting was every earlier review's top finding; the docs are graded, so you check them **Result (2026-12-04): passed.** `DATA.md` rewritten to match the migration (status built, `int` keys, the raw answer in the audit entry, server-clock audit and creation times, the fixed zone, the insert limitation); `ARCHITECTURE.md` (tenant context, filters on every table, the D-043 limitation, migrations at startup); README (status, `127.0.0.1` with the reason, startup migration, adding a migration, the new categories); `CLAUDE.md` (status, commands, categories); `backend-standards` (no `IgnoreQueryFilters()` or raw SQL on tenant tables, `int` keys, UTC reads). A search found no stale statement. You reviewed and approved the changes |
-| 7 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose | The standard gate |
+| 7 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose | The standard gate **Result (2026-12-04): passed on the first run.** `code-review` (Opus): no important findings, 6 minor and 5 nits. With your choice (A): the wording fixes #2, #3, #4, #7, #10 and #11 applied; #1 and #6, #8, #9 deferred to milestone 4, #5 to milestone 5. Challenged fields of D-019 and D-042 to D-049 updated. 91/91. You approved the merge |
 
 ## Risks
 
@@ -147,13 +147,13 @@ Performance tests are out of scope (D-001).
 
 ## Done criteria
 
-- [ ] Every proposal is decided.
-- [ ] Each agreed decision, and the rewrite of D-019, are in `DECISIONS.md` in full format, and you approved them.
-- [ ] Every item deferred to milestone 3 is done or re-deferred with a reason.
-- [ ] The `InitialSchema` migration creates every table, constraint and index in `DATA.md`; locally `/health` is `Healthy`.
-- [ ] `TenantIsolation` and `Schema` tests pass on a real SQL Server, locally and in CI.
-- [ ] Each verification above has passed, or is recorded as deferred with a reason.
-- [ ] `/complete-milestone` passes, and `milestone-3` is merged into `main` after your approval.
+- [x] Every proposal is decided.
+- [x] Each agreed decision, and the rewrite of D-019, are in `DECISIONS.md` in full format, and you approved them.
+- [x] Every item deferred to milestone 3 is done or re-deferred with a reason.
+- [x] The `InitialSchema` migration creates every table, constraint and index in `DATA.md`; locally `/health` is `Healthy`.
+- [x] `TenantIsolation` and `Schema` tests pass on a real SQL Server, locally and in CI.
+- [x] Each verification above has passed, or is recorded as deferred with a reason.
+- [x] `/complete-milestone` passes, and `milestone-3` is merged into `main` after your approval.
 
 ## Deferred to later milestones
 
@@ -162,11 +162,17 @@ Performance tests are out of scope (D-001).
 | A write layer for tenant isolation: a `SaveChanges` check that stamps and verifies `CompanyId`, or SQL Server row-level security (P2) | After the MVP (a later version); listed in the milestone 8 production chapter | Deferred to avoid scope creep; add cross-tenant insert tests with it |
 | Composite foreign keys, so a shift can't point at another company's employee and an audit entry can't point at another company's shift: `(CompanyId, EmployeeId)` → `Employee(CompanyId, Id)`, and the same for `ShiftId` | After the MVP (a later version); listed in the milestone 8 production chapter | Raised by Claude in step 6, deferred by you with the write check (D-043) to avoid scope creep; needs a migration and a `Schema` test |
 | A zone alias gets `503` and can flip `/health` (P6) | Milestone 8, production chapter | Known limitation; fix by comparing zone rules, or by canonical ids at company creation |
-| Migrations run by the app in every environment (P3) | Milestone 8, production chapter | Production should run an idempotent script in deployment, so instances don't race |
+| Migrations run by the app in every environment (P3) | Milestone 8, production chapter | Production should run an idempotent script in deployment with a separate, privileged login, so the app's login needs no DDL rights |
+| A new shift and its audit entry need two saves (`int` keys, no navigation), so a crash between them leaves a shift with no audit and loses the provider's raw answer (review #1) | Milestone 4, Clock in/out API | Save both atomically: an explicit transaction, or a navigation so EF saves them in one `SaveChanges`; test it |
+| Login can't find an employee before the tenant is known: `Employees` is filtered, `IgnoreQueryFilters()` is banned, and an email is unique per company only (review #5) | Milestone 5, Auth | Decide: login names the company, or a narrow, reviewed exception to the rule |
+| No test that a database lost after startup makes `/health` `Unhealthy` (review #6) | Milestone 4, Clock in/out API | Take the test database offline after startup and expect `503` |
+| No test for the startup check that every tenant-owned entity has a query filter (review #8) | Milestone 4, Clock in/out API | A model with an unfiltered `ITenantOwned` entity must throw |
+| The duplicate-email test accepts any `DbUpdateException` (review #9) | Milestone 4, Clock in/out API | Assert SQL error 2601 like the open-shift test |
 | Every item deferred to milestones 4–8 by plans 00, 01 and 02 | As listed there | Unchanged by this plan |
 
 ## Claude corrections
 
 | # | What Claude got wrong | How it was caught and fixed |
 |---|----------------------|-----------------------------|
+| 2 | D-044's first wording said instances starting together "can race" to migrate; EF Core 9+ locks the database while migrating, so they queue. The real costs (a runtime login with DDL rights, rolling deploys) weren't recorded. Several texts also still said the isolation tests prove "read or write" (plan goal, P1, the `test` skill), and D-043 omitted the single-id foreign keys gap | Found by the `code-review` agent (Opus) at the close. Fixed with your approval: D-044, D-043, `DATA.md`, `ARCHITECTURE.md`, the plan and the `test` skill |
 | 1 | The README (milestone 1) tells people to set the connection string with `Server=localhost,1433`, but `docker-compose.yml` publishes SQL Server on `127.0.0.1` only. Where `localhost` resolves to IPv6 first, the connection times out. Milestone 1's expected `503` ("no database until milestone 3") hid it | Found in step 4, when the API couldn't reach the local database to migrate it. Verified with `127.0.0.1` in an environment variable: the migration ran and `/health` was `Healthy`. The README is fixed in step 6 (`127.0.0.1,1433`); your local user-secret still says `localhost` and needs the same change |

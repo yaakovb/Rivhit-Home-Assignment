@@ -5,7 +5,7 @@
 A multi-tenant time-clock SaaS where employees clock in and out of shifts. Each company manages its own employees, and payroll is calculated from the data we store, so it must be accurate and traceable. The stack is mandatory: **ASP.NET Core, SQL Server and React** (a simple UI; the focus is the backend).
 
 - Brief: [ASSIGNMENT.md](ASSIGNMENT.md). Deadline: **Sunday 2026-12-06 10:00**.
-- Status: milestone 3 (Domain + data). The solution, local SQL Server, `/health`, the test harness, CI, `ITimeSource` over time.now, and the data model (entities, the `InitialSchema` migration applied at startup, tenant query filters) exist. No clock endpoints yet (milestone 4).
+- Status: milestone 3 (Domain + data) closed; milestone 4 (Clock in/out API) next. The solution, local SQL Server, `/health`, the test harness, CI, `ITimeSource` over time.now, and the data model (entities, the `InitialSchema` migration applied at startup, tenant query filters) exist. No clock endpoints yet (milestone 4).
 
 ## Commands
 
@@ -27,7 +27,7 @@ Run from the repo root. Needs the .NET 10 SDK (`global.json`) and Docker running
 
 - Every clock-in and clock-out time comes **only** from the external time API, through `ITimeSource`, for the company's time zone (`Company.TimeZone`; the first customer uses `Europe/Zurich`).
 - **Never** use the server clock (`DateTime.UtcNow`, `TimeProvider`, a SQL clock function such as `SYSUTCDATETIME()`), a SQL default, a client-sent time or the browser's clock for a clock-in or clock-out time. There is no fallback to the server clock. If the time provider fails (every configured provider, D-012), the action is rejected.
-- **Everything else may and should use the server clock:** logs, health, token expiry, rate limiting, audit `CreatedAt`. Inject `TimeProvider` so tests can fake it.
+- **Everything else may and should use the server clock:** logs, health, token expiry, rate limiting, `Company.CreatedAtUtc`, `ShiftAuditEntry.AtUtc` (D-045). Inject `TimeProvider` so tests can fake it.
 - Enforced by code review only (D-031): `code-review` at every milestone close and `complete-mvp` before submission check that record times come only from `ITimeSource`. No analyzer or other tooling.
 - Store and send every instant in **UTC**. Convert to the company's time zone only when presenting.
 

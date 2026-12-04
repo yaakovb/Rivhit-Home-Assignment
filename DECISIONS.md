@@ -122,7 +122,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Every change to a shift goes through code that also writes its audit entry. Shifts are never hard-deleted. `rowversion` turns a concurrent update into a conflict instead of a lost write.
 - **Edge cases:** Two clock-outs racing on one shift: one succeeds, the other gets a `rowversion` conflict (milestone 4 maps it to `409`). A forgotten clock-out stays an open row and is flagged (D-014).
 - **Not doing / limitations:** The history can be rewritten by anyone with direct database access; append-only storage or a ledger table would prevent that (production chapter).
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Milestone 4 must save a shift and its audit entry atomically (two saves with `int` keys).
 
 ## D-020: The required test categories stay in the `test` skill for now
 
@@ -328,7 +328,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Every tenant-owned entity's filter reads `ITenantContext`; code that writes a tenant-owned row sets its `CompanyId` from it.
 - **Edge cases:** No tenant set (a bug, a background job): reads return nothing, never every tenant's rows.
 - **Not doing / limitations:** No multi-tenant admin ("see all companies") in the MVP.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Milestone 5's login needs a path to the employee before the tenant is known.
 
 ## D-043: Tenant isolation by EF Core query filters only, for now
 
@@ -339,11 +339,11 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
   2. SQL Server row-level security with `SESSION_CONTEXT`.
   3. Query filters only.
 - **Decision:** Option 3, the user's choice.
-- **Why:** It avoids scope creep in milestone 3 with about two days left for milestones 3–8. Reads, and updates or deletes through a filtered query, are already isolated; a stronger solution can be added in a later version of the product, after the MVP, without changing the schema.
+- **Why:** It avoids scope creep in milestone 3 with about two days left for milestones 3–8. Reads, and updates or deletes through a filtered query, are already isolated; a stronger solution can be added in a later version of the product, after the MVP.
 - **Consequences:** `TenantIsolation` tests cover reads and filtered updates and deletes. `IgnoreQueryFilters()` and raw SQL aren't used in `src/`; code review checks that (D-031's approach).
 - **Edge cases:** An insert carrying another company's `CompanyId` isn't blocked by anything but the code that sets it from `ITenantContext`.
-- **Not doing / limitations:** The write layer (option 1 or 2) is deferred to a later version after the MVP, and listed in the production chapter.
-- **Challenged:** Not challenged yet.
+- **Not doing / limitations:** The write layer (option 1 or 2) is deferred to a later version after the MVP, and listed in the production chapter. So are composite foreign keys (`(CompanyId, EmployeeId)` → `Employee`, and the same for `ShiftId`): today the schema accepts a shift for company A that points at company B's employee, or an audit entry pointing at B's shift. That fix needs a migration.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Entry completed: composite foreign keys are deferred too, and they need a schema change.
 
 ## D-044: The app applies migrations at startup in every environment
 
@@ -357,8 +357,8 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Why:** One code path everywhere: a reviewer starts the database and the API and gets a working schema, and the test fixture gets it by starting the app, with no extra step.
 - **Consequences:** `Program.cs` calls `Database.Migrate()` before serving requests. Migrations are created with `dotnet-ef`, pinned as a local tool.
 - **Edge cases:** A failing migration stops the app at startup, which is visible at once rather than half-applied later.
-- **Not doing / limitations:** Several instances starting together can race to migrate, and a schema change isn't a separate reviewed deployment step. The production chapter replaces it with an idempotent script run by the deployment.
-- **Challenged:** Not challenged yet.
+- **Not doing / limitations:** The app's database login needs schema (DDL) rights, which breaks least privilege: a compromised app could drop tables. A schema change isn't a separate reviewed deployment step, and during a rolling deploy old instances run against the new schema. (Instances starting together don't race: EF Core 9+ takes a database lock while migrating.) The production chapter replaces this with an idempotent script run by the deployment under a separate login.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Limitation corrected: EF Core locks migrations, so instances don't race; the real costs are a login with DDL rights and rolling deploys.
 
 ## D-045: Audit entries take their time from the server clock
 
@@ -372,7 +372,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** `AtUtc` comes from `TimeProvider`, so tests can fake it.
 - **Edge cases:** An audit entry's time can differ from the shift's provider time by the length of the request (up to the 4 s provider budget plus the database write). The shift row stays the payroll record.
 - **Not doing / limitations:** If the server clock drifts, audit times drift with it; payroll is unaffected.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep.
 
 ## D-046: A company's time zone is fixed when the company is created
 
@@ -386,7 +386,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** `Company.TimeZone` has no setter outside creation, and creation validates it as an IANA id.
 - **Edge cases:** A company that really moves would need a new company, or the production feature below.
 - **Not doing / limitations:** Changing a zone, with a migration of how history is presented, is a production-chapter item.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep.
 
 ## D-047: A time-zone alias in the provider's answer stays a provider failure
 
@@ -401,7 +401,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** None in the code.
 - **Edge cases:** A company created with an alias gets `503` on every clock action, and `/health` can switch between `Healthy` and `Degraded` with that company's calls.
 - **Not doing / limitations:** Known limitation for the production chapter; option 1 is the likely fix.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep.
 
 ## D-048: The provider's raw answer is kept in the audit entry
 
@@ -416,7 +416,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** A dispute reads the shift for the times and the matching audit entry for the provider's answer.
 - **Edge cases:** The raw answer is re-serialized without `client_ip` (milestone 2), so it isn't byte-identical to what was received.
 - **Not doing / limitations:** If audit entries are ever pruned, the raw answers go with them; the 5-year retention (ArGV 1) applies to both.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. The audit row is the only copy of the raw answer, so milestone 4's atomic save matters.
 
 ## D-049: `int` identity primary keys
 
@@ -431,4 +431,4 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** An id is known only after the insert. `DATA.md` uses `int` keys.
 - **Edge cases:** Ids are guessable across tenants, so isolation rests on the query filters (D-043), never on an id being secret; a wrong id returns "not found", not another tenant's row.
 - **Not doing / limitations:** Merging data across databases or generating ids offline would need GUIDs.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Two saves for a new shift and its audit entry (see D-019).

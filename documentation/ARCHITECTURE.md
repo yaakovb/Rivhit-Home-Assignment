@@ -51,11 +51,11 @@ Built in milestone 1, except `web/` (milestone 6). References point inward only:
 - Shared database, shared schema, and a `CompanyId` column on every tenant-owned table.
 - Tenant is resolved **from the authenticated user's token**, never from the request body or query. The current company lives in a per-request `ITenantContext` (D-042): milestone 3's tests set it, and milestone 5 fills it from the token.
 - EF Core **global query filters** on every table (`Companies` included) enforce isolation, and the app refuses to start if a tenant-owned entity has no filter. With no tenant set, queries return nothing. `TenantIsolation` tests prove company A can't read, update or delete company B's rows.
-- **Known limitation (D-043):** the filters don't cover inserts, so a row written with another company's `CompanyId` is blocked only by the code that sets it from `ITenantContext`. A write check or SQL Server row-level security is deferred to a version after the MVP.
+- **Known limitation (D-043):** the filters don't cover inserts, so a row written with another company's `CompanyId` is blocked only by the code that sets it from `ITenantContext`. The foreign keys are on single ids, so the schema also accepts a shift pointing at another company's employee. A write check, SQL Server row-level security and composite foreign keys are deferred to a version after the MVP.
 
 ### Data and migrations
 - The model is in `DATA.md`. Built in milestone 3: the entities in Domain, one EF configuration per table in Infrastructure, and the `InitialSchema` migration.
-- The app applies its migrations at startup in every environment (D-044), so the database is created on first run and the test fixtures get the schema by starting the app. An unreachable database stops the app at startup. Production should run an idempotent script instead (production chapter).
+- The app applies its migrations at startup in every environment (D-044), so the database is created on first run and the test fixtures get the schema by starting the app. An unreachable database stops the app at startup. Instances starting together don't race (EF Core locks the database while migrating), but the app's login needs DDL rights; production should run an idempotent script under a separate login instead (production chapter).
 
 ### Clock in / out flow
 1. Authenticated employee calls `POST /api/shifts/clock-in` (with an `Idempotency-Key` header).

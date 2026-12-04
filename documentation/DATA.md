@@ -60,7 +60,7 @@ Keys are `int` identity (D-049). Every `DateTime` is stored as `datetime2` and r
 | ShiftAuditEntry | Index `(ShiftId)` | A shift's history |
 | All tables | `CompanyId` (or `Id` for `Company`) + EF global query filter on the current tenant | Tenant isolation for reads, updates and deletes (D-042, D-043) |
 
-The `Schema` and `TenantIsolation` integration tests prove each of these on a real SQL Server.
+The `Schema` and `TenantIsolation` integration tests prove the unique indexes, the check constraint, `rowversion` and the filters on a real SQL Server. The two non-unique indexes (payroll, `ShiftId`) are for performance and aren't tested (D-001).
 
 ## Data rules
 
@@ -71,7 +71,7 @@ The `Schema` and `TenantIsolation` integration tests prove each of these on a re
 - A company's time zone is set at creation and can't be changed (D-046).
 - Swiss labour law (ArGV 1, Art. 73) requires working-time records to be kept for **5 years**. This is documented as a retention requirement.
 - Personal data is subject to the Swiss revised FADP (nDSG). Hosting region and data-residency concerns are noted for the production chapter.
-- **Known limitation (D-043):** the query filters don't block an insert with another company's `CompanyId`; the code sets it from `ITenantContext`. A write check or row-level security comes after the MVP.
+- **Known limitations (D-043):** the query filters don't block an insert with another company's `CompanyId`; the code sets it from `ITenantContext`. The foreign keys are on single ids, so the schema also accepts a shift pointing at another company's employee, or an audit entry pointing at another company's shift. A write check, row-level security and composite foreign keys come after the MVP.
 
 ## Edge cases the model must support
 
