@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\TimeClock.Domain\TimeClock.Domain.csproj" />
     <ProjectReference Include="..\..\src\TimeClock.Application\TimeClock.Application.csproj" />
+    <ProjectReference Include="..\..\src\TimeClock.Infrastructure\TimeClock.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
