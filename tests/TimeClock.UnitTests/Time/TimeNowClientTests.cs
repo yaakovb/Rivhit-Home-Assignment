@@ -87,6 +87,27 @@ public sealed class TimeNowClientTests
         await Should.ThrowAsync<TimeProviderAnswerException>(() => Ask(StubHttpHandler.Json(body)));
     }
 
+    [Fact]
+    public async Task A_duplicate_key_is_a_wrong_answer_not_a_caller_error()
+    {
+        var body = TimeNowAnswers.Zurich.Replace("\"timezone\":", "\"timezone\":\"Europe/Zurich\",\"timezone\":", StringComparison.Ordinal);
+
+        await Should.ThrowAsync<TimeProviderAnswerException>(() => Ask(StubHttpHandler.Json(body)));
+    }
+
+    [Fact]
+    public async Task An_unreadable_charset_is_a_wrong_answer()
+    {
+        var handler = new StubHttpHandler((_, _) =>
+        {
+            var content = new StringContent(TimeNowAnswers.Zurich);
+            content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json") { CharSet = "no-such-charset" };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content });
+        });
+
+        await Should.ThrowAsync<TimeProviderAnswerException>(() => Ask(handler));
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.InternalServerError)]
     [InlineData(HttpStatusCode.BadGateway)]

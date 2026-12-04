@@ -24,8 +24,23 @@ public sealed class TimeNowClient(HttpClient httpClient) : ITimeProviderClient
 
         using var response = await httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
-        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
+        // Any fault in reading or parsing the answer (a bad charset, a duplicate JSON key,
+        // anything else) is a wrong answer, so it counts as a provider failure (D-038).
+        // Cancellation isn't: it's a timeout or the caller, decided in FailoverTimeSource.
+        try
+        {
+            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            return Parse(body, zone);
+        }
+        catch (Exception ex) when (ex is not TimeProviderAnswerException and not OperationCanceledException)
+        {
+            throw new TimeProviderAnswerException("The answer couldn't be read.", ex);
+        }
+    }
+
+    private static TimeReading Parse(string body, TimeZoneInfo zone)
+    {
         JsonObject answer;
         try
         {

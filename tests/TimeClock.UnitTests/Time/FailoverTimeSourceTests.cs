@@ -147,6 +147,18 @@ public sealed class FailoverTimeSourceTests
     }
 
     [Fact]
+    public async Task An_unexpected_exception_from_a_provider_moves_on_to_the_next()
+    {
+        var backup = new FixedProvider("backup", new DateTime(2026, 12, 3, 21, 14, 23, DateTimeKind.Utc));
+        var source = Build(
+            new StubHttpHandler((_, _) => throw new InvalidOperationException("unexpected")),
+            providers: ["time.now", "backup"],
+            extraProvider: backup);
+
+        (await source.GetCurrentTimeAsync(Zurich, Ct)).Provider.ShouldBe("backup");
+    }
+
+    [Fact]
     public async Task The_first_provider_is_asked_first()
     {
         var backup = new FixedProvider("backup", new DateTime(2026, 12, 3, 21, 14, 23, DateTimeKind.Utc));

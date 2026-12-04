@@ -5,7 +5,7 @@ namespace TimeClock.Infrastructure.Time;
 /// <summary>The sanity checks every provider answer must pass (D-038).</summary>
 internal static class ProviderAnswerChecks
 {
-    // An explicit offset is required: "zzz" accepts only +hh:mm or -hh:mm. A bare local time is
+    // An explicit offset is required: "zzz" requires an explicit numeric offset (+hh:mm, -hh:mm or +hhmm). A bare local time is
     // ambiguous in the repeated October hour (D-017), so it never parses.
     private static readonly string[] OffsetFormats =
     [

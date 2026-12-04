@@ -1,7 +1,5 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Polly.CircuitBreaker;
-using Polly.Timeout;
 using TimeClock.Application.Time;
 
 namespace TimeClock.Infrastructure.Time;
@@ -59,15 +57,11 @@ public sealed partial class FailoverTimeSource : ITimeSource
             $"No time provider gave a valid answer for '{zone.Id}' ({string.Join(", ", _providers.Select(p => p.Name))}).");
     }
 
-    // A provider failure moves on to the next provider. Anything else (a bug, or the caller
-    // cancelling) propagates, so it's never hidden behind a 503.
-    private static bool IsProviderFailure(Exception ex, CancellationToken cancellationToken) => ex switch
-    {
-        HttpRequestException or TimeProviderAnswerException => true,
-        TimeoutRejectedException or BrokenCircuitException => true,
-        OperationCanceledException => !cancellationToken.IsCancellationRequested,
-        _ => false,
-    };
+    // Whatever goes wrong inside a provider (network, a bad answer, a timeout, an open circuit,
+    // the resilience pipeline's own rejections) moves on to the next provider (D-038). Only the
+    // caller's own cancellation propagates, so it's never turned into "time unavailable".
+    private static bool IsProviderFailure(Exception ex, CancellationToken cancellationToken) =>
+        !(ex is OperationCanceledException && cancellationToken.IsCancellationRequested);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Time provider {Provider} answered for {Zone}: {UtcInstant:O}")]
     private partial void LogAnswered(string provider, string zone, DateTime utcInstant);
