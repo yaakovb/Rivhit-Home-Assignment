@@ -52,13 +52,13 @@ To run one category: `dotnet test --filter-trait "Category=Health"`. The categor
 
 ## CI
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request. It first fails if `src/` contains a SQL clock function such as `GETUTCDATE()`. Then it builds with warnings as errors and runs all tests, including the integration tests against a real SQL Server.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request. It builds with warnings as errors and runs all tests, including the integration tests against a real SQL Server.
 
 ## The time rule
 
-Clock times come only from the external time API, through `ITimeSource`, for the company's time zone. The provider is [Time.Now](https://time.now) (no key needed), asked once with one retry within a 4-second budget; if it can't give a valid answer, the clock action is rejected, never stamped with the server clock (D-012, D-013, D-037). The code is ready for a second provider, which is deferred to production; the options are compared in [`documentation/TIME_PROVIDERS.md`](documentation/TIME_PROVIDERS.md). Settings are in the `TimeSource` configuration section (provider list, base URL, timeouts), with working defaults.
+Clock-in and clock-out times come only from the external time API, through `ITimeSource`, for the company's time zone. The provider is [Time.Now](https://time.now) (no key needed), asked once with one retry within a 4-second budget; if it can't give a valid answer, the clock action is rejected, never stamped with the server clock (D-012, D-013, D-037). The code is ready for a second provider, which is deferred to production; the options are compared in [`documentation/TIME_PROVIDERS.md`](documentation/TIME_PROVIDERS.md). Settings are in the `TimeSource` configuration section (provider list, base URL, timeouts), with working defaults.
 
- The server clock is kept out at build time: `DateTime.Now`, `DateTime.UtcNow` and the other server-clock APIs are build errors in every project except the tests (`BannedSymbols.txt`, `Directory.Build.targets`), and CI rejects SQL clock functions outside `tests/`. See [`CLAUDE.md`](CLAUDE.md) and decision D-031 in [`DECISIONS.md`](DECISIONS.md).
+The rule is about the record's time only. Everything else (logs, health, token expiry, audit timestamps) uses the server clock as usual. A clock record's time can only be built from the provider's answer, which the type design and the tests enforce. See [`CLAUDE.md`](CLAUDE.md) and decision D-031 in [`DECISIONS.md`](DECISIONS.md).
 
 ## Repository layout
 

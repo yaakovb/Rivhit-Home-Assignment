@@ -25,8 +25,9 @@ Run from the repo root. Needs the .NET 10 SDK (`global.json`) and Docker running
 ## The time rule (the brief's hard constraint)
 
 - Every clock-in and clock-out time comes **only** from the external time API, through `ITimeSource`, for the company's time zone (`Company.TimeZone`; the first customer uses `Europe/Zurich`).
-- **Never** use `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `TimeProvider.System`, `TimeProvider.GetUtcNow()`, `TimeProvider.GetLocalNow()`, a SQL clock function (`SYSUTCDATETIME()`, `GETUTCDATE()`, `GETDATE()`, `SYSDATETIME()`, `SYSDATETIMEOFFSET()`, `CURRENT_TIMESTAMP`), or the browser's clock for a clock record. There is no fallback to the server clock. If the time provider fails (every configured provider, D-012), the action is rejected.
-- The build enforces this (D-031, added in milestone 1 steps 3 and 7): a banned-API analyzer makes the .NET calls build errors in every project except the tests, and CI fails on a SQL clock function in any `.cs` or `.sql` file outside `tests/`.
+- **Never** use the server clock (`DateTime.UtcNow`, `TimeProvider`, a SQL clock function such as `SYSUTCDATETIME()`), a SQL default, a client-sent time or the browser's clock for a clock-in or clock-out time. There is no fallback to the server clock. If the time provider fails (every configured provider, D-012), the action is rejected.
+- **Everything else may and should use the server clock:** logs, health, token expiry, rate limiting, audit `CreatedAt`. Inject `TimeProvider` so tests can fake it.
+- Enforced by design, not a build-time ban (D-031): a clock record's time can only be built from a `TimeReading`, the record time columns have no SQL default, and tests prove a failing provider writes nothing.
 - Store and send every instant in **UTC**. Convert to the company's time zone only when presenting.
 
 ## Workflow

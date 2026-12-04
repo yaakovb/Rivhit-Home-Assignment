@@ -71,12 +71,12 @@ Proposals with a recommendation. **Nothing is agreed until you decide.** Each ag
 2. No retry: one attempt with a 2 s timeout, then "time unavailable". The employee presses the button again.
 3. Hand-written: a timeout and a try/catch, no circuit breaker.
 
-*Recommendation: option 1.* With one provider, failover can't be the retry any more, so a single dropped packet would reject a clock-in. One retry absorbs that, and the 4 s budget still bounds the wait for an employee standing at the clock. A wrong answer (bad zone, bad offset, garbage) is not retried: it's a provider failure, not a blip. The circuit breaker stops every request paying the timeouts while time.now is down. When a second provider is added, the same pipeline gives "retry once, then fail over" with no code change. The retried answer is at most about 2 s later than the first attempt would have been, which is within the network-delay limitation the research already states. *Cost:* one package. Its internals use the system `TimeProvider` for timeouts, which is not a clock record and not our code, so the analyzer doesn't apply.
+*Recommendation: option 1.* With one provider, failover can't be the retry any more, so a single dropped packet would reject a clock-in. One retry absorbs that, and the 4 s budget still bounds the wait for an employee standing at the clock. A wrong answer (bad zone, bad offset, garbage) is not retried: it's a provider failure, not a blip. The circuit breaker stops every request paying the timeouts while time.now is down. When a second provider is added, the same pipeline gives "retry once, then fail over" with no code change. The retried answer is at most about 2 s later than the first attempt would have been, which is within the network-delay limitation the research already states. *Cost:* one package. Its internals use the system `TimeProvider` for timeouts, which is fine: it isn't a record time (D-031).
 
 **P3. Plausibility and skew between providers (deferred from milestone 0). Decided 2026-12-04: option 1, as recommended.**
 1. Check each answer on its own: it parses, its zone matches, it has an offset, and the offset is the one the IANA rules give for that zone at that instant. No cross-check between providers. Clock-out not after clock-in is rejected in milestone 4 (the database already has `ClockOutUtc > ClockInUtc`).
 2. Also ask both providers on every call and reject if they disagree by more than N seconds. Doubles the calls and latency, and a single provider outage blocks everyone.
-3. Compare against the server clock. Rejected: it reads the server clock, which the time rule bans.
+3. Compare against the server clock. Rejected: it treats the server clock as the reference although the brief distrusts it for records, and needs a tolerance to tune. (The first reason given here, "the time rule bans the server clock", was wrong: Claude correction 1.)
 
 *Recommendation: option 1.* The offset check catches the dangerous case (a provider answering for the wrong zone or with a wrong DST offset) without a second call. Skew between providers is a few hundred milliseconds in practice; the case it can break (a clock-out whose provider is behind the clock-in's) is caught by the database check and handled in milestone 4. *Limitation:* a provider that is wrong by minutes but self-consistent isn't detected. Stated in the decision.
 
@@ -132,14 +132,14 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 - **time.now changes its format, adds a key or shuts down.** With one provider, clocking stops until it's back (P1). *Mitigation:* parsing that fails closed (a failed parse is a provider failure, never a guess), and the failover-ready design: a second provider is a client plus a config entry.
 - **Free-tier rate limits under real load.** *Mitigation:* stated as a production limitation in `DECISIONS.md` and the production chapter (a paid tier or an NTP-backed service of our own); tests never hit the network.
 - **Time.** Two and a half days left for milestones 2–8. *Mitigation:* no database or endpoint work here; the steps are small and mostly tests.
-- **The analyzer and the resilience package.** The package uses the system `TimeProvider` internally; our code never calls it. If the build flags anything, it's decided with you, not silenced.
+- **The resilience package and the server clock.** The package uses the system `TimeProvider` internally for its timeouts. That's fine: it isn't a record time (D-031, revised in this milestone).
 
 ## Done criteria
 
 - [x] Every proposal is decided (all five on 2026-12-04).
 - [x] Each agreed decision, and the rewrites of D-011, D-012, D-013 and D-017, are in `DECISIONS.md` in full format, and you approved them.
 - [x] Every item deferred to milestone 2 is done or re-deferred with a reason.
-- [x] `ITimeSource` returns a UTC instant from time.now and throws "time unavailable" when it fails; the failover path is proven with two stub providers. No server clock anywhere.
+- [x] `ITimeSource` returns a UTC instant from time.now and throws "time unavailable" when it fails; the failover path is proven with two stub providers. The returned time never comes from the server clock.
 - [x] `TimeSourceFailure` and `Dst` tests pass, locally and in CI, without any call to time.now (CI run 47304120717: 55/55).
 - [x] `/health` reports provider state as decided.
 - [x] Each verification above has passed, or is recorded as deferred with a reason.
@@ -154,9 +154,12 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 | Clock-out whose provider time isn't after clock-in (P3) | Milestone 4, Clock in/out API | Decide the response (`409` or retry) on top of the database check |
 | `Dst` for durations: a shift that crosses a DST change has the correct length (the `test` skill's definition) | Milestone 4, Clock in/out API | Milestone 2 covers the provider side (converting answers in the DST hours); durations need shifts |
 | Store the provider id and raw answer with each record | Milestone 3, Domain + data | `ClockInSource` / `ClockOutSource` and the raw answer in `DATA.md` |
-| Every item deferred to milestones 3–8 by plans 00 and 01 | As listed there | Unchanged by this plan |
+| Record time columns have no SQL default (D-031, revised) | Milestone 3, Domain + data | `ClockInUtc` / `ClockOutUtc` get no `HasDefaultValueSql`; an integration test or schema check proves it |
+| A clock record's time is built only from a `TimeReading` (D-031, revised) | Milestone 4, Clock in/out API | No `DateTime` overload on the record; a `TimeSourceFailure` test proves a failing provider returns `503` and writes nothing |
+| Every item deferred to milestones 3–8 by plans 00 and 01 | As listed there, except plan 01's "current time for non-record uses", which is closed (the analyzer is gone) | Unchanged by this plan |
 
 ## Claude corrections
 
 | # | What Claude got wrong | How it was caught and fixed |
 |---|----------------------|-----------------------------|
+| 1 | Claude misread the brief. "Do not use the browser clock or the server's local clock **for the record**" (ASSIGNMENT.md) became a ban on *all* server-clock use. D-031 and the milestone 1 analyzer (`BannedSymbols.txt`, `Directory.Build.targets`), the CI SQL-clock grep, and the time-rule text in `CLAUDE.md`, the rules, the agents, the skills, the README and `DECISIONS.md` were all built on that misreading, and it shaped milestone 2 too (P3 option 3 was rejected as "reads the server clock"; `TimeSourceHealthCheck` has no timestamps). Only clock-in and clock-out record times must come from `ITimeSource`; the server clock is allowed, and expected, everywhere else (logs, health, token expiry, audit `CreatedAt`). | The user caught it before step 9. Claude reviewed everything built on it and proposed three options; the user chose to enforce the rule by design and tests. Removed `BannedSymbols.txt`, the analyzer wiring and package, and the CI SQL-clock search, and fixed the stale comments in `Directory.Build.props`; revised D-031 and fixed D-035, D-036, D-037 and D-038; restated the rule (record times only, the server clock fine elsewhere) in `CLAUDE.md`, the rules, `code-review`, `complete-mvp`, `devil-advocate`, the README, `ARCHITECTURE.md` and `PROJECT.md`; added the milestone 3 and 4 enforcement items to the deferred table. Verified: clean build, all tests pass, and a search finds no remaining claim that the server clock is banned outside records. |

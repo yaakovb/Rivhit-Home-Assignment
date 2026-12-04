@@ -5,19 +5,4 @@
   <PropertyGroup>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
-
-  <!-- The time rule at build time (D-031): server-clock APIs are build error RS0030 in
-       every project except the test projects. Fails closed: a new project anywhere in
-       the repo gets it. Tests build fixed instants and never write a real clock record.
-       RS0030 can't be removed through NoWarn in a project file. An .editorconfig
-       severity or [SuppressMessage] is still possible, so code-review and complete-mvp
-       search for any RS0030 suppression. -->
-  <PropertyGroup Condition="'$(IsTestProject)' != 'true'">
-    <NoWarn>$(NoWarn.Replace('RS0030', ''))</NoWarn>
-    <WarningsAsErrors>$(WarningsAsErrors);RS0030</WarningsAsErrors>
-  </PropertyGroup>
-  <ItemGroup Condition="'$(IsTestProject)' != 'true'">
-    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
-    <AdditionalFiles Include="$(MSBuildThisFileDirectory)BannedSymbols.txt" />
-  </ItemGroup>
 </Project>

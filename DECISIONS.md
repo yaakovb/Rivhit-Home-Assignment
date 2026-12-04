@@ -140,20 +140,20 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Not doing / limitations:** No multi-targeting. Libraries that lag behind .NET 10 would have to be replaced, not worked around.
 - **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep.
 
-## D-031: Enforce the time rule at build time with a banned-API analyzer and a CI SQL check
+## D-031: Enforce the time rule by design and tests, not by banning the server clock
 
-- **Date:** 2026-12-03
-- **Context:** The brief's hard constraint is that clock records never use the server's clock. Until now it was enforced only by the rules and the `code-review` agent. D-027 left code analyzers for the time rule open for milestone 1.
+- **Date:** 2026-12-03, revised 2026-12-04
+- **Context:** The brief: clock-in and clock-out **records** must take their time from an external API, never "the browser clock or the server's local clock for the record". The first version of this decision misread that as a ban on all server-clock use and enforced it with a banned-API analyzer over every non-test project and a CI search for SQL clock functions. The user caught the misreading in milestone 2 (plan 02, Claude correction 1). The server clock is allowed, and expected, for everything that isn't a record time: logs, health, token expiry, audit timestamps.
 - **Options considered:**
-  1. `Microsoft.CodeAnalysis.BannedApiAnalyzers` in every `src/` project with warnings as errors, plus a CI step that fails on SQL clock functions in `src/`.
-  2. The analyzer only.
-  3. No tooling: the rule and `code-review` only.
-- **Decision:** Option 1. `BannedSymbols.txt` bans `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `DateTimeOffset.Now`, `DateTimeOffset.UtcNow`, `TimeProvider.System`, `TimeProvider.GetUtcNow()` and `TimeProvider.GetLocalNow()`. CI fails if `src/` contains `SYSUTCDATETIME`, `GETUTCDATE`, `GETDATE`, `SYSDATETIME`, `SYSDATETIMEOFFSET` or `CURRENT_TIMESTAMP`.
-- **Why:** A build error can't be missed or argued with, unlike a review comment. The analyzer can't see SQL in migrations or `HasDefaultValueSql`, so a simple `grep` covers that gap. The cost is one package, one text file and one CI step.
-- **Consequences:** Any non-test code that needs the current time must go through `ITimeSource` or an explicit, commented `#pragma`. The rule is now checked on every build, locally and in CI. Scope widened at the milestone 1 close (code review): the analyzer applies to every project except the test projects, so a new project anywhere fails closed, and the CI search covers every `.cs` and `.sql` file outside `tests/`. It's wired in `Directory.Build.targets`, so a project file can't remove it with `NoWarn`.
-- **Edge cases:** Test projects aren't covered, because tests build fixed instants and never write a real clock record. A non-record need for the current time (JWT expiry, rate limiting) is decided in the milestone that needs it, as an explicit `#pragma`. Framework code isn't analyzed.
-- **Not doing / limitations:** The analyzer catches direct calls only, not reflection or a time passed in from outside; the review still covers those. The SQL check is a text search, so it can be fooled by unusual formatting, and its case-insensitive whole-word match also flags a C# name such as `GetDate()` (a false positive; rename it). An `.editorconfig` severity or `[SuppressMessage]` can still silence RS0030; the review and `complete-mvp` search for those.
-- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes. Ban `TimeProvider.GetUtcNow` and `GetLocalNow` (done); make the analyzer's scope fail closed (done: every project except tests); treat any RS0030 suppression as a review finding (done); the grep can flag C# names like `GetDate()` (noted under limitations).
+  1. Remove the analyzer and the CI search; enforce the rule where records are made: the record's time can only come from a `TimeReading`, the record time columns have no SQL default, and tests prove it.
+  2. Keep the analyzer, scoped to `TimeClock.Domain` only.
+  3. Keep the analyzer everywhere and allow non-record uses with a commented `#pragma` (the first version).
+- **Decision:** Option 1.
+- **Why:** The rule is about one value, so it's enforced on that value. A record whose time can only be built from a `TimeReading` (the type `ITimeSource` returns) can't be given server time by mistake, and tests prove the failure path. A blanket ban made legitimate code look suspect, and option 2 is partial: the clock-in handler lives in Application, not Domain.
+- **Consequences:** No analyzer package, `BannedSymbols.txt` or CI search. Code outside the record path uses the server clock normally (`TimeProvider` injected, so tests can fake it). Milestone 3 gives the record time columns no SQL default; milestone 4 builds records only from a `TimeReading` and tests that a clock action with a failing `ITimeSource` returns `503` and writes nothing.
+- **Edge cases:** Audit and `CreatedAt` columns may use the server clock or a SQL default; they're never used for payroll. A record's time is never edited from a client-supplied value (corrections are out of scope, D-015).
+- **Not doing / limitations:** Nothing stops a developer from adding a `DateTime` overload to the record later; code review (the time rule in `backend-standards`) and the milestone 4 tests are the guard.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes on the first version (ban `GetUtcNow`/`GetLocalNow`, fail-closed scope, RS0030 suppressions); superseded by the 2026-12-04 revision after the user's correction.
 
 ## D-032: Integration tests run against SQL Server in Testcontainers
 
@@ -203,16 +203,16 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 ## D-035: Shared build settings and central package versions
 
 - **Date:** 2026-12-03
-- **Context:** Six projects need the same target framework, nullable setting, warnings as errors and the time-rule analyzer (D-031), and the same package versions.
+- **Context:** Six projects need the same target framework, nullable setting and warnings as errors, and the same package versions.
 - **Options considered:**
   1. `Directory.Build.props` and `Directory.Packages.props` at the repo root.
   2. Settings and versions repeated in each `.csproj`.
 - **Decision:** Option 1.
-- **Why:** One place to change a setting or a version. No project can quietly drop the analyzer or warnings as errors: they're enforced in `Directory.Build.targets`, which is imported after the project file, so a `.csproj` can't override them (added at the milestone 1 close, after the code review showed a `NoWarn` in a `.csproj` could).
+- **Why:** One place to change a setting or a version. No project can quietly drop warnings as errors: it's enforced in `Directory.Build.targets`, which is imported after the project file, so a `.csproj` can't override them (added at the milestone 1 close, after the code review showed a `NoWarn` in a `.csproj` could).
 - **Consequences:** Project files stay short. Adding a package means adding its version to `Directory.Packages.props`.
-- **Edge cases:** The test projects (names ending in `Tests`) are the only ones exempt from the analyzer. An `.editorconfig` can still lower a diagnostic's severity; the review checks for that.
+- **Edge cases:** The test projects (names ending in `Tests`) get their own settings (`IsTestProject`, `CA1707` off for test names). An `.editorconfig` can still lower a diagnostic's severity; the review checks for that.
 - **Not doing / limitations:** No per-project version overrides unless there's a stated reason.
-- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes. A `.csproj` could override the props, so the enforcement moved to `Directory.Build.targets` (done).
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes. A `.csproj` could override the props, so the enforcement moved to `Directory.Build.targets` (done). 2026-12-04: the time-rule analyzer was removed (D-031 revision).
 
 ## D-036: A frontend rule, and the security rule covering config files
 
@@ -225,7 +225,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Why:** `backend-standards` is about C# (async, EF Core, `ProblemDetails`), so loading it for React files would mostly be noise. The browser-clock ban had no home for frontend files. The new rule is about ten lines and mainly restates the time rule for the browser.
 - **Consequences:** Three scoped rules instead of two. `CLAUDE.md` and `AI_DEVELOPMENT_GUIDE.md` list the new rule.
 - **Edge cases:** The frontend rule covers display too: times are shown in the company's zone (D-018), never the browser's.
-- **Not doing / limitations:** No frontend linting for the time rule; the browser has no analyzer equivalent in this milestone.
+- **Not doing / limitations:** No frontend linting for the time rule; the rule and code review cover it.
 - **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep.
 
 ## D-037: One retry on a transient failure, within a 4-second budget
@@ -238,7 +238,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
   3. Hand-written timeout and try/catch, no circuit breaker.
 - **Decision:** Option 1.
 - **Why:** One retry absorbs a network blip, and the budget still bounds the wait for an employee standing at the clock. The circuit breaker stops every request paying the timeouts during an outage. The package is the standard for `HttpClient`, and with a second provider it gives "retry once, then fail over" with no code change.
-- **Consequences:** One package. Its internals use the system `TimeProvider` for timeouts; that isn't a clock record and isn't our code, so the analyzer (D-031) doesn't apply.
+- **Consequences:** One package. Its internals use the system `TimeProvider` for timeouts, which is fine: that isn't a record time (D-031).
 - **Edge cases:** Transient means a network error, a 5xx, a 429 or a timeout. A wrong answer (D-038) is not retried. The retried answer is at most about 2 s later than the first attempt would have been, within the network-delay limitation below.
 - **Not doing / limitations:** The recorded time is when the provider answered, up to the budget after the button press. No compensation for network latency.
 - **Challenged:** Not challenged yet.
@@ -252,7 +252,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
   2. Also ask a second provider and reject on disagreement.
   3. Compare against the server clock.
 - **Decision:** Option 1.
-- **Why:** The offset check catches the dangerous case (a wrong zone or wrong DST offset) without a second call. Option 2 needs a second provider (D-012) and doubles latency. Option 3 reads the server clock, which the time rule bans.
+- **Why:** The offset check catches the dangerous case (a wrong zone or wrong DST offset) without a second call. Option 2 needs a second provider (D-012) and doubles latency. Option 3 treats the server clock as the reference, though the brief distrusts it for records, and needs a tolerance to tune; it is a reasonable production addition (log a warning on a large drift) but adds nothing to the record's correctness.
 - **Consequences:** Any failed check is a provider failure: the next provider is tried, and with none left the action is rejected (D-013).
 - **Edge cases:** Skew between two answers can make a clock-out's time not later than its clock-in's; the database check `ClockOutUtc > ClockInUtc` rejects it, and milestone 4 decides the response.
 - **Not doing / limitations:** An answer that is wrong by minutes but self-consistent isn't detected.
