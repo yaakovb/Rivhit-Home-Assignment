@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Polly;
 using TimeClock.Application.Time;
 
 namespace TimeClock.Infrastructure.Time;
@@ -48,8 +49,18 @@ public sealed partial class FailoverTimeSource : ITimeSource
             }
             catch (Exception ex) when (IsProviderFailure(ex, cancellationToken))
             {
-                _status.RecordFailure(provider.Name, ex.GetType().Name);
-                LogFailed(ex, provider.Name, zone.Id, ex.GetType().Name);
+                // The innermost type says what really went wrong (a NullReferenceException in
+                // our parsing, not just "a wrong answer"), so /health and the log show it.
+                var reason = ex.GetBaseException().GetType().Name;
+                _status.RecordFailure(provider.Name, reason);
+                if (IsExpectedProviderFailure(ex))
+                {
+                    LogFailed(ex, provider.Name, zone.Id, reason);
+                }
+                else
+                {
+                    LogFailedUnexpectedly(ex, provider.Name, zone.Id, reason);
+                }
             }
         }
 
@@ -63,9 +74,17 @@ public sealed partial class FailoverTimeSource : ITimeSource
     private static bool IsProviderFailure(Exception ex, CancellationToken cancellationToken) =>
         !(ex is OperationCanceledException && cancellationToken.IsCancellationRequested);
 
+    // The shapes an outage or a bad answer takes. Anything else that escaped a provider client
+    // is more likely a bug in our code than an outage, so it's logged at Error, not Warning.
+    private static bool IsExpectedProviderFailure(Exception ex) =>
+        ex is HttpRequestException or TimeProviderAnswerException or ExecutionRejectedException or OperationCanceledException;
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Time provider {Provider} answered for {Zone}: {UtcInstant:O}")]
     private partial void LogAnswered(string provider, string zone, DateTime utcInstant);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Time provider {Provider} failed for {Zone} ({Reason})")]
     private partial void LogFailed(Exception exception, string provider, string zone, string reason);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Time provider {Provider} failed unexpectedly for {Zone} ({Reason}); likely a bug, not an outage")]
+    private partial void LogFailedUnexpectedly(Exception exception, string provider, string zone, string reason);
 }

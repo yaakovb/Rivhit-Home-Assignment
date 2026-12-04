@@ -159,6 +159,50 @@ public sealed class FailoverTimeSourceTests
     }
 
     [Fact]
+    public async Task A_cancellation_the_caller_didnt_ask_for_is_a_provider_failure()
+    {
+        // HttpClient.Timeout (the D-041 slow-body path) cancels without the caller's token.
+        var backup = new FixedProvider("backup", new DateTime(2026, 12, 3, 21, 14, 23, DateTimeKind.Utc));
+        var source = Build(
+            new StubHttpHandler((_, _) => throw new TaskCanceledException("HttpClient.Timeout")),
+            providers: ["time.now", "backup"],
+            extraProvider: backup);
+
+        (await source.GetCurrentTimeAsync(Zurich, Ct)).Provider.ShouldBe("backup");
+    }
+
+    [Fact]
+    public async Task Health_records_the_innermost_cause_of_a_failure()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddTimeSource(new ConfigurationBuilder().Build());
+        var duplicateKey = TimeNowAnswers.Zurich.Replace("\"timezone\":", "\"timezone\":\"Europe/Zurich\",\"timezone\":", StringComparison.Ordinal);
+        services.AddHttpClient<TimeNowClient>().ConfigurePrimaryHttpMessageHandler(() => StubHttpHandler.Json(duplicateKey));
+        var provider = services.BuildServiceProvider();
+
+        await Should.ThrowAsync<TimeSourceUnavailableException>(() => provider.GetRequiredService<ITimeSource>().GetCurrentTimeAsync(Zurich, Ct));
+
+        provider.GetRequiredService<TimeProviderStatus>().Failing()["time.now"].ShouldBe(nameof(ArgumentException));
+    }
+
+    [Theory]
+    [InlineData("https://time.now/developer")] // no trailing slash: "developer" would be dropped
+    [InlineData("/developer/")] // not absolute
+    public void A_bad_base_url_is_rejected_by_the_options_check(string baseUrl)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddTimeSource(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["TimeSource:TimeNowBaseUrl"] = baseUrl,
+        }).Build());
+
+        Should.Throw<Exception>(() =>
+            services.BuildServiceProvider().GetRequiredService<Microsoft.Extensions.Options.IOptions<TimeSourceOptions>>().Value);
+    }
+
+    [Fact]
     public async Task The_first_provider_is_asked_first()
     {
         var backup = new FixedProvider("backup", new DateTime(2026, 12, 3, 21, 14, 23, DateTimeKind.Utc));

@@ -12,7 +12,14 @@ public interface ITimeProviderClient
     string Name { get; }
 
     /// <summary>Asks the provider for the current time in <paramref name="zone"/>.</summary>
-    /// <exception cref="HttpRequestException">The call failed (network error or error status).</exception>
-    /// <exception cref="TimeProviderAnswerException">The answer failed the sanity checks (D-038).</exception>
+    /// <remarks>
+    /// Any exception other than the caller's own cancellation is treated as a provider failure,
+    /// and the next provider is tried (D-038). The usual ones are <see cref="HttpRequestException"/>
+    /// (network error or error status), <see cref="TimeProviderAnswerException"/> (the answer
+    /// failed a sanity check, or couldn't be read), the resilience pipeline's timeouts and open
+    /// circuit, and a <see cref="TaskCanceledException"/> from <c>HttpClient.Timeout</c> (D-041).
+    /// Wrap a bad answer in <see cref="TimeProviderAnswerException"/>; anything else is logged as
+    /// a likely bug.
+    /// </remarks>
     Task<TimeReading> GetCurrentTimeAsync(TimeZoneInfo zone, CancellationToken cancellationToken);
 }
