@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TimeClock.Application.Tenancy;
 using TimeClock.Infrastructure.Persistence;
 using TimeClock.Infrastructure.Time;
 
@@ -25,6 +26,8 @@ public static class DependencyInjection
                 $"'dotnet user-secrets set ConnectionStrings:{ConnectionStringName} \"...\"' " +
                 $"or the ConnectionStrings__{ConnectionStringName} environment variable.");
 
+        services.AddScoped<TenantContext>();
+        services.AddScoped<ITenantContext>(sp => sp.GetRequiredService<TenantContext>());
         services.AddDbContext<TimeClockDbContext>(options =>
             options.UseSqlServer(connectionString));
 
