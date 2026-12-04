@@ -1,4 +1,4 @@
-using TimeClock.Application.Time;
+using TimeClock.Domain;
 
 namespace TimeClock.UnitTests.Time;
 

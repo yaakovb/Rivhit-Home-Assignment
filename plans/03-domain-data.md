@@ -2,7 +2,7 @@
 
 - **Milestone:** 3, "Domain + data" (`documentation/PROJECT.md`: tenants, employees, shifts, audit log; migrations; tenant isolation)
 - **Branch:** `milestone-3`, from `main` after milestone 2 was merged (`b2e92b3`)
-- **Status:** P1–P8 decided (2026-12-04); steps 0–1 done; step 2 next
+- **Status:** P1–P8 decided (2026-12-04); steps 0–2 done; step 3 next
 - **Date:** 2026-12-04
 
 ## Goal
@@ -131,7 +131,7 @@ Performance tests are out of scope (D-001).
 |---|-----------------|-----|-----------------|
 | 0 | Every agreed decision and the D-019 rewrite are in full format | **Agent test:** each entry has the skill's nine fields. **Manual review:** you approve the entries | Decisions are yours **Result (2026-12-04): passed.** `/decision-document` wrote D-042 to D-049 (P1–P8) and rewrote D-019 in full (its brief entry removed); a script checked all nine fields. The consistency check found three contradictions (D-017 twice, `security-standards`), fixed with your approval. You corrected P2's deferral to "after the MVP", not milestone 7 |
 | 1 | Each carry-over item is fixed | **Unit tests:** a bad base URL stops startup; a non-caller cancellation is a provider failure. **Agent review:** the doc and log changes | Each is a small, testable behaviour **Result (2026-12-04): passed.** `PooledConnectionLifetime` (2 min) on the time.now handler; `TimeNowBaseUrl` must be absolute and end with `/` (2 tests); a failure's innermost type is recorded for `/health` and the log (test: a duplicate key shows `ArgumentException`), and a failure that isn't an outage shape logs at Error; a non-caller `TaskCanceledException` fails over (test); `ITimeProviderClient` docs; D-037's hanging-outage arithmetic (about 6 actions, relies on 0.5) with a code comment; plan 02's header. Build clean, full suite 64/64 |
-| 2 | The entities refuse invalid state | **Unit tests** on each invariant | Pure logic, no database needed |
+| 2 | The entities refuse invalid state | **Unit tests** on each invariant | Pure logic, no database needed **Result (2026-12-04): passed.** `Company`, `Employee`, `Shift` and `ShiftAuditEntry` in Domain, with `ITenantOwned` (the `CompanyId` the filters use). 15 unit tests: an unknown zone and a non-UTC time are refused, the zone has no public setter (D-046), the email is stored lower-case, a shift can't close twice or before its clock-in, an audit entry needs an after state. `TimeZones` moved from Application to Domain so a company validates its own zone. Full unit suite 79/79 |
 | 3 | The model matches `DATA.md` | **Agent review** of the generated migration against `DATA.md`'s constraint table; the build is clean | The migration is the readable form of the model |
 | 4 | The schema is created the way P3 says | **Integration tests** run on the migrated database; **agent test:** a fresh local database, the API started, `/health` returns `Healthy` | Proves the reviewer's path works end to end |
 | 5 | The database enforces the invariants, and tenants can't see or change each other's data | **Integration tests** against a real SQL Server (Testcontainers), `Schema` and `TenantIsolation` | Constraints and filters only exist in a real SQL Server; an in-memory provider would prove nothing |

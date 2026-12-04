@@ -1,6 +1,6 @@
-namespace TimeClock.Application.Time;
+namespace TimeClock.Domain;
 
-/// <summary>Validation and rules for the IANA zones companies use (D-011).</summary>
+/// <summary>Validation for the IANA zones companies use (D-011). In Domain, so a company can check its own zone.</summary>
 public static class TimeZones
 {
     /// <summary>
