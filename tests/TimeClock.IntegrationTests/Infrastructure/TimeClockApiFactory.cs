@@ -9,14 +9,16 @@ namespace TimeClock.IntegrationTests.Infrastructure;
 /// <summary>
 /// Hosts the real API in memory with the given connection string. <paramref name="configureServices"/>
 /// replaces services for a test, such as time.now's HTTP handler (tests never call it, D-040).
+/// <paramref name="environment"/> is <c>Testing</c> unless a test checks another environment's behaviour.
 /// </summary>
-public sealed class TimeClockApiFactory(string connectionString, Action<IServiceCollection>? configureServices = null)
+public sealed class TimeClockApiFactory(
+    string connectionString, Action<IServiceCollection>? configureServices = null, string environment = "Testing")
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // Not "Development", so the developer's user-secrets never leak into a test run.
-        builder.UseEnvironment("Testing");
+        builder.UseEnvironment(environment);
 
         // UseSetting is applied before Program reads the configuration.
         builder.UseSetting(

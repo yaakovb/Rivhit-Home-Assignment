@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication;
+using TimeClock.Api.Auth;
 using TimeClock.Api.Health;
+using TimeClock.Api.Shifts;
 using TimeClock.Application.Time;
 using TimeClock.Infrastructure;
 using TimeClock.Infrastructure.Persistence;
@@ -14,6 +17,23 @@ builder.Services.AddHealthChecks()
     .AddDbContextCheck<TimeClockDbContext>("database")
     .AddCheck<TimeSourceHealthCheck>("time-source");
 
+builder.Services.AddProblemDetails();
+
+// Login arrives in milestone 5. Until then the stand-in headers name the caller, and only in
+// Development and Testing (D-050); anywhere else nobody is authenticated.
+if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Services.AddAuthentication(StandInAuthenticationHandler.SchemeName)
+        .AddScheme<AuthenticationSchemeOptions, StandInAuthenticationHandler>(StandInAuthenticationHandler.SchemeName, null);
+}
+else
+{
+    builder.Services.AddAuthentication(NoLoginYetAuthenticationHandler.SchemeName)
+        .AddScheme<AuthenticationSchemeOptions, NoLoginYetAuthenticationHandler>(NoLoginYetAuthenticationHandler.SchemeName, null);
+}
+
+builder.Services.AddAuthorization();
+
 var app = builder.Build();
 
 // The app applies its migrations at startup, in every environment (D-044). If the database
@@ -27,6 +47,13 @@ using (var scope = app.Services.CreateScope())
 // stops the app at startup instead of failing the first clock action.
 app.Services.GetRequiredService<ITimeSource>();
 
+// Empty 401 and 403 responses from the auth middleware get a ProblemDetails body too.
+app.UseStatusCodePages();
+app.UseAuthentication();
+app.UseTenantFromCaller();
+app.UseAuthorization();
+
 app.MapHealthChecks("/health");
+app.MapShiftEndpoints();
 
 app.Run();

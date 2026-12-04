@@ -474,18 +474,18 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Not doing / limitations:** Merging data across databases or generating ids offline would need GUIDs.
 - **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Two saves for a new shift and its audit entry (see D-019).
 
-## D-050: Until login exists, a test-only header names the caller
+## D-050: Until login exists, test-only headers name the caller
 
 - **Date:** 2026-12-04
 - **Context:** The clock endpoints need to know which employee is calling, and login only arrives in milestone 5.
 - **Options considered:**
-  1. A stand-in authentication scheme, registered only in Development and Testing: an `X-Employee-Id` header names the employee, and the scheme sets `ITenantContext` and `ICurrentEmployee`.
+  1. A stand-in authentication scheme, registered only in Development and Testing: the `X-Company-Id` and `X-Employee-Id` headers become the caller's `company_id` and `employee_id` claims, the same two a token will carry, and a middleware sets `ITenantContext` from the company claim.
   2. Swap milestones 4 and 5, building login first.
   3. Build milestones 4 and 5 together.
-- **Decision:** Option 1.
+- **Decision:** Option 1. (First written with one `X-Employee-Id` header; finding that employee's company would need `IgnoreQueryFilters()`, which the backend standards forbid, so the company is named too: plan 04, correction 3.)
 - **Why:** The clock logic, its races and its failure modes are the graded core, and this gets them built and tested first. The endpoints already require an authenticated caller, so milestone 5 only swaps the scheme for JWT.
-- **Consequences:** The `/api/shifts` group requires an authenticated caller (D-033). Tests and local runs send the header.
-- **Edge cases:** An unknown or other-company employee id gets `401`. In Production the scheme isn't registered at all, and a test proves the header is ignored there.
+- **Consequences:** The `/api/shifts` group requires an authenticated caller (D-033). Tests and local runs send both headers. The endpoints read the employee from the claims, so milestone 5 replaces only the scheme.
+- **Edge cases:** Missing, malformed or non-positive ids get `401`, and so does an employee id that isn't in the named company (the shift service finds no such employee through the tenant filter). Outside Development and Testing the scheme isn't registered: a placeholder scheme authenticates nobody, so every shift request gets `401`, and a test proves the headers are ignored in Production.
 - **Not doing / limitations:** A header that names any employee would be a hole in production; that's why it's never registered there, and milestone 5 removes it.
 - **Challenged:** Not challenged yet.
 
