@@ -1,4 +1,5 @@
 using TimeClock.Api.Health;
+using TimeClock.Application.Time;
 using TimeClock.Infrastructure;
 using TimeClock.Infrastructure.Persistence;
 
@@ -13,6 +14,10 @@ builder.Services.AddHealthChecks()
     .AddCheck<TimeSourceHealthCheck>("time-source");
 
 var app = builder.Build();
+
+// Build the time source now, so a provider named in TimeSource:Providers but not registered
+// stops the app at startup instead of failing the first clock action.
+app.Services.GetRequiredService<ITimeSource>();
 
 app.MapHealthChecks("/health");
 

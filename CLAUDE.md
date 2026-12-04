@@ -27,7 +27,7 @@ Run from the repo root. Needs the .NET 10 SDK (`global.json`) and Docker running
 - Every clock-in and clock-out time comes **only** from the external time API, through `ITimeSource`, for the company's time zone (`Company.TimeZone`; the first customer uses `Europe/Zurich`).
 - **Never** use the server clock (`DateTime.UtcNow`, `TimeProvider`, a SQL clock function such as `SYSUTCDATETIME()`), a SQL default, a client-sent time or the browser's clock for a clock-in or clock-out time. There is no fallback to the server clock. If the time provider fails (every configured provider, D-012), the action is rejected.
 - **Everything else may and should use the server clock:** logs, health, token expiry, rate limiting, audit `CreatedAt`. Inject `TimeProvider` so tests can fake it.
-- Enforced by design, not a build-time ban (D-031): a clock record's time can only be built from a `TimeReading`, the record time columns have no SQL default, and tests prove a failing provider writes nothing.
+- Enforced by design and tests, not a build-time ban (D-031). In place now: only Infrastructure and the tests can create a `TimeReading` (its constructor is `internal`). Still to build: milestone 3 gives the record time columns no SQL default; milestone 4 builds a record's time only from a `TimeReading` and tests that the stored time equals the reading and that a failing provider writes nothing.
 - Store and send every instant in **UTC**. Convert to the company's time zone only when presenting.
 
 ## Workflow

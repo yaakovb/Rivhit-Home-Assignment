@@ -8,6 +8,8 @@ namespace TimeClock.Infrastructure.Time;
 
 public static class TimeSourceServiceCollectionExtensions
 {
+    private static readonly TimeSpan BreakerSamplingDuration = TimeSpan.FromSeconds(30);
+
     /// <summary>
     /// Registers <see cref="ITimeSource"/> over the configured providers, each behind the
     /// D-037 pipeline: one retry on a transient failure, a per-attempt and a total timeout, and
@@ -25,7 +27,12 @@ public static class TimeSourceServiceCollectionExtensions
                 }
             })
             .Validate(o => o.Providers.Distinct(StringComparer.Ordinal).Count() == o.Providers.Count, "TimeSource:Providers names a provider twice.")
-            .Validate(o => o.AttemptTimeout > TimeSpan.Zero && o.TotalTimeout >= o.AttemptTimeout, "TimeSource timeouts are invalid.")
+            // The resilience package's own rules, checked at startup instead of on the first call.
+            .Validate(
+                o => o.AttemptTimeout > TimeSpan.Zero
+                    && o.TotalTimeout > o.AttemptTimeout
+                    && o.AttemptTimeout * 2 <= BreakerSamplingDuration,
+                "TimeSource timeouts are invalid: TotalTimeout must exceed AttemptTimeout, and AttemptTimeout must be at most 15 s.")
             .ValidateOnStart();
 
         services.AddHttpClient<TimeNowClient>((sp, client) =>
@@ -51,10 +58,12 @@ public static class TimeSourceServiceCollectionExtensions
         resilience.Retry.BackoffType = Polly.DelayBackoffType.Constant;
         resilience.Retry.UseJitter = false;
 
-        // Low traffic must still open the circuit: three calls, half of them failing.
-        resilience.CircuitBreaker.MinimumThroughput = 3;
+        // Ten attempts (retries count), half of them failing, open the circuit. With one
+        // provider an open circuit means "503 for everyone", so two network blips in 30 s
+        // mustn't open it (D-037).
+        resilience.CircuitBreaker.MinimumThroughput = 10;
         resilience.CircuitBreaker.FailureRatio = 0.5;
-        resilience.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(30);
+        resilience.CircuitBreaker.SamplingDuration = BreakerSamplingDuration;
         resilience.CircuitBreaker.BreakDuration = options.BreakDuration;
     }
 }

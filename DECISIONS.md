@@ -63,7 +63,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Every time request carries the company's zone. An unknown IANA name is rejected as a caller error before any network call, so it can't be mistaken for a provider outage. Tests cover `Europe/London` as well as `Europe/Zurich`.
 - **Edge cases:** Changing a company's zone after shifts exist would change how old shifts are displayed; it must be blocked or snapshotted when the company entity is built (milestone 3, D-017's challenge). Zone rules change over time; .NET's time zone data is updated with the runtime.
 - **Not doing / limitations:** No zone per site or per employee. A company with sites in several zones is a production-chapter item (D-018).
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 2 close: keep with notes. Accept only canonical IANA ids when a company is created (milestone 3).
 
 ## D-012: One external time provider (time.now), failover-ready
 
@@ -79,7 +79,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** When time.now is down, every clock action is rejected (D-013) until it's back. The failover path is still built and tested, with two stub providers. The README credits time.now, as its terms require.
 - **Edge cases:** A wrong answer (bad zone, bad offset, garbage) counts as a provider failure, like an outage (D-038). A 429 counts as a transient failure (D-037).
 - **Not doing / limitations:** No second provider in the assignment. Production needs one with clear terms and an SLA (production chapter; candidates in `TIME_PROVIDERS.md`). time.now states no SLA, no rate limit and no legal entity.
-- **Challenged:** Not challenged yet. Claude pointed out that timeapi.io needs no card; the user kept one provider.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 2 close: keep with notes. A single free provider is the weakest point; the production chapter must state it.
 
 ## D-013: Reject the clock action when no time is available
 
@@ -94,7 +94,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** With one provider (D-012), a time.now outage stops clocking. The UI tells the user to try again. `/health` shows `Degraded` while it lasts (D-039).
 - **Edge cases:** A slow provider is cut off by the time budget (D-037) and counts as unavailable. A failure in the middle of a clock-out leaves the shift open, which the forgotten-clock-out flag (D-014) surfaces if it isn't retried.
 - **Not doing / limitations:** No offline mode and no manual time entry; admin corrections are out of scope (D-015).
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 2 close: keep.
 
 ## D-017: Every instant is UTC; local time is derived when presenting
 
@@ -109,7 +109,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** The provider client accepts only answers with an explicit offset or UTC field, never a bare local time. The raw answer is kept for the audit (stored with the record in milestone 3), without time.now's `client_ip` field.
 - **Edge cases:** The repeated October hour: 02:30+02:00 and 02:30+01:00 are different instants, and tests prove both convert correctly (milestone 2, `Dst`). Reading from the database must set `DateTimeKind.Utc` (milestone 3).
 - **Not doing / limitations:** No offset stored. A company zone change must be blocked or snapshotted (milestone 3).
-- **Challenged:** 2026-12-03, devil's advocate, keep with notes: use a provider answer with an offset (the repeated October hour is ambiguous), set `Kind=Utc` on read, block or snapshot company zone changes, log the provider's raw answer.
+- **Challenged:** 2026-12-03, devil's advocate, keep with notes: use a provider answer with an offset (the repeated October hour is ambiguous), set `Kind=Utc` on read, block or snapshot company zone changes, log the provider's raw answer. 2026-12-04, code-review (Opus) at the milestone 2 close: keep. The DST tests cover the repeated and skipped hours in two zones.
 
 ## D-020: The required test categories stay in the `test` skill for now
 
@@ -150,10 +150,10 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
   3. Keep the analyzer everywhere and allow non-record uses with a commented `#pragma` (the first version).
 - **Decision:** Option 1.
 - **Why:** The rule is about one value, so it's enforced on that value. A record whose time can only be built from a `TimeReading` (the type `ITimeSource` returns) can't be given server time by mistake, and tests prove the failure path. A blanket ban made legitimate code look suspect, and option 2 is partial: the clock-in handler lives in Application, not Domain.
-- **Consequences:** No analyzer package, `BannedSymbols.txt` or CI search. Code outside the record path uses the server clock normally (`TimeProvider` injected, so tests can fake it). Milestone 3 gives the record time columns no SQL default; milestone 4 builds records only from a `TimeReading` and tests that a clock action with a failing `ITimeSource` returns `503` and writes nothing.
+- **Consequences:** No analyzer package, `BannedSymbols.txt` or CI search. Code outside the record path uses the server clock normally (`TimeProvider` injected, so tests can fake it). Milestone 3 gives the record time columns no SQL default; milestone 4 builds records only from a `TimeReading` and tests that a clock action with a failing `ITimeSource` returns `503` and writes nothing, and that a stored record time equals the fake reading's instant exactly. `TimeReading`'s constructor is `internal` (visible to Infrastructure and the tests only), so Api and Application code can't build a reading from the server clock; a planted `new TimeReading(DateTime.UtcNow, …)` in the Api fails to compile.
 - **Edge cases:** Audit and `CreatedAt` columns may use the server clock or a SQL default; they're never used for payroll. A record's time is never edited from a client-supplied value (corrections are out of scope, D-015).
 - **Not doing / limitations:** Nothing stops a developer from adding a `DateTime` overload to the record later; code review (the time rule in `backend-standards`) and the milestone 4 tests are the guard.
-- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes on the first version (ban `GetUtcNow`/`GetLocalNow`, fail-closed scope, RS0030 suppressions); superseded by the 2026-12-04 revision after the user's correction.
+- **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes on the first version (ban `GetUtcNow`/`GetLocalNow`, fail-closed scope, RS0030 suppressions); superseded by the 2026-12-04 revision after the user's correction. 2026-12-04, code-review (Opus) at the milestone 2 close: keep the direction; the `TimeReading` constructor was made internal, and a milestone 4 test checks the stored instant equals the reading.
 
 ## D-032: Integration tests run against SQL Server in Testcontainers
 
@@ -239,9 +239,9 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Decision:** Option 1.
 - **Why:** One retry absorbs a network blip, and the budget still bounds the wait for an employee standing at the clock. The circuit breaker stops every request paying the timeouts during an outage. The package is the standard for `HttpClient`, and with a second provider it gives "retry once, then fail over" with no code change.
 - **Consequences:** One package. Its internals use the system `TimeProvider` for timeouts, which is fine: that isn't a record time (D-031).
-- **Edge cases:** Transient means a network error, a 5xx, a 429 or a timeout. A wrong answer (D-038) is not retried. The retried answer is at most about 2 s later than the first attempt would have been, within the network-delay limitation below.
-- **Not doing / limitations:** The recorded time is when the provider answered, up to the budget after the button press. No compensation for network latency.
-- **Challenged:** Not challenged yet.
+- **Edge cases:** Transient means a network error, a 5xx, a 429 or a timeout. A wrong answer (D-038) is not retried. Retries count toward the circuit breaker, so it needs 10 attempts in 30 s, half of them failing, before it opens: with one provider an open circuit means a `503` for everyone, so two network blips must not open it. The cost is that a full outage is detected after about 5 clock actions instead of 2. The options are checked at startup against the package's own rules (total timeout above the attempt timeout, attempt timeout at most 15 s). The retried answer is at most about 2 s later than the first attempt would have been, within the network-delay limitation below.
+- **Not doing / limitations:** The recorded time is when the provider answered, up to the budget after the button press. No compensation for network latency. The time limit doesn't cover a slow response body (D-041).
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 2 close: keep with changes. Less sensitive breaker with one provider and a stricter options check (done); the slow-body gap is accepted in D-041.
 
 ## D-038: Each provider answer is checked on its own
 
@@ -255,15 +255,15 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Why:** The offset check catches the dangerous case (a wrong zone or wrong DST offset) without a second call. Option 2 needs a second provider (D-012) and doubles latency. Option 3 treats the server clock as the reference, though the brief distrusts it for records, and needs a tolerance to tune; it is a reasonable production addition (log a warning on a large drift) but adds nothing to the record's correctness.
 - **Consequences:** Any failed check is a provider failure: the next provider is tried, and with none left the action is rejected (D-013).
 - **Edge cases:** Skew between two answers can make a clock-out's time not later than its clock-in's; the database check `ClockOutUtc > ClockInUtc` rejects it, and milestone 4 decides the response.
-- **Not doing / limitations:** An answer that is wrong by minutes but self-consistent isn't detected.
-- **Challenged:** Not challenged yet.
+- **Not doing / limitations:** An answer that is wrong by minutes but self-consistent isn't detected. The offset check uses the server's own time-zone data: if a country changes its DST rules at short notice and the provider updates before our runtime does, every clock action in that zone is rejected until the runtime is updated.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 2 close: keep with notes. A server-clock skew warning is now possible (not a record time); the check relies on the server's own time-zone data (added under limitations).
 
 ## D-039: `/health` reports a time-provider outage as `Degraded`
 
 - **Date:** 2026-12-04
 - **Context:** Milestone 1 deferred a time-provider check in `/health`. The question is what a provider outage means for the API's health.
 - **Options considered:**
-  1. `Degraded` (HTTP 200), from the circuit-breaker state and the last call's result, without calling the provider on each probe.
+  1. `Degraded` (HTTP 200), from the last call's result (an open circuit shows as a failed call), without calling the provider on each probe.
   2. `Unhealthy` (503) when no provider answers.
   3. A live provider call on every probe.
 - **Decision:** Option 1. The database stays the only cause of `Unhealthy`.
@@ -271,7 +271,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** `/health` shows provider state only after at least one call; before any call it reports the provider as unknown but healthy.
 - **Edge cases:** The circuit breaker's open state reports `Degraded` until a call succeeds again.
 - **Not doing / limitations:** No separate readiness and liveness endpoints.
-- **Challenged:** Not challenged yet.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 2 close: keep. Wording fixed: an open circuit shows as a failed call.
 
 ## D-040: Tests never call the time provider
 
@@ -287,4 +287,18 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** The tests run the real parsing and resilience pipeline against fixed answers, including edited copies for the failure and DST cases.
 - **Edge cases:** The recorded answers come from the research (`TIME_PROVIDERS.md`) and the live spot-checks of 2026-12-03.
 - **Not doing / limitations:** Nothing in the test suite notices if time.now changes its format. In production, strict parsing turns that into a provider failure (`503` on clocking, `Degraded` on `/health`), never a wrong time.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 2 close: keep. An opt-in live test outside CI stays optional.
+
+## D-041: The time limit doesn't cover a slow response body
+
+- **Date:** 2026-12-04
+- **Context:** The milestone 2 review found that the D-037 limits (2 s per attempt, 4 s in total) cover the request up to the response headers. `HttpClient` reads the body after the resilience handler returns, so only `HttpClient.Timeout` (default 100 s) bounds it.
+- **Options considered:**
+  1. Accept it as a known limitation.
+  2. Set `HttpClient.Timeout` just above the total limit, or wrap the whole call in a linked cancellation with the total limit, and add a stalled-body test.
+- **Decision:** Option 1, the user's choice.
+- **Why:** It needs a provider that sends its headers quickly and then stalls the body of a response under 1 KB. That's an esoteric failure, unlikely from a CDN-fronted JSON API, and not worth the time before the deadline.
+- **Consequences:** In that case a clock action can wait up to 100 s before it fails, and the failure isn't counted by the retry or the circuit breaker.
+- **Edge cases:** A provider that never sends headers is still bounded by the 4 s limit (tested).
+- **Not doing / limitations:** Option 2 is a production-chapter item: a one-line fix plus a test.
 - **Challenged:** Not challenged yet.

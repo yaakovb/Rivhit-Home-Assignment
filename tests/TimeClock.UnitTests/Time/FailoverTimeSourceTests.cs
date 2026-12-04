@@ -118,10 +118,13 @@ public sealed class FailoverTimeSourceTests
         var handler = StubHttpHandler.Status(HttpStatusCode.InternalServerError);
         var source = Build(handler);
 
-        await Should.ThrowAsync<TimeSourceUnavailableException>(() => source.GetCurrentTimeAsync(Zurich, Ct));
-        await Should.ThrowAsync<TimeSourceUnavailableException>(() => source.GetCurrentTimeAsync(Zurich, Ct));
+        for (var i = 0; i < 5; i++)
+        {
+            await Should.ThrowAsync<TimeSourceUnavailableException>(() => source.GetCurrentTimeAsync(Zurich, Ct));
+        }
+
         var callsWhenOpen = handler.Requests.Count;
-        callsWhenOpen.ShouldBe(3); // 2 for the first call (one retry), 1 for the second, then the circuit opened
+        callsWhenOpen.ShouldBe(10); // 5 calls with one retry each reach the 10-attempt minimum; the circuit opens
 
         await Should.ThrowAsync<TimeSourceUnavailableException>(() => source.GetCurrentTimeAsync(Zurich, Ct));
 
@@ -154,10 +157,27 @@ public sealed class FailoverTimeSourceTests
     }
 
     [Fact]
-    public void A_configured_provider_that_isnt_registered_fails_at_startup()
+    public void A_configured_provider_that_isnt_registered_fails_when_the_time_source_is_built()
     {
         Should.Throw<InvalidOperationException>(() =>
             Build(StubHttpHandler.Json(TimeNowAnswers.Zurich), providers: ["time.now", "nowhere"]));
+    }
+
+    [Theory]
+    [InlineData("00:00:02", "00:00:02")] // the total must exceed one attempt
+    [InlineData("00:00:16", "00:00:40")] // an attempt over 15 s breaks the breaker's 30 s sampling rule
+    public void Invalid_timeouts_are_rejected_by_the_options_check(string attempt, string total)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddTimeSource(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["TimeSource:AttemptTimeout"] = attempt,
+            ["TimeSource:TotalTimeout"] = total,
+        }).Build());
+
+        Should.Throw<Microsoft.Extensions.Options.OptionsValidationException>(() =>
+            services.BuildServiceProvider().GetRequiredService<Microsoft.Extensions.Options.IOptions<TimeSourceOptions>>().Value);
     }
 
     [Fact]
