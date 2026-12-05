@@ -40,5 +40,5 @@ Conventions for all ASP.NET Core and SQL Server code. If a task would break one 
 
 ## Logging
 
-- Structured logs (Serilog, D-073), including the tenant id and a correlation id: inject `ILogger<T>` and log with message templates (`[LoggerMessage]`), never string interpolation. The request's `CompanyId`, `EmployeeId` and `CorrelationId` are added by the log context; don't add them by hand.
+- Structured logs (Serilog, D-073), including the tenant id and a correlation id: inject `ILogger<T>` and log with message templates (`[LoggerMessage]`), never string interpolation. The request's `CompanyId`, `EmployeeId` and `CorrelationId` are added to every event by an enricher (`CallerEnricher`); don't add them by hand.
 - No personal data or tokens in logs (see `security-standards`).

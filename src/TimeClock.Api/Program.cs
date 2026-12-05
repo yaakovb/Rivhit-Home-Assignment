@@ -26,17 +26,19 @@ try
     var builder = WebApplication.CreateBuilder(args);
 
     // Structured logging with Serilog (D-073): compact JSON on the console, levels from the "Serilog"
-    // configuration section, every event enriched from the log context (the caller and the
-    // correlation id, below). Sinks registered in DI are added too, which is how tests read the events.
+    // configuration section, and every event written during a request enriched with the caller and
+    // the correlation id. Sinks registered in DI are added too, which is how tests read the events.
     // The host gets its own logger; the static one above is only for failures before it exists.
     builder.Services.AddSerilog(
         (services, logger) => logger
             .ReadFrom.Configuration(builder.Configuration)
             .ReadFrom.Services(services)
             .Enrich.FromLogContext()
+            .Enrich.With(new CallerEnricher(services.GetRequiredService<IHttpContextAccessor>()))
             .WriteTo.Console(new RenderedCompactJsonFormatter()),
         preserveStaticLogger: true);
 
+    builder.Services.AddHttpContextAccessor();
     builder.Services.AddInfrastructure(builder.Configuration);
 
     // /health: the database is the only cause of Unhealthy (503). A time-provider outage is
@@ -127,7 +129,6 @@ try
     app.UseCors();
     app.UseAuthentication();
     app.UseTenantFromCaller();
-    app.UseCallerLogContext();
     app.UseAuthorization();
 
     // After authorization, so a caller without a token is a 401, and the clock limit knows the employee.
