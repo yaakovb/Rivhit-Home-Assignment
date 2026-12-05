@@ -878,3 +878,75 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Edge cases:** A shift shorter than a second shows `0`. A month of many shifts can total a few seconds below the exact sum of its instants.
 - **Not doing / limitations:** No rounding rules for pay (to the minute, to the quarter hour): those belong to a payroll export, not the time clock.
 - **Challenged:** 2026-12-06, keep. 2026-12-06 re-run, keep.
+
+## D-076: The production chapter is its own file, `documentation/PRODUCTION.md`
+
+- **Date:** 2026-12-06
+- **Context:** The brief asks for a short production chapter: what is still missing for paying customers, and what of it already exists in the code. Plans 00 to 07 deferred many items to it.
+- **Options considered:**
+  1. A new `documentation/PRODUCTION.md`, linked from the top of the README.
+  2. A section at the end of the README.
+  3. A section in `DECISIONS.md`.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** The README stays a run guide, the chapter is one link to point to in the interview, and it can be grouped (security, data, operations, product) without crowding other docs.
+- **Consequences:** Two parts: what's missing, each with why it matters for paying customers, and what exists, each with the file or decision to look at. Every item the plans deferred to it is cross-checked in milestone 8, step 2.
+- **Edge cases:** An item that is half built (for example a failover-ready time source with one provider) appears in both parts, saying which half is which.
+- **Not doing / limitations:** No estimates or a roadmap order; the chapter states what is missing and why, not when.
+- **Challenged:** Not challenged yet. Proposed in the milestone 8 plan (P1) and approved by the user.
+
+## D-077: The process decisions are rewritten in full, keeping their ids
+
+- **Date:** 2026-12-06
+- **Context:** D-002 to D-010 and D-021 to D-029 were recorded briefly in milestone 0, with the promise that milestone 8 rewrites them in the full format (D-026). The brief asks DECISIONS.md for alternatives, edge cases, what we chose not to do and known limitations.
+- **Options considered:**
+  1. Rewrite each in the full format, keeping its id, and remove the "Recorded briefly" section.
+  2. Merge related ones into fewer full entries, leaving the old ids as one-line pointers.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** It keeps the promise of D-026, meets `complete-mvp` check 6 (no brief entries), and every id that plans and docs cite still leads to its decision.
+- **Consequences:** 18 short full entries, each saying what the process really did, including where a later decision changed it (for example D-026 dropping the devil's advocate step from D-005).
+- **Edge cases:** A decision later replaced keeps its entry and points to the one that replaced it.
+- **Not doing / limitations:** No new process decisions are made by the rewrite; it records what was decided and practised.
+- **Challenged:** Not challenged yet. Proposed in the milestone 8 plan (P2) and approved by the user.
+
+## D-078: The notes on working with Claude Code are one page, `documentation/CLAUDE_CODE_NOTES.md`
+
+- **Date:** 2026-12-06
+- **Context:** The brief asks for the Claude Code artifacts and for where the tool helped and where we had to correct it. Each plan logs its corrections, but no page reads across them.
+- **Options considered:**
+  1. A new `documentation/CLAUDE_CODE_NOTES.md`: where it helped, every correction grouped by kind with links to each plan's table, and what changed in the workflow because of them.
+  2. A section in `AI_DEVELOPMENT_GUIDE.md`.
+  3. Only the plans' tables, as they are.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** It answers the brief's question directly on one page, while the plans keep the raw log it links to.
+- **Consequences:** The page must match the plans' tables; milestone 8, step 3 cross-checks it. The README links to it.
+- **Edge cases:** A correction that led to a workflow change (for example a bite check on every test that must be able to fail) is listed with the change it caused.
+- **Not doing / limitations:** It summarizes; the plans stay the source of record.
+- **Challenged:** Not challenged yet. Proposed in the milestone 8 plan (P3) and approved by the user.
+
+## D-079: No correction form in the UI: the forgotten clock-out's correction stays an API
+
+- **Date:** 2026-12-06
+- **Context:** D-068 left the correction of a forgotten clock-out (D-065) without a form, and plans 04 to 06 deferred the decision to milestone 8. A form must turn a local time in the company's zone into UTC, which is ambiguous on the autumn fall-back hour and impossible in the spring-forward gap.
+- **Options considered:**
+  1. No form: the correction stays `POST /api/admin/shifts/{id}/close`, with a curl example in the README; the production chapter lists the form.
+  2. Build the form in the admin's overdue list, asking which hour on the fall-back and refusing the gap, with Vitest tests on both Zurich changes.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** The brief asks for a simple UI with the emphasis on the backend. The correction's rules, validation and audit are built and tested in the API, and the form's DST handling would be the riskiest UI code in the MVP.
+- **Consequences:** An admin corrects a forgotten clock-out with the API, in UTC; the UI lists the overdue shifts and says to correct them. The README shows the call.
+- **Edge cases:** The DST-ambiguous local hour never reaches the API: it takes a UTC instant with `Z`, so the ambiguity is the caller's, and the README example uses UTC.
+- **Not doing / limitations:** No form, so correcting needs a tool that can send an authenticated request; listed in the production chapter.
+- **Challenged:** Not challenged yet. Proposed in the milestone 8 plan (P4) and approved by the user.
+
+## D-080: The final gates run after milestone 8 closes, and the `grade-me` loop ends when no red flag is left
+
+- **Date:** 2026-12-06
+- **Context:** Before the repo is shared, `/complete-mvp` and the `grade-me` loop must pass (D-005, D-010). `complete-mvp` check 1 needs every milestone closed, and plan 00 asked for an end condition for the loop.
+- **Options considered:**
+  1. Close milestone 8 with `/complete-milestone` and merge; then `/complete-mvp` (with a whole-repo `code-review`) and `grade-me` on `main`, fixes on a short `submission` branch; the loop ends when `grade-me` reports no red flag.
+  2. The same order, with a fixed number of `grade-me` runs.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** The order satisfies `complete-mvp` check 1, and a severity bar ends the loop on the quality that matters rather than on a count.
+- **Consequences:** Findings below a red flag go into the production chapter or the known limitations. Each run's result is recorded in plan 08. The `submission` branch is merged after the user approves, like a milestone.
+- **Edge cases:** A red flag that needs a product decision goes to the user as a choice, not a silent fix.
+- **Not doing / limitations:** The gates' fixes land after milestone 8's close, on their own branch.
+- **Challenged:** Not challenged yet. Proposed in the milestone 8 plan (P5) and approved by the user.

@@ -2,7 +2,7 @@
 
 - **Milestone:** 8, "Docs & submission" (`documentation/PROJECT.md`: README, DECISIONS.md with the process decisions rewritten in full format (D-026), the production chapter, the final review)
 - **Branch:** `milestone-8`, from `main` after milestone 7 was merged (`dada214`)
-- **Status:** P1–P5 decided by you (2026-12-06), all as recommended (P1 and P3 asked together). Waiting for your approval of the plan
+- **Status:** P1–P5 decided by you (2026-12-06), all as recommended (P1 and P3 asked together). Step 0 done: D-076 to D-080 written. Waiting for your approval of the plan
 - **Date:** 2026-12-06
 
 ## Goal
@@ -100,7 +100,7 @@ Decided by you on 2026-12-06 (multiple-choice questions), all as recommended. Ea
 
 | # | What is checked | How | Why this method |
 |---|----------------|-----|-----------------|
-| 0 | Each decision is in full format | **Agent review** of the entries against the plan; your review of the entries | The decisions are graded |
+| 0 | Each decision is in full format | **Agent review** of the entries against the plan; your review of the entries | The decisions are graded **Result (2026-12-06): written.** D-076 to D-080, each with every field, checked against this plan; no contradiction with `CLAUDE.md` or `documentation/` (`ARCHITECTURE.md`'s "no form yet" becomes D-079's wording in step 5). Your review of the entries: pending |
 | 1 | No brief entry remains; each rewritten entry has every field and says what the process really does | **Agent search** (no "Recorded briefly" section, every `D-0NN` heading followed by all nine fields) and **agent review** of each entry against `CLAUDE.md`, the skills and the agents | `complete-mvp` check 6 and the brief's DECISIONS requirements |
 | 2 | Every deferred production-chapter item is in the chapter, and every "exists" claim points to real code | **Agent cross-check** of the chapter against the deferred tables of plans 00 to 07, and of each "exists" claim against the file it names | The chapter must be honest in both directions |
 | 3 | Every plan's corrections are represented, and the counts match | **Agent cross-check** against the nine tables; your review of the wording | It is a summary of a graded log |
