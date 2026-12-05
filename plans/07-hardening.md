@@ -2,7 +2,7 @@
 
 - **Milestone:** 7, "Hardening" (`documentation/PROJECT.md`: edge-case tests, logging, error handling with ProblemDetails)
 - **Branch:** `milestone-7`, from `main` after milestone 6 was merged (`f1a3282`)
-- **Status:** Draft. P1–P4 proposed below, waiting for your decisions; no step starts before you approve the plan
+- **Status:** P1–P4 decided by you (2026-12-05): P1, P3 and P4 as recommended; P2 Serilog, after you asked for the options in depth. Waiting for your approval of the plan; no step starts before it
 - **Date:** 2026-12-05
 
 ## Goal
@@ -47,9 +47,9 @@ Close the gaps between what the standards promise and what the API does, before 
 
 ## Decisions
 
-To be decided by you (multiple-choice questions). Each is recorded with `/decision-document` in step 0.
+Decided by you on 2026-12-05 (multiple-choice questions). Each is recorded with `/decision-document` in step 0.
 
-**P1. Rate limiting.**
+**P1. Rate limiting. Decided: option 1, as recommended.**
 1. **ASP.NET Core's built-in rate limiter:** login limited per client IP address (for example 10 attempts a minute), the clock endpoints per employee from the token (for example 20 a minute); over the limit, `429` as a `ProblemDetails` with `Retry-After`. Limits in configuration, so tests can set them low.
 2. Only login, per IP address.
 3. None in the app; leave it to a reverse proxy or gateway (production chapter).
@@ -57,14 +57,14 @@ To be decided by you (multiple-choice questions). Each is recorded with `/decisi
 *Recommendation: option 1.* `security-standards` names the clock endpoints, and D-063 counts on login being limited. The built-in limiter needs no package, and per-employee partitioning on the clock endpoints can't be dodged by changing IP address. The limiter's windows use the server clock, which the time rule allows (it isn't a record time).
 *What we give up:* one instance's memory holds the counters, so several instances would each allow the limit (production chapter: a shared store or the gateway).
 
-**P2. Structured logging.**
+**P2. Structured logging. Decided: option 2, Serilog** (Claude recommended option 1; you chose Serilog after an in-depth comparison: flat properties, one summary line per request, sinks by configuration, and the docs already say Serilog).
 1. **The built-in `ILogger` with the JSON console formatter,** and a middleware that opens a logging scope with the tenant id, the employee id and the correlation id (the request's trace id, also returned as `traceId` in every problem) for each request. The docs change from "Serilog" to what is built.
 2. Serilog (`Serilog.AspNetCore`), with its request logging and enrichers for the same three values, as the docs say today.
 
 *Recommendation: option 1.* It gives the same structured lines with no new dependency, and the existing `CapturedLogs` test provider can check the scope's values. Serilog is a fine choice too, but its main extras (sinks, request summaries) matter once logs are shipped somewhere, which is a production-chapter question.
 *What we give up:* Serilog's sinks and its one-line request summary.
 
-**P3. HTTPS and CORS.**
+**P3. HTTPS and CORS. Decided: option 1, as recommended.**
 1. **HTTPS redirection and HSTS outside Development and Testing; CORS from a configured allow-list** (`Cors:AllowedOrigins`, empty by default, since the UI goes through the proxy, D-067), never `AllowAnyOrigin`; no credentials, since the token is a header, not a cookie.
 2. CORS as in option 1; HTTPS left to the host or reverse proxy that terminates TLS, documented for the production chapter.
 3. Neither until production.
@@ -72,7 +72,7 @@ To be decided by you (multiple-choice questions). Each is recorded with `/decisi
 *Recommendation: option 1.* It meets `security-standards` in the code, and a test can prove both in the Production environment. Behind a TLS-terminating proxy, production also needs the forwarded headers configured; that's noted for the production chapter.
 *What we give up:* nothing for local use: Development keeps plain `http://localhost:5168`.
 
-**P4. How durations and the month total round.**
+**P4. How durations and the month total round. Decided: option 1, as recommended.**
 1. **Keep `durationSeconds` as whole seconds, truncated, and the month total as the sum of the shown durations,** so an admin can add up the rows and get the total. Document both in `API.md`.
 2. Keep `durationSeconds` truncated, but compute the month total from the exact instants and truncate once: up to a second per shift more, but the rows no longer add up to the total.
 3. Send durations in milliseconds.
@@ -86,7 +86,7 @@ To be decided by you (multiple-choice questions). Each is recorded with `/decisi
 |---|------|------|
 | 0 | Record the decisions | Full-format entries for P1–P4 with `/decision-document` |
 | 1 | Unexpected errors | `UseExceptionHandler` with `ProblemDetails`: `500`, a `traceId`, no exception details outside Development; logged once |
-| 2 | Logging (P2) | The request scope with tenant, employee and correlation id; JSON console output; no emails, names or tokens in any log line |
+| 2 | Logging (P2) | Serilog (`Serilog.AspNetCore`): a bootstrap logger so startup failures are logged, compact JSON on the console, `LogContext` enrichment with tenant, employee and correlation id after authentication, one request-summary line per request without query strings or headers; no emails, names or tokens in any log line |
 | 3 | Rate limiting (P1) | Login and the clock endpoints, `429` with `Retry-After`, limits in configuration |
 | 4 | HTTPS and CORS (P3) | Redirection and HSTS outside Development and Testing; the CORS allow-list |
 | 5 | Deferred fixes | The `409` race body re-reads the open shift; P4's rounding documented; a warning log on a large provider drift; Actions pinned by SHA; the month-start loop removed; the overdue question re-reads `current`; the month drop-down keeps the picked month; the month tests read the server's current month; the login screen's `me` call doesn't end a session |
@@ -101,7 +101,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 |---|-----------------|-----|-----------------|
 | 0 | Every agreed decision is in full format | **Agent test:** the nine fields, in order, for each entry. **Manual review:** you approve the entries | Decisions are yours |
 | 1 | An unexpected error is a clean `500` | **Integration test:** an endpoint made to throw (a test-only service replaced to fail) answers `500` `application/problem+json` with a `traceId` and no exception text, in Production; the exception is logged once. **Bite check:** remove the handler, and the test fails | An empty or detailed 500 leaks internals or breaks the UI's error handling |
-| 2 | Logs carry the tenant and correlation id, and no personal data | **Integration tests (`CapturedLogs`):** a clock-in's log lines carry the scope's company id, employee id and the same trace id the response returns; a failed login's lines contain neither the email nor the password; no line contains a token. **Bite check:** drop the scope, and the test fails | Logs are only useful for a payroll dispute if a line can be tied to a tenant and a request |
+| 2 | Logs carry the tenant and correlation id, and no personal data | **Integration tests (a Serilog sink captured in the test factory, so the tests read what production writes):** a clock-in's events carry the company id, employee id and the same trace id the response returns, and its request-summary event has the status; a failed login's events contain neither the email nor the password; no event contains a token. The existing `CapturedLogs` tests keep working (Serilog also writes to the `ILogger` providers, or they move to the sink). **Bite check:** drop the enrichment, and the test fails | Logs are only useful for a payroll dispute if a line can be tied to a tenant and a request |
 | 3 | Limits hold, per partition | **Integration tests (new `RateLimit` category):** with low limits, the next login from one address gets `429` with `Retry-After` and a `ProblemDetails`, while another address still gets in; the next clock request of one employee gets `429` while another employee's succeeds; a `429` writes nothing. **Bite check:** remove the policy from the clock group, and the test fails | A limit that also blocks other tenants or employees would be an outage, not a protection |
 | 4 | HTTPS and CORS as configured | **Integration tests:** in Production, an `http` request is redirected to `https` and an `https` response carries HSTS; Development and Testing aren't redirected; a preflight from an allowed origin gets the CORS headers and one from another origin doesn't. **Bite check:** allow any origin, and the denied-origin test fails | `security-standards` requires both, and they're easy to break silently |
 | 5 | Each deferred fix | **Integration tests:** the lost clock-out race's `409` carries the new open shift; a provider time far from the server clock logs a warning and is still stored as given (the time rule); the month tests read the current month from the response. **Unit tests (Vitest):** the overdue question after `current` says overdue; the drop-down keeps the picked month while loading; a `401` from the login's `me` shows the login error, not "session ended". **Agent test:** each Actions `uses:` is a 40-character SHA with its tag in a comment, and CI is green | Each was a review finding; each test must fail without its fix |
@@ -112,12 +112,14 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 
 - **Rate limits that trip the tests or the UI.** The integration tests make many requests per employee. *Mitigation:* limits come from configuration; the test factory sets them high except in the rate-limit tests, which set them low.
 - **HTTPS redirection breaking the tests or the local run.** *Mitigation:* only outside Development and Testing, and a test proves both sides.
-- **Logging personal data by accident** (an email in an exception message, a token in a header dump). *Mitigation:* no request-header logging; a test scans the captured lines for the email, the password and the token.
+- **Logging personal data by accident** (an email in an exception message, a token in a header dump). *Mitigation:* the request summary logs the path without the query string and no headers; a test scans the captured events for the email, the password and the token.
+- **Serilog changes the logging pipeline under existing tests** (`CapturedLogs` checks, such as "a taken email never reaches the logs"). *Mitigation:* run the full suite after step 2 and keep those checks reading the same events production writes.
 - **A provider-drift warning mistaken for a fallback to the server clock.** *Mitigation:* the server clock is only compared, never stored; the test asserts the provider's time is what's recorded, and `code-review` checks it.
 
 ## Done criteria
 
-- [ ] P1–P4 are decided and recorded in full format, approved by you.
+- [x] P1–P4 are decided (2026-12-05).
+- [ ] P1–P4 are recorded in full format, approved by you.
 - [ ] Every item deferred to milestone 7 is done or re-deferred with a reason.
 - [ ] An unexpected error is a `500` `ProblemDetails` with a `traceId`, in every environment but Development.
 - [ ] Log lines carry the tenant and correlation id, and no personal data or tokens, proven by tests.
