@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { createApiClient } from './api/client'
+import AdminView from './admin/AdminView'
 import EmployeeView from './EmployeeView'
 import Login from './Login'
 import type { Session } from './session'
@@ -65,6 +66,7 @@ export default function App() {
         </button>
       </header>
       <EmployeeView api={api} />
+      {me.role === 'CompanyAdmin' && <AdminView api={api} />}
     </main>
   )
 }

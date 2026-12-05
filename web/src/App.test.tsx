@@ -21,6 +21,8 @@ function api(me: object) {
     if (r.path === '/api/me') return json(200, me)
     if (r.path === '/api/shifts/current') return json(200, { isClockedIn: false, shift: null, timeZone: 'Europe/Zurich' })
     if (r.path.startsWith('/api/shifts?')) return json(200, { items: [], page: 1, pageSize: 10, totalCount: 0, timeZone: 'Europe/Zurich' })
+    if (r.path === '/api/admin/shifts/overdue') return json(200, { items: [], timeZone: 'Europe/Zurich' })
+    if (r.path === '/api/admin/employees') return json(200, [])
     return problem(404, 'Not Found')
   }
 }
@@ -34,10 +36,22 @@ describe('login', () => {
     expect(sent.find((r) => r.path === '/api/me')?.headers.Authorization).toBe('Bearer token-123')
   })
 
-  it('names the admin role for a company admin', async () => {
+  it('shows the admin screens to a company admin', async () => {
     stubFetch(api(adminMe))
     await logIn('admin@demo.example')
     expect(await screen.findByText(/Company admin/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Employees' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Forgotten clock-outs' })).toBeInTheDocument()
+  })
+
+  it('shows no admin screen to an employee, and calls no admin endpoint', async () => {
+    const sent = stubFetch(api(employeeMe))
+    await logIn()
+    await screen.findByText('Ben Keller')
+    await screen.findByRole('heading', { name: 'My clock' })
+    expect(screen.queryByRole('heading', { name: 'Employees' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Forgotten clock-outs' })).not.toBeInTheDocument()
+    expect(sent.some((r) => r.path.startsWith('/api/admin'))).toBe(false)
   })
 
   it("shows the API's message on a wrong password and stays on the login", async () => {

@@ -1,4 +1,15 @@
-import type { ClockState, LoginResponse, Me, Page, ProblemDetails, Shift } from './types'
+import type {
+  ClockState,
+  EmployeeMonth,
+  EmployeeSummary,
+  LoginResponse,
+  Me,
+  NewEmployee,
+  OverdueShifts,
+  Page,
+  ProblemDetails,
+  Shift,
+} from './types'
 
 // A failed request. `status` is 0 when the API couldn't be reached at all.
 export class ApiError extends Error {
@@ -66,6 +77,16 @@ export function createApiClient({ getToken, onUnauthorized }: ApiClientOptions) 
     clockOut: () => request<ClockState>('POST', '/api/shifts/clock-out'),
     history: (page: number, pageSize: number) =>
       request<Page<Shift>>('GET', `/api/shifts?page=${page}&pageSize=${pageSize}`),
+    overdue: () => request<OverdueShifts>('GET', '/api/admin/shifts/overdue'),
+    employees: () => request<EmployeeSummary[]>('GET', '/api/admin/employees'),
+    createEmployee: (employee: NewEmployee) => request<EmployeeSummary>('POST', '/api/admin/employees', employee),
+    deactivate: (id: number) => request<EmployeeSummary>('POST', `/api/admin/employees/${id}/deactivate`),
+    // The month is computed on the server, in the company's zone (D-069); no month means the current one.
+    employeeMonth: (id: number, month?: string) =>
+      request<EmployeeMonth>(
+        'GET',
+        `/api/admin/employees/${id}/shifts${month ? `?month=${encodeURIComponent(month)}` : ''}`,
+      ),
     request,
   }
 }

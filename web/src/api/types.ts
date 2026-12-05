@@ -51,3 +51,44 @@ export interface Page<T> {
   totalCount: number
   timeZone: string
 }
+
+// Admin (D-062, D-068, D-069)
+
+export interface AdminShift {
+  employeeId: number
+  employeeName: string
+  shift: Shift
+}
+
+export interface OverdueShifts {
+  items: AdminShift[]
+  timeZone: string
+}
+
+export interface EmployeeSummary {
+  id: number
+  email: string
+  fullName: string
+  role: Role
+  isActive: boolean
+  hasPassword: boolean
+}
+
+export interface NewEmployee {
+  email: string
+  fullName: string
+  role: Role
+  password: string
+}
+
+export interface EmployeeMonth {
+  employeeId: number
+  employeeName: string
+  isActive: boolean
+  month: string
+  months: string[]
+  shifts: Shift[]
+  totalSeconds: number
+  openShifts: number
+  timeZone: string
+}
