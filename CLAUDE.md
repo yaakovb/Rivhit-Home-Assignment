@@ -5,11 +5,11 @@
 A multi-tenant time-clock SaaS where employees clock in and out of shifts. Each company manages its own employees, and payroll is calculated from the data we store, so it must be accurate and traceable. The stack is mandatory: **ASP.NET Core, SQL Server and React** (a simple UI; the focus is the backend).
 
 - Brief: [ASSIGNMENT.md](ASSIGNMENT.md). Deadline: **Sunday 2026-12-06 10:00**.
-- Status: milestone 5 (Auth) in progress. The solution, local SQL Server, `/health`, the test harness, CI, `ITimeSource` over time.now, the data model (entities, migrations applied at startup, tenant query filters), the clock API (`ClockService`, `/api/shifts`) and login (`POST /api/auth/login`, JWT bearer in every environment, D-057–D-059, D-064) exist. The admin endpoints (D-062), the forgotten clock-out correction (D-065) and the Development seed (D-061) are done, and the docs reviewed; the close (`/complete-milestone`) is running.
+- Status: milestone 7 (Hardening) is next. Milestones 0–6 are closed and merged: the React UI in `web/` ([plan](plans/06-frontend.md)), with the employee month endpoint and reactivation, and before it the solution, local SQL Server, `/health`, the test harness, CI, `ITimeSource` over time.now, the data model, the clock API, login with JWT, the admin endpoints, the forgotten clock-out correction (D-065) and the Development seed.
 
 ## Commands
 
-Run from the repo root. Needs the .NET 10 SDK (`global.json`) and Docker running. Full setup: [README.md](README.md).
+Run from the repo root. Needs the .NET 10 SDK (`global.json`), Docker running, and Node.js 24 for `web/`. Full setup: [README.md](README.md).
 
 | What | Command |
 |------|---------|
@@ -20,6 +20,8 @@ Run from the repo root. Needs the .NET 10 SDK (`global.json`) and Docker running
 | Start the local database | `docker compose up -d` (needs `.env`, copied from `.env.example`) |
 | Stop the local database | `docker compose down` |
 | Run the API | `dotnet run --project src/TimeClock.Api --launch-profile http`, then `http://localhost:5168/health`. It migrates the database at startup (D-044) and stops if it can't reach it |
+| Run the UI | `cd web && npm ci && npm run dev`, then `http://localhost:5173` (proxies `/api` to the API, D-067) |
+| Test the UI | `cd web && npm test` (also `npm run typecheck`, `npm run lint`) |
 | Set the connection string | `dotnet user-secrets set "ConnectionStrings:TimeClock" "<connection string>" --project src/TimeClock.Api` (use `Server=127.0.0.1,1433`, not `localhost`) |
 | Set the token signing key | `dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)" --project src/TimeClock.Api` (at least 32 bytes; the API won't start without it, D-059) |
 | Set the demo password | `dotnet user-secrets set "DevSeed:Password" "<at least 10 characters>" --project src/TimeClock.Api`: in Development the API then seeds `admin@demo.example` and `employee@demo.example` (D-061) |

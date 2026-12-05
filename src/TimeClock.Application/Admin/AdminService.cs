@@ -4,6 +4,7 @@ using Microsoft.Extensions.Options;
 using TimeClock.Application.Auth;
 using TimeClock.Application.Persistence;
 using TimeClock.Application.Shifts;
+using TimeClock.Domain;
 using TimeClock.Domain.Employees;
 using TimeClock.Domain.Shifts;
 
@@ -163,6 +164,30 @@ public sealed class AdminService(
     }
 
     /// <summary>
+    /// Reactivates a deactivated employee of the caller's company (D-071): they can log in and clock
+    /// again, with their role and password unchanged. Doing it twice is fine. An open shift left from
+    /// before is still open, and still flagged when overdue.
+    /// </summary>
+    public async Task<AdminResult<EmployeeView>> ReactivateEmployeeAsync(int callerId, int employeeId, CancellationToken cancellationToken)
+    {
+        if (await CheckCallerAsync(callerId, cancellationToken) is { } refusal)
+        {
+            return new(refusal);
+        }
+
+        // Through the tenant filter: another company's employee is not found (404).
+        var employee = await db.Employees.SingleOrDefaultAsync(e => e.Id == employeeId, cancellationToken);
+        if (employee is null)
+        {
+            return new(AdminOutcome.NotFound);
+        }
+
+        employee.Reactivate();
+        await db.SaveChangesAsync(cancellationToken);
+        return new(AdminOutcome.Ok, View(employee));
+    }
+
+    /// <summary>
     /// Closes a forgotten open shift at a time the admin states, with a required reason (D-065):
     /// the one clock-out time that doesn't come from the provider. The shift's source becomes
     /// <c>correction</c>, and a <c>Corrected</c> audit entry keeps the admin, the reason, and the
@@ -229,6 +254,79 @@ public sealed class AdminService(
         var name = await db.Employees.AsNoTracking().Where(e => e.Id == shift.EmployeeId).Select(e => e.FullName).SingleAsync(cancellationToken);
         return new(AdminOutcome.Ok, new AdminShiftView(shift.EmployeeId, name, ShiftViews.ToView(shift, now, _overdueAfter)));
     }
+
+    /// <summary>
+    /// One employee's shifts and total time for a month (D-069). A shift belongs to the month of its
+    /// clock-in in the company's zone, so 00:30 on the 1st is the new month although its UTC instant
+    /// is still in the old one. The total adds the closed shifts' durations, from their UTC instants
+    /// (D-017); an open shift is listed but not counted. The months run from the first shift's month
+    /// to the current one; <paramref name="month"/> null means the current month.
+    /// </summary>
+    public async Task<AdminResult<EmployeeMonth>> GetEmployeeMonthAsync(
+        int callerId, int employeeId, (int Year, int Month)? month, CancellationToken cancellationToken)
+    {
+        if (await CheckCallerAsync(callerId, cancellationToken) is { } refusal)
+        {
+            return new(refusal);
+        }
+
+        // Through the tenant filter: another company's employee is not found (404).
+        var employee = await db.Employees.AsNoTracking()
+            .Where(e => e.Id == employeeId).Select(e => new { e.FullName, e.IsActive }).SingleOrDefaultAsync(cancellationToken);
+        if (employee is null)
+        {
+            return new(AdminOutcome.NotFound);
+        }
+
+        var zoneId = await ZoneAsync(cancellationToken);
+        var zone = TimeZones.FindIana(zoneId);
+
+        // "The current month" is a range check against the server clock, not a record time (D-031).
+        var now = clock.GetUtcNow().UtcDateTime;
+        var current = MonthOf(now, zone);
+        var firstClockIn = await db.Shifts.AsNoTracking()
+            .Where(s => s.EmployeeId == employeeId).MinAsync(s => (DateTime?)s.ClockInUtc, cancellationToken);
+        var first = firstClockIn is { } f ? MonthOf(f, zone) : current;
+        if (first.CompareTo(current) > 0)
+        {
+            first = current;
+        }
+
+        var chosen = month ?? current;
+        if (chosen.CompareTo(first) < 0 || chosen.CompareTo(current) > 0)
+        {
+            return new(AdminOutcome.MonthOutOfRange);
+        }
+
+        var fromUtc = TimeZones.StartOfMonthUtc(chosen.Year, chosen.Month, zone);
+        var next = chosen.Month == 12 ? (chosen.Year + 1, 1) : (chosen.Year, chosen.Month + 1);
+        var toUtc = TimeZones.StartOfMonthUtc(next.Item1, next.Item2, zone);
+
+        var shifts = await db.Shifts.AsNoTracking()
+            .Where(s => s.EmployeeId == employeeId && s.ClockInUtc >= fromUtc && s.ClockInUtc < toUtc)
+            .OrderBy(s => s.ClockInUtc).ThenBy(s => s.Id)
+            .ToListAsync(cancellationToken);
+
+        var views = shifts.Select(s => ShiftViews.ToView(s, now, _overdueAfter)).ToList();
+        var months = new List<string>();
+        for (var m = current; m.CompareTo(first) >= 0; m = m.Month == 1 ? (m.Year - 1, 12) : (m.Year, m.Month - 1))
+        {
+            months.Add(Format(m));
+        }
+
+        return new(AdminOutcome.Ok, new EmployeeMonth(
+            employeeId, employee.FullName, employee.IsActive, Format(chosen), months, views,
+            views.Sum(v => v.DurationSeconds ?? 0), views.Count(v => v.ClockOutUtc is null), zoneId));
+    }
+
+    private static (int Year, int Month) MonthOf(DateTime utc, TimeZoneInfo zone)
+    {
+        var local = TimeZoneInfo.ConvertTimeFromUtc(utc, zone);
+        return (local.Year, local.Month);
+    }
+
+    private static string Format((int Year, int Month) month) =>
+        $"{month.Year:D4}-{month.Month:D2}";
 
     // The role comes from the token (D-059); being active is checked here, as on every endpoint (D-052).
     private async Task<AdminOutcome?> CheckCallerAsync(int callerId, CancellationToken cancellationToken)

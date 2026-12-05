@@ -29,6 +29,9 @@ public enum AdminOutcome
 
     /// <summary>The stated clock-out time isn't after the clock-in, or isn't at least a minute before now (400, D-065).</summary>
     InvalidClockOut,
+
+    /// <summary>The month is outside the employee's months: before their first shift's month or after the current month (400, D-069).</summary>
+    MonthOutOfRange,
 }
 
 /// <summary>A shift with its employee, for the company admin.</summary>
@@ -45,3 +48,11 @@ public sealed record EmployeeView(int Id, string Email, string FullName, Employe
 
 /// <summary>The result of an admin request, with its value when <c>Ok</c>.</summary>
 public sealed record AdminResult<T>(AdminOutcome Outcome, T? Value = default);
+
+/// <summary>
+/// One employee's month (D-069): the shifts clocked in during it, in the company's zone, oldest first;
+/// the total of the closed ones; and the months to choose from, newest first. Months are <c>YYYY-MM</c>.
+/// </summary>
+public sealed record EmployeeMonth(
+    int EmployeeId, string EmployeeName, bool IsActive, string Month, IReadOnlyList<string> Months,
+    IReadOnlyList<ShiftView> Shifts, long TotalSeconds, int OpenShifts, string TimeZone);

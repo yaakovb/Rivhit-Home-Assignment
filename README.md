@@ -2,12 +2,13 @@
 
 A multi-tenant time-clock SaaS: employees clock in and out of shifts, and each company manages its own employees. Every clock time comes from an external time API for the company's time zone, never from the server or browser clock. Built with ASP.NET Core (.NET 10), SQL Server and React.
 
-**Status:** milestone 5 (Auth). The solution, the local database, `/health`, the test harness, CI, the external time source (`ITimeSource` over time.now), the data model (companies, employees, shifts, the shift audit trail, with tenant isolation), the clock API (clock in, clock out, the current state, the history), login with JWT, the company admin's endpoints and a Development seed are in place. The UI arrives in milestone 6 ([plans](plans/), [project plan](documentation/PROJECT.md)).
+**Status:** milestone 6 (Frontend). The solution, the local database, `/health`, the test harness, CI, the external time source (`ITimeSource` over time.now), the data model (companies, employees, shifts, the shift audit trail, with tenant isolation), the clock API (clock in, clock out, the current state, the history), login with JWT, the company admin's endpoints, a Development seed and a simple React UI (the clock button and history for everyone; for an admin, forgotten clock-outs, the employees and each employee's month) are in place ([plans](plans/), [project plan](documentation/PROJECT.md)).
 
 ## Prerequisites
 
 - [.NET SDK 10.0.404](https://dotnet.microsoft.com/download/dotnet/10.0) or a later 10.0.4xx patch (pinned in `global.json`)
 - [Docker](https://www.docker.com/products/docker-desktop/), running. It hosts the local SQL Server, and the integration tests start their own SQL Server container.
+- [Node.js 24](https://nodejs.org/) with npm, for the UI in `web/`.
 
 ## Run locally
 
@@ -47,7 +48,17 @@ dotnet run --project src/TimeClock.Api --launch-profile http
 
 At startup the API applies its EF Core migrations, creating the `TimeClock` database on first run (D-044). If it can't reach the database, it stops with the SQL error instead of starting, so check the connection string and that the container is healthy; without a signing key it stops with a message naming `Jwt:SigningKey`. Then open <http://localhost:5168/health>: it returns `Healthy` (200), or `Unhealthy` (503) if the database is lost while the API runs. If the time provider's last call failed, it returns `Degraded`, still with 200: clocking is rejected until the provider is back, but the rest of the API works (D-039).
 
-**The API.** An employee logs in with `POST /api/auth/login` and sends the token as `Authorization: Bearer <token>`. The clock endpoints are under `/api/shifts` (clock in, clock out, the current state, the history), and the company admin's under `/api/admin` (the company's shifts, the overdue ones, closing a forgotten shift, employees). Each endpoint, with its responses and examples, is in [`API.md`](documentation/API.md), and the flow behind them in [`ARCHITECTURE.md`](documentation/ARCHITECTURE.md#clock-in--out-flow).
+**4. Run the UI.** In a second terminal, with the API running:
+
+```bash
+cd web
+npm ci
+npm run dev
+```
+
+Then open <http://localhost:5173>. The Vite dev server sends `/api` to the API on port 5168, so the browser sees one origin and the API needs no CORS (D-067). If the API isn't running, the UI says the server can't be reached. The token is kept in memory only, so reloading the page means logging in again (D-060).
+
+**The API.** An employee logs in with `POST /api/auth/login` and sends the token as `Authorization: Bearer <token>`. The clock endpoints are under `/api/shifts` (clock in, clock out, the current state, the history), and the company admin's under `/api/admin` (the company's shifts, the overdue ones, closing a forgotten shift, employees, one employee's month). Each endpoint, with its responses and examples, is in [`API.md`](documentation/API.md), and the flow behind them in [`ARCHITECTURE.md`](documentation/ARCHITECTURE.md#clock-in--out-flow).
 
 ## Try it
 
@@ -60,7 +71,14 @@ dotnet run --project src/TimeClock.Api --launch-profile http
 
 The log says `Development seed created the Demo company with an admin and an employee`. It seeds only a database with no company, so later starts add nothing. Outside Development the seed never runs.
 
-**2. Clock in and out as the employee.** In a second terminal (bash; the `sed` picks the token out of the JSON):
+**2. In the browser.** With the UI running (step 4 of "Run locally"), open <http://localhost:5173>:
+
+- Log in as `employee@demo.example`. One button reads "Clock in" or "Clock out"; the time comes from time.now, never from the browser. Below it are your shifts, in the company's time zone.
+- Log out and log in as `admin@demo.example`. An admin clocks like anyone else, and also sees the forgotten clock-outs (open for more than 12 hours), the employees (add one with an initial password, deactivate or reactivate one), and, by clicking a name, that employee's shifts and total time for a month picked from a drop-down.
+
+Closing a forgotten clock-out has no screen yet; it's done through the API, `POST /api/admin/shifts/{id}/close` ([`API.md`](documentation/API.md)).
+
+**3. Clock in and out as the employee, with curl.** In another terminal (bash; the `sed` picks the token out of the JSON):
 
 ```bash
 API=http://localhost:5168
@@ -75,7 +93,7 @@ curl -s -X POST $API/api/shifts/clock-out -H "Authorization: Bearer $TOKEN"   # 
 curl -s        "$API/api/shifts?page=1&pageSize=10" -H "Authorization: Bearer $TOKEN"
 ```
 
-**3. Look as the admin.**
+**4. Look as the admin.**
 
 ```bash
 ADMIN=$(curl -s -X POST $API/api/auth/login -H "Content-Type: application/json" \
@@ -84,6 +102,7 @@ ADMIN=$(curl -s -X POST $API/api/auth/login -H "Content-Type: application/json" 
 curl -s $API/api/admin/shifts          -H "Authorization: Bearer $ADMIN"   # every employee's shifts
 curl -s $API/api/admin/shifts/overdue  -H "Authorization: Bearer $ADMIN"   # open for more than 12 hours
 curl -s $API/api/admin/employees       -H "Authorization: Bearer $ADMIN"
+curl -s $API/api/admin/employees/2/shifts -H "Authorization: Bearer $ADMIN"   # Ben's month: shifts, total, months to choose from
 curl -s $API/api/admin/employees       -H "Authorization: Bearer $TOKEN" -o /dev/null -w "%{http_code}\n"   # 403: the employee isn't an admin
 ```
 
@@ -105,9 +124,11 @@ Docker must be running. The integration tests start their own SQL Server contain
 
 To run one category: `dotnet test --filter-trait "Category=Concurrency"`. The strategy and the categories, including the five the brief's risks require (`TenantIsolation`, `TimeSourceFailure`, `Dst`, `DoubleClock`, `Concurrency`), are in [`documentation/TESTING.md`](documentation/TESTING.md). No test calls the real time provider: unit tests replay recorded answers through a stub HTTP handler, and integration tests use a fake time source (D-040).
 
+The UI's tests (Vitest and React Testing Library, with `fetch` stubbed) run with `cd web && npm test`. They run with the process in a time zone far from Zurich, so a time shown in the browser's zone instead of the company's fails them (D-070).
+
 ## CI
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request. It builds with warnings as errors and runs all tests, including the integration tests against a real SQL Server.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request. It builds with warnings as errors and runs all tests, including the integration tests against a real SQL Server. A separate `web` job installs the UI, type-checks, lints, tests and builds it on Node 24.
 
 ## The time rule
 
@@ -125,6 +146,7 @@ The rule is about the record's time only. Everything else (logs, health, token e
 | `src/TimeClock.Application` | Use cases (`ClockService`, `AccountService`, `AdminService`) and interfaces (`ITimeSource`, `ITenantContext`, `ITimeClockDbContext`) |
 | `src/TimeClock.Domain` | Entities and invariants: `Company`, `Employee`, `Shift`, `ShiftAuditEntry` |
 | `src/TimeClock.Infrastructure` | EF Core `DbContext` with the tenant query filters, the migrations, the Development seed, the token service, the time.now client and the failover time source |
+| `web` | The React UI (Vite, TypeScript): login, the clock button and history, the admin screens, and their tests |
 | `tests/TimeClock.UnitTests` | Unit tests (xUnit v3, Shouldly) |
 | `tests/TimeClock.IntegrationTests` | Integration tests against a real SQL Server (Testcontainers) |
 | `documentation/` | [Architecture](documentation/ARCHITECTURE.md), [API](documentation/API.md), [data model](documentation/DATA.md), [testing](documentation/TESTING.md), [time providers](documentation/TIME_PROVIDERS.md), [project plan](documentation/PROJECT.md), [AI development guide](documentation/AI_DEVELOPMENT_GUIDE.md) |

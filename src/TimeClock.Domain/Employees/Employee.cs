@@ -59,6 +59,9 @@ public sealed class Employee : ITenantOwned
 
     public void Deactivate() => IsActive = false;
 
+    /// <summary>Undoes <see cref="Deactivate"/> (D-071): the employee can log in and clock again, with the same role and password.</summary>
+    public void Reactivate() => IsActive = true;
+
     /// <summary>The password's hash (<c>PasswordHasher</c>, PBKDF2, D-057); null until a password is set, and then login is impossible.</summary>
     public string? PasswordHash { get; private set; }
 
