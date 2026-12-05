@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **built through milestone 5** (the solution, the time source, the data model, the clock API, login, roles and the admin endpoints). The UI (milestone 6) is still the design below.
+Status: **built through milestone 6** (the solution, the time source, the data model, the clock API, login, roles, the admin endpoints and the React UI).
 
 ## Overview
 
@@ -92,6 +92,14 @@ Built in milestone 4: `ClockService` in Application, which uses the database thr
 - **Every request** is authenticated by that token only, in every environment (JWT bearer: our issuer, audience and key, HS256 only). Milestone 4's stand-in headers are gone (D-064). A middleware sets `ITenantContext` from the `company_id` claim; the endpoint groups require an authenticated caller (D-033). The signing key comes from user-secrets or `Jwt__SigningKey`, and the app refuses to start without one.
 - **Roles (D-062):** `Employee` clocks in and out and sees their own shifts. `CompanyAdmin` is an employee too, and also sees every shift of their company and the overdue ones, closes a forgotten shift (D-065), and creates and deactivates employees (never the company's last active admin). Two policies on the route groups enforce them: `Employee` (either role) on `/api/shifts` and `/api/me`, `CompanyAdmin` on `/api/admin`. The role is read from the token (D-059), so a role change takes effect at the next login; whether the caller is still active is read from the database on every request (D-052).
 - **First users (D-061):** in Development only, a seed creates a demo company with an admin and an employee, with the password from `DevSeed:Password`. Onboarding a real company is a platform-operator task for the production chapter.
+
+### The UI (milestone 6)
+- `web/`: Vite, React and TypeScript, with React as the only runtime library: no router, no data-fetching or state library, plain CSS (D-066). In development the Vite dev server proxies `/api` to the API, so the browser sees one origin (D-067).
+- **One typed client** over `fetch` (`web/src/api/client.ts`): relative `/api` paths, the token as `Authorization: Bearer`, problem responses turned into errors with the API's message. A `401` to a request that carried a token ends the session; a proxy error without a problem body reads as "the server can't be reached".
+- **The token lives in memory only** (D-060): in the session's React state, never in browser storage. A reload means logging in again. After login, `GET /api/me` gives the role and the company's zone.
+- **Everyone** gets the clock: one button from `GET /api/shifts/current` (D-016), clock requests with no body, a `409` shows the state the API returns, a `503` asks to try again and records nothing; and their history, paged.
+- **A company admin** also gets the forgotten clock-outs, the employees (create, deactivate) and, per employee, a window with one month's shifts and total from `GET /api/admin/employees/{id}/shifts` (D-068, D-069). Which shifts belong to the month and the total are computed on the server; the browser only shows them. There is no company-wide shift screen, and the correction has no form yet (D-068). Hiding the admin screens from an `Employee` is display only: the `CompanyAdmin` policy is the check.
+- **Times** go through one formatter (`web/src/format.ts`): `Intl.DateTimeFormat` with the company's `timeZone` and its name or offset, in the browser's locale (D-018). Durations are the API's `durationSeconds`.
 
 ### Cross-cutting
 - `ProblemDetails` for errors, structured logging (Serilog), health checks (`/health`: the database, `Unhealthy` when it's down; the time provider since milestone 2, `Degraded` after a failed call, read from the last result without calling it, D-039).

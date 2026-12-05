@@ -9,7 +9,8 @@ How the code is tested, and the test categories the brief's risks require. This 
 - **The time provider is never called** (D-040). Unit tests replay recorded time.now answers through a stub HTTP handler. Integration tests replace `ITimeSource` with `FakeTimeSource`, whose time the test sets and moves, or which fails like an outage.
 - **No test hosts `Development`**, which loads the developer's user-secrets. The Development seed is run directly, and its environment gate is proven from `Testing` and `Production`.
 - **Callers** send real tokens, issued by the app's own token service with a signing key generated for each test run (D-064); `LoginTests` goes through `POST /api/auth/login` end to end, and `TokenTests` proves that expired, wrongly signed and tampered tokens and milestone 4's old headers are refused.
-- **Tests that must be able to fail were checked to fail.** For the atomic save, the races and the Production check (plan 04), and for signature validation and the admin role gate (plan 05), the code under test was broken on purpose once, and the test failed.
+- **Tests that must be able to fail were checked to fail.** For the atomic save, the races and the Production check (plan 04), for signature validation and the admin role gate (plan 05), and for the month bucketing, the company-zone formatter, the bodiless clock requests, the in-memory token and the admin screens' role gate (plan 06), the code under test was broken on purpose once, and the test failed.
+- **Frontend tests** (`web/`, Vitest and React Testing Library in jsdom, D-070): the API client, the login and session, the clock button, the history, the admin screens, with `fetch` stubbed. They check the rules the UI owns: clock requests carry no body or time, times show in the company's zone (the tests run with the process zone set to `Pacific/Kiritimati`, UTC+14, and a test asserts it), `409` shows the real state, `503` asks to try again, a `401` returns to the login, the token never reaches browser storage, and an `Employee` sees no admin screen. The API's own behaviour is proven by the integration tests, so there are no browser end-to-end tests.
 - **Performance tests are out of scope** (D-001).
 
 ## Running
@@ -21,6 +22,16 @@ dotnet test --project tests/TimeClock.UnitTests      # one project
 ```
 
 The runner is Microsoft.Testing.Platform, so VSTest's `--filter` doesn't work. CI runs the full suite on every push.
+
+The frontend, from `web/`:
+
+```bash
+npm test             # Vitest, once
+npm run typecheck    # TypeScript, strict
+npm run lint         # Oxlint, warnings fail
+```
+
+CI runs them, and the build, in its own `web` job.
 
 ## Required categories
 
