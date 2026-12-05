@@ -1,6 +1,6 @@
 // Every time is shown in the company's zone, which the API returns, never in the browser's own zone
-// (D-018). The browser's locale only decides the format. The zone's abbreviation (CET or CEST) tells
-// apart the two identical local hours of the autumn DST night.
+// (D-018). The browser's locale only decides the format. The zone's name or offset (CET or CEST, or GMT+1
+// or GMT+2, by locale) tells apart the two identical local hours of the autumn DST night.
 
 export function formatDateTime(utc: string, timeZone: string, locale?: string): string {
   return new Intl.DateTimeFormat(locale, {

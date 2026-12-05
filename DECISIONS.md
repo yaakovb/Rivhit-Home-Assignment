@@ -161,7 +161,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Decision:** Option 1.
 - **Why:** Payroll and the shift's calendar day follow the company's clock, not where a laptop happens to be. With option 2, a manager travelling or a misconfigured PC would see different times than the employee, which invites disputes. Option 3 needs data the MVP doesn't have.
 - **Consequences:** Every time in the UI goes through one formatter that always passes the company's `timeZone` to `Intl.DateTimeFormat`; the browser's zone is never used, for display or for records. Durations come from the API (`durationSeconds`, from the UTC instants), never from formatted local times.
-- **Edge cases:** On the October DST night, two local times read alike; the formatter shows the zone's abbreviation (CET or CEST) so they can be told apart. A frontend test runs with the process time zone set elsewhere, so a slip back to the browser's zone fails.
+- **Edge cases:** On the October DST night, two local times read alike; the formatter shows the zone's name or offset, as the locale writes it (CET or CEST in en-GB, GMT+1 or GMT+2 in en-US), so they can be told apart. A frontend test runs with the process time zone set elsewhere, so a slip back to the browser's zone fails.
 - **Not doing / limitations:** No zone per site or per employee; a company with sites in several zones is a production-chapter item. Turning a local time typed by a person into an instant (a correction form) is deferred with that form (D-068).
 - **Challenged:** Not challenged yet. Brief entry from 2026-12-02, rewritten in full in the milestone 6 plan, step 0.
 

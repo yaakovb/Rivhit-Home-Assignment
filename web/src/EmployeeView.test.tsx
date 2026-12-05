@@ -70,7 +70,7 @@ describe('the clock button', () => {
     show((r) => (r.path === '/api/shifts/current' ? json(200, clockedIn) : undefined))
     const line = await screen.findByText(/Clocked in since/)
     expect(line.textContent).toMatch(/\b0?7:00\b/)
-    expect(line.textContent).not.toMatch(/\b20:00\b|\b8:00 PM\b/)
+    expect(line.textContent).not.toMatch(/\b(20:00|0?8:00 PM)\b/)
   })
 
   it('on 409, shows the state the API returned and does not retry the other action', async () => {
@@ -128,7 +128,7 @@ describe('the history', () => {
     })
     const row = (await screen.findByText('8 h 00 min')).closest('tr')
     expect(row?.textContent).toMatch(/\b0?7:00\b/)
-    expect(row?.textContent).toMatch(/\b(15:00|3:00 PM)\b/)
+    expect(row?.textContent).toMatch(/\b(15:00|0?3:00 PM)\b/)
   })
 
   it('marks a corrected clock-out', async () => {
