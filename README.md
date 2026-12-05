@@ -112,6 +112,10 @@ A token lasts 8 hours; log in again after that. The integration tests exercise e
 
 The API writes one JSON object per line to the console (Serilog's compact format, D-073). Each request's lines carry `CompanyId`, `EmployeeId` and `CorrelationId`; the correlation id is the `traceId` in every error response, so a reported error leads to its lines. Levels are set in the `Serilog` section of `appsettings.json`. No emails, passwords or tokens are logged.
 
+## Rate limits
+
+Login is limited per client IP address and clock-in and clock-out per employee, by default 10 requests per 60 seconds each (D-072). Past the limit the API answers `429` with a `Retry-After` header. The limits are in the `RateLimiting` section of `appsettings.json`.
+
 ## Housekeeping
 
 Stop the database with `docker compose down`. Add `-v` to delete its data as well.

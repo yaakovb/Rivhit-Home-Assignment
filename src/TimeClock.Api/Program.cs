@@ -5,6 +5,7 @@ using Microsoft.IdentityModel.Tokens;
 using TimeClock.Api.Admin;
 using TimeClock.Api.Auth;
 using TimeClock.Api.Health;
+using TimeClock.Api.RateLimiting;
 using TimeClock.Api.Logging;
 using TimeClock.Api.Shifts;
 using TimeClock.Application.Time;
@@ -70,6 +71,9 @@ try
 
     builder.Services.AddAuthorization(Policies.Add);
 
+    // Login per IP address, clock-in and clock-out per employee; 429 with Retry-After (D-072).
+    builder.Services.AddTimeClockRateLimiting(builder.Configuration);
+
     var app = builder.Build();
 
     // Check the token settings before touching the database: no signing key, no start (D-059).
@@ -111,6 +115,9 @@ try
     app.UseTenantFromCaller();
     app.UseCallerLogContext();
     app.UseAuthorization();
+
+    // After authorization, so a caller without a token is a 401, and the clock limit knows the employee.
+    app.UseRateLimiter();
 
     app.MapHealthChecks("/health");
     app.MapAuthEndpoints();

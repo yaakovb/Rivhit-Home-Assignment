@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using TimeClock.Api.Auth;
+using TimeClock.Api.RateLimiting;
 using TimeClock.Application.Auth;
 using TimeClock.Application.Shifts;
 
@@ -13,7 +14,8 @@ public static class ShiftEndpoints
 {
     public static IEndpointRouteBuilder MapShiftEndpoints(this IEndpointRouteBuilder app)
     {
-        // Auth sits on the group, so every shift endpoint requires a caller (D-033).
+        // Auth sits on the group, so every shift endpoint requires a caller (D-033). Only the two
+        // clock actions are rate-limited, per employee (D-072); the reads aren't.
         var shifts = app.MapGroup("/api/shifts").RequireAuthorization(Policies.Employee).WithTags("Shifts");
 
         shifts.MapPost("/clock-in", async (ClaimsPrincipal user, ClockService service, CancellationToken ct) =>
@@ -22,10 +24,11 @@ public static class ShiftEndpoints
             return result.Outcome == ClockOutcome.Ok
                 ? Results.Created("/api/shifts/current", result.State)
                 : Problem(result);
-        });
+        }).RequireRateLimiting(RateLimits.Clock);
 
         shifts.MapPost("/clock-out", async (ClaimsPrincipal user, ClockService service, CancellationToken ct) =>
-            Respond(await service.ClockOutAsync(CallerClaims.EmployeeIdOf(user), ct)));
+            Respond(await service.ClockOutAsync(CallerClaims.EmployeeIdOf(user), ct)))
+            .RequireRateLimiting(RateLimits.Clock);
 
         shifts.MapGet("/current", async (ClaimsPrincipal user, ClockService service, CancellationToken ct) =>
             Respond(await service.GetCurrentAsync(CallerClaims.EmployeeIdOf(user), ct)));

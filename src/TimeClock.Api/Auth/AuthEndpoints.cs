@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using TimeClock.Api.RateLimiting;
 using TimeClock.Application.Auth;
 using TimeClock.Application.Shifts;
 using TimeClock.Infrastructure.Auth;
@@ -41,7 +42,7 @@ public static class AuthEndpoints
 
             var token = tokens.Issue(identity);
             return Results.Ok(new LoginResponse(token.AccessToken, "Bearer", token.ExpiresAtUtc));
-        }).AllowAnonymous().WithTags("Auth");
+        }).AllowAnonymous().RequireRateLimiting(RateLimits.Login).WithTags("Auth");
 
         app.MapGet("/api/me", async (ClaimsPrincipal user, AccountService accounts, CancellationToken ct) =>
         {

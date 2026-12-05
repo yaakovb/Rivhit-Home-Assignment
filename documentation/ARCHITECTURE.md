@@ -104,6 +104,7 @@ Built in milestone 4: `ClockService` in Application, which uses the database thr
 ### Cross-cutting
 - `ProblemDetails` for errors; an unexpected exception is a `500` with a `traceId` and no details outside Development.
 - Structured logging with Serilog (D-073): compact JSON on the console, levels from the `Serilog` configuration section. After authentication every event of a request carries `CompanyId`, `EmployeeId` and `CorrelationId` (the `traceId` problem responses return), and one summary event per request has the method, the path without its query string, the status and the time taken. No emails, names, passwords, tokens, headers or bodies are logged. A static logger catches failures before the host is built.
+- Rate limits with ASP.NET Core's built-in limiter (D-072): login per client IP address, clock-in and clock-out per employee from the token, fixed windows from the `RateLimiting` configuration section (validated at startup). A refused request is a `429` `ProblemDetails` with `Retry-After` and never reaches the endpoint. The counters live in the instance's memory.
 - Health checks (`/health`: the database, `Unhealthy` when it's down; the time provider since milestone 2, `Degraded` after a failed call, read from the last result without calling it, D-039).
 - Configuration via `appsettings` + environment variables; no secrets in the repo.
 
