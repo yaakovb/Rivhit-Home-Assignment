@@ -21,6 +21,7 @@ Run from the repo root. Needs the .NET 10 SDK (`global.json`) and Docker running
 | Stop the local database | `docker compose down` |
 | Run the API | `dotnet run --project src/TimeClock.Api --launch-profile http`, then `http://localhost:5168/health`. It migrates the database at startup (D-044) and stops if it can't reach it |
 | Set the connection string | `dotnet user-secrets set "ConnectionStrings:TimeClock" "<connection string>" --project src/TimeClock.Api` (use `Server=127.0.0.1,1433`, not `localhost`) |
+| Set the token signing key | `dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)" --project src/TimeClock.Api` (at least 32 bytes; the API won't start without it, D-059) |
 | Add a migration | `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/TimeClock.Infrastructure --output-dir Persistence/Migrations` |
 
 ## The time rule (the brief's hard constraint)

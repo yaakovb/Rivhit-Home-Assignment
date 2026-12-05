@@ -1,15 +1,16 @@
 using System.Security.Claims;
 
-namespace TimeClock.Api.Auth;
+namespace TimeClock.Application.Auth;
 
 /// <summary>
-/// The claims that identify the caller: the company (the tenant) and the employee. The stand-in
-/// scheme (D-050) sets them now; milestone 5's token carries the same two.
+/// The claims that identify the caller: the company (the tenant), the employee and the role. The
+/// login token carries them (D-057), and the endpoints read only these.
 /// </summary>
 public static class CallerClaims
 {
     public const string CompanyId = "company_id";
     public const string EmployeeId = "employee_id";
+    public const string Role = "role";
 
     public static int? CompanyIdOf(ClaimsPrincipal user) => Read(user, CompanyId);
 

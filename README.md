@@ -30,13 +30,22 @@ dotnet user-secrets set "ConnectionStrings:TimeClock" "Server=127.0.0.1,1433;Dat
 
 Use `127.0.0.1`, not `localhost`: `docker-compose.yml` publishes SQL Server on `127.0.0.1` only, and on machines where `localhost` resolves to IPv6 first the connection times out. If you changed `SQL_PORT` in `.env`, use that port instead of `1433`. Outside development, set the `ConnectionStrings__TimeClock` environment variable instead.
 
+Then give it a key for signing login tokens, at least 32 bytes and random. The API refuses to start without one (D-059):
+
+```bash
+dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)" --project src/TimeClock.Api
+# PowerShell 7: dotnet user-secrets set "Jwt:SigningKey" ([Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))) --project src/TimeClock.Api
+```
+
+Outside development, set the `Jwt__SigningKey` environment variable instead.
+
 **3. Run the API.**
 
 ```bash
 dotnet run --project src/TimeClock.Api --launch-profile http
 ```
 
-At startup the API applies its EF Core migrations, creating the `TimeClock` database on first run (D-044). If it can't reach the database, it stops with the SQL error instead of starting, so check the connection string and that the container is healthy. Then open <http://localhost:5168/health>: it returns `Healthy` (200), or `Unhealthy` (503) if the database is lost while the API runs. If the time provider's last call failed, it returns `Degraded`, still with 200: clocking is rejected until the provider is back, but the rest of the API works (D-039).
+At startup the API applies its EF Core migrations, creating the `TimeClock` database on first run (D-044). If it can't reach the database, it stops with the SQL error instead of starting, so check the connection string and that the container is healthy; without a signing key it stops with a message naming `Jwt:SigningKey`. Then open <http://localhost:5168/health>: it returns `Healthy` (200), or `Unhealthy` (503) if the database is lost while the API runs. If the time provider's last call failed, it returns `Degraded`, still with 200: clocking is rejected until the provider is back, but the rest of the API works (D-039).
 
 **The clock API.** `POST /api/shifts/clock-in`, `POST /api/shifts/clock-out`, `GET /api/shifts/current` and `GET /api/shifts?page=1&pageSize=50`, for the calling employee; each endpoint, with its responses and examples, is in [`API.md`](documentation/API.md), and the flow behind them in [`ARCHITECTURE.md`](documentation/ARCHITECTURE.md#clock-in--out-flow). They can't be tried by hand yet: the local database starts with no company or employee, and login arrives in milestone 5 (D-056). Until then the integration tests exercise them over HTTP against a real SQL Server, naming the caller with the Development/Testing-only `X-Company-Id` and `X-Employee-Id` headers (D-050); see [`TESTING.md`](documentation/TESTING.md).
 

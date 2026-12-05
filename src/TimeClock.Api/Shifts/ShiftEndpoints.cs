@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using TimeClock.Api.Auth;
+using TimeClock.Application.Auth;
 using TimeClock.Application.Shifts;
 
 namespace TimeClock.Api.Shifts;
@@ -50,7 +50,7 @@ public static class ShiftEndpoints
             }
 
             var result = await service.GetHistoryAsync(CallerClaims.EmployeeIdOf(user), page, pageSize, ct);
-            return result.Outcome == ClockOutcome.Ok ? Results.Ok(result.Page) : Problem(new ClockResult(result.Outcome));
+            return result.Outcome == ClockOutcome.Ok ? Results.Ok(result.Page) : Problems.For(result.Outcome);
         });
 
         return app;
@@ -59,21 +59,5 @@ public static class ShiftEndpoints
     private static IResult Respond(ClockResult result) =>
         result.Outcome == ClockOutcome.Ok ? Results.Ok(result.State) : Problem(result);
 
-    /// <summary>Each refusal as <c>ProblemDetails</c>; a 409 carries the current state so the UI can refresh (D-016).</summary>
-    private static IResult Problem(ClockResult result)
-    {
-        var (status, title, detail) = result.Outcome switch
-        {
-            ClockOutcome.UnknownEmployee => (StatusCodes.Status401Unauthorized, "Unknown caller", "The caller isn't an employee of this company."),
-            ClockOutcome.Deactivated => (StatusCodes.Status403Forbidden, "Employee deactivated", "A deactivated employee can't use the time clock."),
-            ClockOutcome.AlreadyClockedIn => (StatusCodes.Status409Conflict, "Already clocked in", "A shift is already open."),
-            ClockOutcome.NotClockedIn => (StatusCodes.Status409Conflict, "Not clocked in", "There is no open shift to clock out of."),
-            ClockOutcome.TimeUnavailable => (StatusCodes.Status503ServiceUnavailable, "Time service unavailable", "The time service didn't answer, so nothing was recorded. Try again."),
-            ClockOutcome.TimeInconsistent => (StatusCodes.Status503ServiceUnavailable, "Time service unavailable", "The time service returned a time that isn't after the last recorded one, so nothing was recorded. Try again."),
-            _ => throw new InvalidOperationException($"No problem mapping for {result.Outcome}."),
-        };
-
-        var extensions = result.State is null ? null : new Dictionary<string, object?> { ["state"] = result.State };
-        return Results.Problem(detail, statusCode: status, title: title, extensions: extensions);
-    }
+    private static IResult Problem(ClockResult result) => Problems.For(result.Outcome, result.State);
 }

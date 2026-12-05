@@ -1,3 +1,4 @@
+using TimeClock.Application.Auth;
 using TimeClock.Infrastructure.Persistence;
 
 namespace TimeClock.Api.Auth;

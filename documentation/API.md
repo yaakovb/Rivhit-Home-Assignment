@@ -1,10 +1,10 @@
 # API
 
-The HTTP endpoints, one section each. Built in milestone 4; login (milestone 5) changes only how the caller is identified, not the endpoints. The flow behind them is in [ARCHITECTURE.md](ARCHITECTURE.md#clock-in--out-flow), and the decisions are in [DECISIONS.md](../DECISIONS.md).
+The HTTP endpoints, one section each. The clock endpoints were built in milestone 4, login in milestone 5; login changed only how the caller is identified, not the clock endpoints. The flow behind them is in [ARCHITECTURE.md](ARCHITECTURE.md#clock-in--out-flow), and the decisions are in [DECISIONS.md](../DECISIONS.md).
 
 ## Conventions
 
-- **Base path:** `/api/shifts`. JSON, camelCase property names.
+- **Base paths:** `/api/auth` and `/api/me` for login and the caller, `/api/shifts` for the caller's shifts. JSON, camelCase property names, enums by name (`"CompanyAdmin"`).
 - **Times:** every instant is UTC, ISO 8601 with `Z` (D-017). Each response carries the company's `timeZone` (IANA), which the UI uses to show local times.
 - **No client times:** no endpoint accepts a time. Clock-in and clock-out times come only from the external time provider, for the company's zone (the time rule, D-031).
 - **The caller:** every endpoint acts on the calling employee's own data, in the caller's company. The employee and the company come from the authenticated identity, never from the body, route or query string.
@@ -12,21 +12,22 @@ The HTTP endpoints, one section each. Built in milestone 4; login (milestone 5) 
 
 ## Authentication
 
-Until login exists (milestone 5), a stand-in scheme names the caller with two headers (D-050):
+Log in with `POST /api/auth/login` (below) and send the token on every other request:
 
-| Header | Value |
-|--------|-------|
-| `X-Company-Id` | The company's id, a positive integer |
-| `X-Employee-Id` | The employee's id in that company, a positive integer |
+```
+Authorization: Bearer <accessToken>
+```
 
-The scheme is registered **only in the Development and Testing environments**. In any other environment nobody is authenticated, so every shift endpoint returns `401`, and the headers are ignored. Milestone 5's token carries the same two claims (`company_id`, `employee_id`), so only the scheme changes.
+The token is a JWT signed with HS256, valid for 8 hours (`Jwt:Lifetime`), with no refresh: when it expires, log in again (D-059). It carries the caller's `company_id`, `employee_id` and `role`; the tenant comes only from it. A missing, expired, wrongly signed or altered token gets `401`.
+
+*Until milestone 5's step 3:* in Development and Testing, a request without a bearer token may still name the caller with milestone 4's stand-in headers `X-Company-Id` and `X-Employee-Id` (D-050). Step 3 removes them (D-064).
 
 ## Status codes used by every endpoint
 
 | Status | `title` | When |
 |--------|---------|------|
-| `401` | `Unauthorized` | No caller, or malformed headers (missing, not a positive integer) |
-| `401` | `Unknown caller` | The employee id isn't an employee of the named company |
+| `401` | `Unauthorized` | No valid token |
+| `401` | `Unknown caller` | The token's employee isn't an employee of the token's company |
 | `403` | `Employee deactivated` | The employee is deactivated: every shift endpoint is refused, reads included (D-052) |
 
 ## The shift object
@@ -52,6 +53,51 @@ Returned by `clock-in`, `clock-out` and `current`, and inside a `409` as `state`
 | `isClockedIn` | boolean | Whether the employee has an open shift after this request |
 | `shift` | shift or `null` | The open shift; after a clock-out, the shift just closed; otherwise `null` |
 | `timeZone` | string | The company's IANA zone, such as `Europe/Zurich` |
+
+---
+
+## `POST /api/auth/login`
+
+Logs in with email and password and returns a token (D-057, D-058). No token needed. Email is unique across all companies, so it alone finds the employee and their company.
+
+**Request:**
+
+```json
+{ "email": "anna@acme.ch", "password": "correct horse battery" }
+```
+
+The email's case doesn't matter. A password has at least 10 characters (D-063), checked when it's set.
+
+**Responses:**
+
+| Status | Body | When |
+|--------|------|------|
+| `200 OK` | `accessToken`, `tokenType` (`Bearer`), `expiresAtUtc` | The email and password match an active employee |
+| `400 Bad Request` | Validation problem | `email` or `password` is missing |
+| `401 Unauthorized` | Problem `Login failed`, detail "The email or password is wrong." | **Every** failure, with the same body: an unknown email, a wrong password, an employee with no password yet, or a deactivated employee (D-063). Timing can still differ for an unknown email (a known limitation) |
+
+`200`:
+
+```json
+{ "accessToken": "eyJhbGciOiJIUzI1NiIs...", "tokenType": "Bearer", "expiresAtUtc": "2026-12-07T15:00:00Z" }
+```
+
+---
+
+## `GET /api/me`
+
+The caller, with their role and the company's time zone; the UI needs both.
+
+**Responses:**
+
+| Status | Body | When |
+|--------|------|------|
+| `200 OK` | The caller | A valid token of an active employee |
+| `401`, `403` | Problem | See above |
+
+```json
+{ "employeeId": 1, "email": "anna@acme.ch", "fullName": "Anna Muster", "role": "Employee", "companyId": 1, "companyName": "Acme", "timeZone": "Europe/Zurich" }
+```
 
 ---
 

@@ -15,6 +15,9 @@ public sealed class TimeClockApiFactory(
     string connectionString, Action<IServiceCollection>? configureServices = null, string environment = "Testing")
     : WebApplicationFactory<Program>
 {
+    /// <summary>The token signing key for this test run.</summary>
+    public static readonly string SigningKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // Not "Development", so the developer's user-secrets never leak into a test run.
@@ -23,6 +26,9 @@ public sealed class TimeClockApiFactory(
         // UseSetting is applied before Program reads the configuration.
         builder.UseSetting(
             $"ConnectionStrings:{DependencyInjection.ConnectionStringName}", connectionString);
+
+        // A signing key generated for this test run, never a key from the repo (D-059).
+        builder.UseSetting("Jwt:SigningKey", SigningKey);
 
         if (configureServices is not null)
         {
