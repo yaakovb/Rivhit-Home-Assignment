@@ -731,7 +731,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 ## D-066: The UI is Vite, React and TypeScript, with React as the only runtime library
 
 - **Date:** 2026-12-05
-- **Context:** Milestone 6 adds the brief's mandatory React UI. The brief puts the focus on the backend, so the UI should be small, quick to build and easy to change live in the interview.
+- **Context:** Milestone 6 adds the brief's mandatory React UI. The brief puts the focus on the backend, so the UI should be small, easy to read and easy to change live in the interview.
 - **Options considered:**
   1. Vite, React and TypeScript, with React as the only runtime library: no router, no data-fetching or state library, no component kit; plain CSS and `fetch` behind one small typed client.
   2. The same, plus React Router and TanStack Query.
@@ -762,7 +762,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 ## D-068: The admin UI shows the overdue list and the employees; corrections stay API-only
 
 - **Date:** 2026-12-05
-- **Context:** Milestone 5 built the admin endpoints (D-062). The UI has to pick which of them become screens, with the deadline the next morning.
+- **Context:** Milestone 5 built the admin endpoints (D-062). The UI has to pick which of them become screens.
 - **Options considered:**
   1. The overdue list, the company's shifts and the employees; the correction API-only.
   2. Option 1 plus a correction form, which turns a local time in the company's zone into UTC.
@@ -771,7 +771,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Why:** A list of every shift in the company answers no question an admin asks; one employee's month does, because it's what payroll needs. The correction form is the one screen that would turn a typed local time into an instant, the DST trap the brief warns about, and the browser has no built-in zone-to-UTC conversion.
 - **Consequences:** `GET /api/admin/shifts` stays in the API without a screen. The overdue screen says that a forgotten clock-out is closed through the API, as the README shows.
 - **Edge cases:** An `Employee` never sees the admin screens, but hiding them isn't the check: the server's `CompanyAdmin` policy is (D-062).
-- **Not doing / limitations:** An admin can't close a forgotten clock-out without `curl`. The form, with the doubled October hour and the missing March hour, is deferred to milestone 8 if time allows.
+- **Not doing / limitations:** An admin can't close a forgotten clock-out without `curl`. The form, with the doubled October hour and the missing March hour, is deferred to milestone 8.
 - **Challenged:** Not challenged yet. Proposed in the milestone 6 plan (P3), approved by the user, then revised by the user on 2026-12-05.
 
 ## D-069: An employee's month: shifts and total time, computed on the server in the company's zone
@@ -799,7 +799,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
   2. Option 1 plus Playwright end-to-end tests against the real API.
   3. No frontend tests; CI only builds `web/`.
 - **Decision:** Option 1 (the user's choice, as recommended).
-- **Why:** It proves the frontend rules in seconds. The backend's integration tests already prove the API end to end against SQL Server; Playwright would need the API, a database and a browser in CI, too much for the time left.
+- **Why:** It proves the frontend rules in seconds. The backend's integration tests already prove the API end to end against SQL Server; Playwright would need the API, a database and a browser in CI, for little the integration tests don't already prove.
 - **Consequences:** Tests check that clock requests carry no body or time, a `409` refreshes the state, a `503` asks to try again, times show in the company's zone with the process zone set elsewhere, a `401` returns to login, and an `Employee` sees no admin screen. The CI workflow gets a separate `web` job on Node 24.
 - **Edge cases:** The zone test sets `TZ` to a zone far from Zurich, so a formatter that falls back to the browser's zone fails it.
 - **Not doing / limitations:** No browser-level end-to-end tests and no visual checks; how the UI looks is reviewed by the user by hand.

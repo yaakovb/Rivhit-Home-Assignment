@@ -62,7 +62,7 @@ Proposed and decided on 2026-12-05 (multiple-choice questions), each as recommen
 2. Option 1 plus the correction form: the admin enters the end of the shift as a local time in the company's zone, and the UI converts it to UTC, asking which one is meant on the DST fall-back hour and refusing a time that doesn't exist on the spring-forward night.
 3. Only the overdue list and the employees.
 
-*Recommendation: option 1.* The correction is the one place the UI would have to turn a local wall time into an instant, the exact DST trap the brief warns about, and the browser has no built-in zone-to-UTC conversion (it needs a library or a careful helper, plus tests for both DST nights). With the deadline tomorrow, the API path is enough to show it; the form goes to milestone 8 if time allows.
+*Recommendation: option 1.* The correction is the one place the UI would have to turn a local wall time into an instant, the exact DST trap the brief warns about, and the browser has no built-in zone-to-UTC conversion (it needs a library or a careful helper, plus tests for both DST nights). The API path already shows the correction end to end; the form goes to milestone 8.
 *What we give up:* an admin can't fix a forgotten clock-out without `curl`. The overdue list says how.
 
 **P4. Frontend tests and CI. Decided: option 1, as recommended.**
@@ -70,7 +70,7 @@ Proposed and decided on 2026-12-05 (multiple-choice questions), each as recommen
 2. Option 1 plus Playwright end-to-end against the real API.
 3. No frontend tests; CI only builds `web/`.
 
-*Recommendation: option 1.* It proves the frontend rules that touch the brief (no client time, the company's zone, `409` and `503`) in seconds. The backend's integration tests already prove the API end to end; Playwright would need the API, SQL Server and a browser in CI, too much for the time left.
+*Recommendation: option 1.* It proves the frontend rules that touch the brief (no client time, the company's zone, `409` and `503`) in seconds. The backend's integration tests already prove the API end to end; Playwright would need the API, SQL Server and a browser in CI, for little the integration tests don't already prove.
 
 **P5. The employee's month: shifts and total time (added with the revised P3). Decided by you, each as recommended.**
 - **Where it's computed:** 1. **a new endpoint,** `GET /api/admin/employees/{id}/shifts?month=YYYY-MM`, returning the month's shifts, the total in seconds, the employee's name and the months to choose from; 2. the UI pages through `GET /api/admin/shifts?employeeId=` and groups by month in the browser. *Decided: 1.* Payroll math and zone bucketing belong on the server, tested against SQL Server; the frontend standards forbid computing them in the browser.
@@ -110,7 +110,6 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 
 ## Risks
 
-- **Time.** The deadline is tomorrow 10:00, with milestone 7 (hardening) and milestone 8 (docs and submission) still to come. *Mitigation:* the smallest options in P1–P5; if time runs short, the employee window's drop-down falls back to the current month only, then the history's paging UI.
 - **Showing times in the wrong zone.** `new Date(...).toLocaleString()` silently uses the browser's zone. *Mitigation:* one formatting helper that always passes the company's `timeZone`; a test run with `TZ` set to another zone; the bite check in step 3.
 - **A client time sneaking into a request.** *Mitigation:* the clock calls send no body; a test asserts it; a search for `Date.now()` and `new Date()` in request code; `code-review` checks it.
 - **CI gets slower or flaky.** *Mitigation:* the `web` job is separate from the .NET job and only installs, type-checks, tests and builds; `npm ci` with the lockfile committed.
@@ -132,7 +131,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 
 | Finding | Moves to | What to do there |
 |---------|----------|------------------|
-| The correction form, and with it the DST-ambiguous local hour (P3, plan 05's row) | Milestone 8, if time allows | A form that turns a local time in the company's zone into UTC, asking on the fall-back hour and refusing the spring-forward gap, with tests on both Zurich DST nights |
+| The correction form, and with it the DST-ambiguous local hour (P3, plan 05's row) | Milestone 8 | A form that turns a local time in the company's zone into UTC, asking on the fall-back hour and refusing the spring-forward gap, with tests on both Zurich DST nights |
 | Every item deferred to milestones 7–8 by plans 00 to 05 | As listed there | Unchanged by this plan |
 
 ## Claude corrections
