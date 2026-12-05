@@ -15,8 +15,11 @@ internal sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
         builder.Property(e => e.FullName).HasMaxLength(Employee.FullNameMaxLength).IsRequired();
         builder.Property(e => e.Role).HasConversion<string>().HasMaxLength(32).IsUnicode(false);
 
-        // The same email can exist in different companies, once per company.
-        builder.HasIndex(e => new { e.CompanyId, e.Email }).IsUnique();
+        builder.Property(e => e.PasswordHash).HasMaxLength(Employee.PasswordHashMaxLength).IsUnicode(false);
+
+        // Unique across all companies, so login can find the employee by email alone (D-058).
+        builder.HasIndex(e => e.Email).IsUnique();
+        builder.HasIndex(e => e.CompanyId);
 
         builder.HasOne<Company>().WithMany().HasForeignKey(e => e.CompanyId).OnDelete(DeleteBehavior.Restrict);
     }

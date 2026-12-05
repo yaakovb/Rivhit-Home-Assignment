@@ -1,33 +1,35 @@
 # API
 
-The HTTP endpoints, one section each. Built in milestone 4; login (milestone 5) changes only how the caller is identified, not the endpoints. The flow behind them is in [ARCHITECTURE.md](ARCHITECTURE.md#clock-in--out-flow), and the decisions are in [DECISIONS.md](../DECISIONS.md).
+The HTTP endpoints, one section each. The clock endpoints were built in milestone 4, login in milestone 5; login changed only how the caller is identified, not the clock endpoints. The flow behind them is in [ARCHITECTURE.md](ARCHITECTURE.md#clock-in--out-flow), and the decisions are in [DECISIONS.md](../DECISIONS.md).
 
 ## Conventions
 
-- **Base path:** `/api/shifts`. JSON, camelCase property names.
+- **Base paths:** `/api/auth` and `/api/me` for login and the caller, `/api/shifts` for the caller's shifts, `/api/admin` for the company admin (D-062). JSON, camelCase property names, enums by name (`"CompanyAdmin"`).
 - **Times:** every instant is UTC, ISO 8601 with `Z` (D-017). Each response carries the company's `timeZone` (IANA), which the UI uses to show local times.
-- **No client times:** no endpoint accepts a time. Clock-in and clock-out times come only from the external time provider, for the company's zone (the time rule, D-031).
-- **The caller:** every endpoint acts on the calling employee's own data, in the caller's company. The employee and the company come from the authenticated identity, never from the body, route or query string.
+- **No client times:** no clock endpoint accepts a time. Clock-in and clock-out times come only from the external time provider, for the company's zone (the time rule, D-031). The one exception is the admin's correction of a forgotten clock-out (D-065), below.
+- **The caller:** the shift endpoints act on the calling employee's own data; the admin endpoints act on the caller's company. The employee, the company and the role come from the token, never from the body, route or query string. An id in an admin route or query (`employeeId`) only picks within the caller's company: another company's ids are simply not found.
 - **Errors:** `application/problem+json` (`ProblemDetails`, RFC 9457), with `type`, `title`, `status`, usually `detail`, and a `traceId` for the logs.
 
 ## Authentication
 
-Until login exists (milestone 5), a stand-in scheme names the caller with two headers (D-050):
+Log in with `POST /api/auth/login` (below) and send the token on every other request:
 
-| Header | Value |
-|--------|-------|
-| `X-Company-Id` | The company's id, a positive integer |
-| `X-Employee-Id` | The employee's id in that company, a positive integer |
+```
+Authorization: Bearer <accessToken>
+```
 
-The scheme is registered **only in the Development and Testing environments**. In any other environment nobody is authenticated, so every shift endpoint returns `401`, and the headers are ignored. Milestone 5's token carries the same two claims (`company_id`, `employee_id`), so only the scheme changes.
+The token is a JWT signed with HS256, valid for 8 hours (`Jwt:Lifetime`), with no refresh: when it expires, log in again (D-059). It carries the caller's `company_id`, `employee_id` and `role`; the tenant comes only from it. A missing, expired, wrongly signed or altered token gets `401`.
+
+Milestone 4's stand-in headers (`X-Company-Id`, `X-Employee-Id`) are gone and ignored in every environment (D-064).
 
 ## Status codes used by every endpoint
 
 | Status | `title` | When |
 |--------|---------|------|
-| `401` | `Unauthorized` | No caller, or malformed headers (missing, not a positive integer) |
-| `401` | `Unknown caller` | The employee id isn't an employee of the named company |
-| `403` | `Employee deactivated` | The employee is deactivated: every shift endpoint is refused, reads included (D-052) |
+| `401` | `Unauthorized` | No valid token |
+| `401` | `Unknown caller` | The token's employee isn't an employee of the token's company |
+| `403` | `Employee deactivated` | The employee is deactivated: every shift and admin endpoint is refused, reads included (D-052) |
+| `403` | `Forbidden` | An `Employee` calls an `/api/admin` endpoint; only a `CompanyAdmin` may (the `CompanyAdmin` policy, D-062). The role is read from the token (D-059) |
 
 ## The shift object
 
@@ -52,6 +54,51 @@ Returned by `clock-in`, `clock-out` and `current`, and inside a `409` as `state`
 | `isClockedIn` | boolean | Whether the employee has an open shift after this request |
 | `shift` | shift or `null` | The open shift; after a clock-out, the shift just closed; otherwise `null` |
 | `timeZone` | string | The company's IANA zone, such as `Europe/Zurich` |
+
+---
+
+## `POST /api/auth/login`
+
+Logs in with email and password and returns a token (D-057, D-058). No token needed. Email is unique across all companies, so it alone finds the employee and their company.
+
+**Request:**
+
+```json
+{ "email": "anna@acme.ch", "password": "correct horse battery" }
+```
+
+The email's case doesn't matter. A password has at least 10 characters (D-063), checked when it's set.
+
+**Responses:**
+
+| Status | Body | When |
+|--------|------|------|
+| `200 OK` | `accessToken`, `tokenType` (`Bearer`), `expiresAtUtc` | The email and password match an active employee |
+| `400 Bad Request` | Validation problem | `email` or `password` is missing |
+| `401 Unauthorized` | Problem `Login failed`, detail "The email or password is wrong." | **Every** failure, with the same body: an unknown email, a wrong password, an employee with no password yet, or a deactivated employee (D-063). Timing can still differ for an unknown email (a known limitation) |
+
+`200`:
+
+```json
+{ "accessToken": "eyJhbGciOiJIUzI1NiIs...", "tokenType": "Bearer", "expiresAtUtc": "2026-12-07T15:00:00Z" }
+```
+
+---
+
+## `GET /api/me`
+
+The caller, with their role and the company's time zone; the UI needs both.
+
+**Responses:**
+
+| Status | Body | When |
+|--------|------|------|
+| `200 OK` | The caller | A valid token of an active employee |
+| `401`, `403` | Problem | See above |
+
+```json
+{ "employeeId": 1, "email": "anna@acme.ch", "fullName": "Anna Muster", "role": "Employee", "companyId": 1, "companyName": "Acme", "timeZone": "Europe/Zurich" }
+```
 
 ---
 
@@ -235,6 +282,152 @@ The caller's shifts, newest first (by clock-in), one page at a time (D-053).
   "traceId": "00-c9faef9af133d9879a8126f50327c233-8fe071f26dd6524f-00"
 }
 ```
+
+---
+
+## Admin endpoints
+
+For the company admin (role `CompanyAdmin`, D-062), all under `/api/admin` and behind the `CompanyAdmin` policy. An admin is also an employee, so they clock with the shift endpoints like anyone else. Every admin endpoint sees only the caller's company.
+
+### The admin shift object
+
+| Property | Type | Meaning |
+|----------|------|---------|
+| `employeeId` | integer | Whose shift it is |
+| `employeeName` | string | Their full name |
+| `shift` | shift | The shift, as above, `isOverdue` included |
+
+### The employee object
+
+| Property | Type | Meaning |
+|----------|------|---------|
+| `id` | integer | The employee's id |
+| `email` | string | Lower case; unique across all companies (D-058) |
+| `fullName` | string | |
+| `role` | string | `Employee` or `CompanyAdmin` |
+| `isActive` | boolean | `false` once deactivated; a deactivated employee can't log in or use any endpoint (D-052) |
+| `hasPassword` | boolean | Whether they can log in. The hash itself never leaves the server |
+
+---
+
+## `GET /api/admin/shifts`
+
+The company's shifts, every employee's, newest first (by clock-in), one page at a time.
+
+**Query parameters:** `page` and `pageSize`, with the same defaults and rules as `GET /api/shifts`; `employeeId` (optional) for one employee's shifts. An `employeeId` of another company returns no items.
+
+**Responses:**
+
+| Status | Body | When |
+|--------|------|------|
+| `200 OK` | Page: `items` (admin shift objects), `page`, `pageSize`, `totalCount`, `timeZone` | Always, for valid parameters |
+| `400 Bad Request` | Validation problem | `page` or `pageSize` out of range, as in `GET /api/shifts` |
+| `401`, `403` | Problem | See above |
+
+```json
+{
+  "items": [
+    { "employeeId": 3, "employeeName": "Ben Keller", "shift": { "id": 7, "clockInUtc": "2026-12-14T06:00:00Z", "clockInSource": "time.now", "clockOutUtc": null, "clockOutSource": null, "durationSeconds": null, "isOverdue": true } }
+  ],
+  "page": 1,
+  "pageSize": 50,
+  "totalCount": 1,
+  "timeZone": "Europe/Zurich"
+}
+```
+
+---
+
+## `GET /api/admin/shifts/overdue`
+
+The open shifts clocked in more than 12 hours ago (`Shifts:OverdueAfter`, D-014): probably forgotten clock-outs, for the admin to follow up. Oldest first. Not paged: an employee has at most one open shift, so the list is at most one row per employee. "Overdue" is computed from the server clock when read; it's a flag, not a record time.
+
+**Responses:**
+
+| Status | Body | When |
+|--------|------|------|
+| `200 OK` | `items` (admin shift objects, each with `isOverdue: true`), `timeZone` | Always; an empty `items` when nothing is overdue |
+| `401`, `403` | Problem | See above |
+
+---
+
+## `POST /api/admin/shifts/{id}/close`
+
+Closes a forgotten open shift at the time the admin states (D-015, D-065): the one clock-out time that doesn't come from the time provider. The shift's `clockOutSource` becomes `correction`, and a `Corrected` audit entry keeps the admin, the reason, and the shift before and after. The employee may be deactivated.
+
+**Request:**
+
+```json
+{ "clockOutUtc": "2026-12-14T17:30:00Z", "reason": "Forgot to clock out; left at 18:30, confirmed by phone" }
+```
+
+`clockOutUtc` must be UTC with a `Z`. `reason` is required, at most 500 characters.
+
+**Responses:**
+
+| Status | Body | When |
+|--------|------|------|
+| `200 OK` | The admin shift object, closed, with `clockOutSource: "correction"` | Closed |
+| `400 Bad Request` | Validation problem with `errors` per field | `clockOutUtc` missing or not UTC (no `Z`, or an offset); `reason` missing, blank or too long |
+| `400 Bad Request` | Problem `Bad Request`, no `errors` | `clockOutUtc` isn't a date at all (the framework refuses the body before the endpoint runs) |
+| `400 Bad Request` | Problem `Invalid clock-out time` | The time isn't after the clock-in, or isn't at least a minute before now (by the server clock; the margin keeps the employee's next clock-in from overlapping it, D-051) |
+| `404 Not Found` | Problem `Not found` | No such shift in this company, including another company's shift |
+| `409 Conflict` | Problem `Shift already closed` | The shift is closed, by the employee or an earlier correction. A closed shift is never edited |
+| `401`, `403` | Problem | See above; an `Employee` can't correct, not even their own shift |
+
+Nothing is written on any refusal.
+
+---
+
+## `GET /api/admin/employees`
+
+The company's employees, active and deactivated, by name.
+
+**Responses:**
+
+| Status | Body | When |
+|--------|------|------|
+| `200 OK` | An array of employee objects | Always |
+| `401`, `403` | Problem | See above |
+
+---
+
+## `POST /api/admin/employees`
+
+Creates an employee in the caller's company with an initial password, which the admin passes on (D-062). There is no self-registration and no password change yet.
+
+**Request:**
+
+```json
+{ "email": "ben@acme.ch", "fullName": "Ben Keller", "role": "Employee", "password": "initial password 1" }
+```
+
+**Responses:**
+
+| Status | Body | When |
+|--------|------|------|
+| `201 Created` | The employee object (no `Location`: there is no endpoint for one employee) | Created; they can log in at once |
+| `400 Bad Request` | Validation problem with `errors` per field | `email` missing, too long, or not one `@` with text on both sides and no spaces (surrounding spaces are trimmed); `fullName` missing or over 200 characters; `role` missing; `password` under 10 characters (D-063) |
+| `400 Bad Request` | Problem `Bad Request`, no `errors` | `role` isn't `Employee` or `CompanyAdmin` (the framework refuses the body before the endpoint runs) |
+| `409 Conflict` | Problem `Email in use` | An employee already has this email, in this or **another** company (D-058). The problem doesn't say which company |
+| `401`, `403` | Problem | See above |
+
+---
+
+## `POST /api/admin/employees/{id}/deactivate`
+
+Deactivates an employee of the caller's company (D-052). Their shifts stay; an open shift stays open for a correction. Doing it twice is fine. An admin may deactivate themselves (D-062), and is refused from then on, but the company's last active admin can't be deactivated.
+
+**Request:** no body.
+
+**Responses:**
+
+| Status | Body | When |
+|--------|------|------|
+| `200 OK` | The employee object, `isActive: false` | Deactivated |
+| `409 Conflict` | Problem `Last active admin` | The employee is the company's only active `CompanyAdmin`; create another admin first (D-062) |
+| `404 Not Found` | Problem `Not found` | No such employee in this company, including another company's employee |
+| `401`, `403` | Problem | See above |
 
 ---
 

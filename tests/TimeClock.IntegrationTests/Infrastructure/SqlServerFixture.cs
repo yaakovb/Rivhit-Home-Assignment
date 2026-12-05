@@ -11,7 +11,7 @@ namespace TimeClock.IntegrationTests.Infrastructure;
 public sealed class SqlServerFixture : IAsyncLifetime
 {
     // The same pinned cumulative update as docker-compose.yml; change both together.
-    public const string Image = "mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04";
+    public const string Image = "mcr.microsoft.com/mssql/server:2022-CU27-GDR2-ubuntu-22.04";
 
     private readonly MsSqlContainer _container = new MsSqlBuilder(Image).Build();
 

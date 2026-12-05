@@ -2,9 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using TimeClock.Application.Admin;
+using TimeClock.Application.Auth;
 using TimeClock.Application.Persistence;
 using TimeClock.Application.Shifts;
 using TimeClock.Application.Tenancy;
+using TimeClock.Infrastructure.Auth;
 using TimeClock.Infrastructure.Persistence;
 using TimeClock.Infrastructure.Time;
 
@@ -42,6 +45,10 @@ public static class DependencyInjection
             .Validate(o => o.OverdueAfter > TimeSpan.Zero, "Shifts:OverdueAfter must be positive.")
             .ValidateOnStart();
         services.AddScoped<ClockService>();
+        services.AddScoped<AccountService>();
+        services.AddScoped<AdminService>();
+        services.AddScoped<DevelopmentSeed>();
+        services.AddLoginTokens(configuration);
 
         services.AddTimeSource(configuration);
 

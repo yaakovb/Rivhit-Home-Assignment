@@ -53,4 +53,17 @@ public sealed class ShiftViewsTests
 
         json.RootElement.TryGetProperty("providerAnswer", out _).ShouldBeFalse();
     }
+
+    [Fact]
+    public void A_correction_keeps_the_reason_and_the_correction_source_but_no_provider()
+    {
+        var shift = new Shift(1, 1, In, "time.now");
+        shift.ClockOut(In.AddHours(8), Shift.CorrectionSource);
+
+        using var json = JsonDocument.Parse(ShiftViews.AuditJson(shift, reason: "Forgot to clock out"));
+
+        json.RootElement.GetProperty("reason").GetString().ShouldBe("Forgot to clock out");
+        json.RootElement.GetProperty("clockOutSource").GetString().ShouldBe("correction");
+        json.RootElement.TryGetProperty("provider", out _).ShouldBeFalse();
+    }
 }

@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TimeClock.Domain.Companies;
 using TimeClock.Domain.Employees;
@@ -56,6 +58,28 @@ public sealed class TestDatabase(SqlServerFixture sqlServer, string name, Action
             await db.SaveChangesAsync(ct);
 
             return new Tenant(company.Id, employee.Id, shift.Id, audit.Id);
+        }
+    }
+
+    /// <summary>Gives the tenant's employee a password, hashed the way the app hashes it (D-057).</summary>
+    public async Task SetPasswordAsync(Tenant tenant, string password, CancellationToken ct)
+    {
+        var (scope, db) = As(tenant.CompanyId);
+        using (scope)
+        {
+            var employee = await db.Employees.SingleAsync(e => e.Id == tenant.EmployeeId, ct);
+            employee.SetPasswordHash(scope.ServiceProvider.GetRequiredService<IPasswordHasher<Employee>>().HashPassword(employee, password));
+            await db.SaveChangesAsync(ct);
+        }
+    }
+
+    /// <summary>The tenant's employee's email.</summary>
+    public async Task<string> EmailOfAsync(Tenant tenant, CancellationToken ct)
+    {
+        var (scope, db) = As(tenant.CompanyId);
+        using (scope)
+        {
+            return (await db.Employees.SingleAsync(e => e.Id == tenant.EmployeeId, ct)).Email;
         }
     }
 

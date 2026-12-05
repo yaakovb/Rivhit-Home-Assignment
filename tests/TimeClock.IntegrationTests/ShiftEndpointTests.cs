@@ -190,12 +190,4 @@ public sealed class ShiftEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
         (await crossed.GetAsync("/api/shifts", Ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (await crossed.PostAsync("/api/shifts/clock-in", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
-
-    /// <summary>The server clock, set by the test; it starts at the real time.</summary>
-    private sealed class ServerClock : TimeProvider
-    {
-        public DateTime Now { get; set; } = DateTime.UtcNow;
-
-        public override DateTimeOffset GetUtcNow() => new(DateTime.SpecifyKind(Now, DateTimeKind.Utc));
-    }
 }

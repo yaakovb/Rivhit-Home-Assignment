@@ -48,20 +48,17 @@ public sealed class SchemaTests(SqlServerFixture sqlServer) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task An_email_is_unique_per_company_only()
+    public async Task An_email_is_unique_across_all_companies()
     {
+        // D-058: login finds the employee by email alone, so one address means one employee.
         var other = await _database.AddTenantAsync("Other" + Guid.NewGuid().ToString("N")[..8], Ct);
         var (scope, db) = _database.As(_acme.CompanyId);
         using (scope)
         {
             var email = (await db.Employees.SingleAsync(e => e.Id == _acme.EmployeeId, Ct)).Email;
 
-            // The same address in another company is fine.
-            db.Employees.Add(new Employee(other.CompanyId, email, "Anna Andere", EmployeeRole.Employee));
-            await db.SaveChangesAsync(Ct);
-
-            // A second one in the same company, differently cased, isn't.
-            db.Employees.Add(new Employee(_acme.CompanyId, email.ToUpperInvariant(), "Anna Zwei", EmployeeRole.Employee));
+            // The same address in another company, differently cased, is refused.
+            db.Employees.Add(new Employee(other.CompanyId, email.ToUpperInvariant(), "Anna Andere", EmployeeRole.Employee));
             var ex = await Should.ThrowAsync<DbUpdateException>(() => db.SaveChangesAsync(Ct));
             ex.InnerException.ShouldBeOfType<SqlException>().Number.ShouldBe(2601); // unique index violation
         }

@@ -3,6 +3,8 @@
   <ItemGroup>
     <!-- The use cases query the database through ITimeClockDbContext (D-055). -->
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <!-- PasswordHasher<T> (PBKDF2) without the Identity store (D-057). -->
+    <PackageReference Include="Microsoft.Extensions.Identity.Core" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,10 +1,15 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using TimeClock.Api.Admin;
 using TimeClock.Api.Auth;
 using TimeClock.Api.Health;
 using TimeClock.Api.Shifts;
 using TimeClock.Application.Time;
+using TimeClock.Application.Auth;
 using TimeClock.Infrastructure;
+using TimeClock.Infrastructure.Auth;
 using TimeClock.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -19,28 +24,48 @@ builder.Services.AddHealthChecks()
 
 builder.Services.AddProblemDetails();
 
-// Login arrives in milestone 5. Until then the stand-in headers name the caller, and only in
-// Development and Testing (D-050); anywhere else nobody is authenticated.
-if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
-{
-    builder.Services.AddAuthentication(StandInAuthenticationHandler.SchemeName)
-        .AddScheme<AuthenticationSchemeOptions, StandInAuthenticationHandler>(StandInAuthenticationHandler.SchemeName, null);
-}
-else
-{
-    builder.Services.AddAuthentication(NoLoginYetAuthenticationHandler.SchemeName)
-        .AddScheme<AuthenticationSchemeOptions, NoLoginYetAuthenticationHandler>(NoLoginYetAuthenticationHandler.SchemeName, null);
-}
+// Enums are sent by name ("CompanyAdmin"), not by number, so the API reads without a lookup table.
+builder.Services.ConfigureHttpJsonOptions(json =>
+    json.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
-builder.Services.AddAuthorization();
+// The caller is authenticated by the login token only, in every environment (JWT bearer, D-057,
+// D-059, D-064): signed with the configured key, from our issuer for our audience, not expired.
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
+    {
+        bearer.MapInboundClaims = false; // keep company_id, employee_id and role as issued
+        bearer.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidIssuer = jwt.Value.Issuer,
+            ValidAudience = jwt.Value.Audience,
+            IssuerSigningKey = jwt.Value.CreateSigningKey(),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            NameClaimType = CallerClaims.EmployeeId,
+            RoleClaimType = CallerClaims.Role,
+            ClockSkew = TimeSpan.FromSeconds(30),
+        };
+    });
+
+builder.Services.AddAuthorization(Policies.Add);
 
 var app = builder.Build();
+
+// Check the token settings before touching the database: no signing key, no start (D-059).
+_ = app.Services.GetRequiredService<IOptions<JwtOptions>>().Value;
 
 // The app applies its migrations at startup, in every environment (D-044). If the database
 // can't be reached or a migration fails, the app stops here instead of serving requests.
 using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<TimeClockDbContext>().Database.Migrate();
+
+    // The demo company and users for a local try, in Development only (D-061).
+    if (app.Environment.IsDevelopment())
+    {
+        await scope.ServiceProvider.GetRequiredService<DevelopmentSeed>()
+            .RunAsync(app.Configuration[DevelopmentSeed.PasswordSetting], CancellationToken.None);
+    }
 }
 
 // Build the time source now, so a provider named in TimeSource:Providers but not registered
@@ -54,6 +79,8 @@ app.UseTenantFromCaller();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health");
+app.MapAuthEndpoints();
 app.MapShiftEndpoints();
+app.MapAdminEndpoints();
 
 app.Run();

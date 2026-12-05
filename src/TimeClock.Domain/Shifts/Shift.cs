@@ -9,6 +9,9 @@ public sealed class Shift : ITenantOwned
 {
     public const int SourceMaxLength = 64;
 
+    /// <summary>The clock-out source of a time an admin stated in a correction, not a provider's (D-065).</summary>
+    public const string CorrectionSource = "correction";
+
     public Shift(int companyId, int employeeId, DateTime clockInUtc, string clockInSource)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(companyId);

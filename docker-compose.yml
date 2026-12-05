@@ -7,7 +7,7 @@ services:
   sqlserver:
     # Pinned to a cumulative update so every machine and CI run the same engine. The test
     # fixture (SqlServerFixture) uses the same tag; change both together.
-    image: mcr.microsoft.com/mssql/server:2022-CU28-ubuntu-22.04
+    image: mcr.microsoft.com/mssql/server:2022-CU27-GDR2-ubuntu-22.04
     container_name: timeclock-sqlserver
     environment:
       ACCEPT_EULA: "Y"

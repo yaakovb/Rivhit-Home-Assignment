@@ -1,6 +1,6 @@
 # Project Documentation
 
-Status: **planning** — this document is the working plan and will be updated as the project evolves.
+Status: **in progress**, milestones 0–4 closed and milestone 5 (Auth) at its close. This is the working plan and is updated as the project evolves.
 
 ## Goal
 
@@ -50,7 +50,7 @@ See `DECISIONS.md` for each one.
 - **Time providers:** one provider, time.now, failover-ready (D-012). A second provider is a production-chapter item.
 - **Time API down:** if the provider fails, the clock action is rejected (D-013).
 - **Forgotten clock-outs:** flagged for the company admin (`CompanyAdmin`) after 12 hours (D-014).
-- **Manual corrections, including the API to fix a forgotten clock-out:** out of scope for now; revisited at milestone 8, built if time allows (D-015).
+- **Manual corrections:** only the company admin's closing of a forgotten open shift, at a stated time with a reason, built in milestone 5 (D-015, D-065). Closed shifts and clock-in times are never edited.
 - **Workflow enforcement:** CI build and test only, set up in milestone 1. No hooks that force workflow steps. The time rule (record times only from the provider) is enforced by code review, not by tooling (D-031, revised in milestone 2).
 
 ## Open questions
