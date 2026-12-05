@@ -593,7 +593,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** `Employee` holds `PasswordHash`. A token service signs JWTs with the `company_id`, `employee_id` and role claims. There's no Identity migration.
 - **Edge cases:** An employee created without a password can't log in until one is set (the admin sets it on creation, D-062).
 - **Not doing / limitations:** No lockout, password reset, security stamps or two-factor login, which Identity would bring. With option 4, they are production-chapter items.
-- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P1) and approved by the user.
+- **Challenged:** 2026-12-05, `code-review` at the milestone 5 close (Opus, three runs): keep. Proposed in the milestone 5 plan (P1) and approved by the user.
 
 ## D-058: Email is unique across all companies; login is email and password
 
@@ -608,7 +608,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** The unique index moves from `(CompanyId, Email)` to `Email`. The login service has one of the two `IgnoreQueryFilters()` calls in `src/` (the other is the Development seed's, D-061): one lookup by email, also used by the admin's create to learn whether an address is taken (D-062), named in `backend-standards` and D-043, counted by a search, and checked by `code-review`.
 - **Edge cases:** Creating an employee with an email already used in another company fails (`409`), which tells that admin the email exists somewhere. The migration fails if a database already holds the same email twice; local and CI databases hold none.
 - **Not doing / limitations:** One person can't belong to two companies; a person-to-company membership table would lift it (production chapter). The filter rule has two exceptions: this lookup and the Development seed's (D-061).
-- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P2) and decided by the user.
+- **Challenged:** 2026-12-05, `code-review` at the milestone 5 close (Opus, three runs): keep with notes: weaker than the company code; the email lookup bypass and the email-existence answer to admins are stated limitations. Proposed in the milestone 5 plan (P2) and decided by the user.
 
 ## D-059: One JWT valid about 8 hours, no refresh token
 
@@ -623,7 +623,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** The signing key comes only from user-secrets or an environment variable, must be at least 32 bytes, and the app refuses to start without it. Expiry is checked against the server clock (allowed: not a record time).
 - **Edge cases:** A role carried in the token stays valid until the token expires. The admin endpoints trust the token's role and don't re-check it in the database (the user's choice, 2026-12-05). Today no endpoint changes roles (D-062), so a role can't change mid-token.
 - **Not doing / limitations:** No revocation, refresh tokens, key vault or key rotation (production chapter). Once roles can change, a demoted admin keeps admin rights until the token expires; adding role changes must add a database re-check or revocation.
-- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P3) and approved by the user.
+- **Challenged:** 2026-12-05, `code-review` at the milestone 5 close (Opus, three runs): keep. Proposed in the milestone 5 plan (P3) and approved by the user.
 
 ## D-060: The browser keeps the token in memory only
 
@@ -638,7 +638,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Reloading the page means logging in again. `frontend-standards` states it as a rule.
 - **Edge cases:** Two tabs each need their own login.
 - **Not doing / limitations:** If reloads become annoying in milestone 6, moving to `sessionStorage` is a small change and a new decision.
-- **Challenged:** 2026-12-05, challenged manually (`/devil-advocate`, at the user's request): keep with notes. Proposed in the milestone 5 plan (P4) and approved by the user.
+- **Challenged:** 2026-12-05, challenged manually (`/devil-advocate`, at the user's request): keep with notes; 2026-12-05, `code-review` at the milestone 5 close (Opus, three runs): keep. Proposed in the milestone 5 plan (P4) and approved by the user.
 
 ## D-061: A Development-only seed creates the first company and users
 
@@ -653,7 +653,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** On an empty database in Development, the seed creates the demo data. The password comes from `DevSeed:Password` (user-secrets); without it the seed is skipped with a log line. Replaces D-056. With no tenant set the filters hide every company, so "is the database empty" needs `IgnoreQueryFilters()`: the user chose, on 2026-12-05, to allow it as a second named exception (Development only, an existence check that reads no row) over learning "already seeded" from the demo admin's login, which would have seeded a database holding other companies. `backend-standards` and D-043 name both exceptions.
 - **Edge cases:** A database that already has a company isn't seeded again. A test proves Production and Testing create nothing.
 - **Not doing / limitations:** Onboarding a real customer company is a platform-operator task, listed in the production chapter.
-- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P5) and approved by the user.
+- **Challenged:** 2026-12-05, `code-review` at the milestone 5 close (Opus, three runs): keep. Proposed in the milestone 5 plan (P5) and approved by the user.
 
 ## D-062: The admin endpoints: shifts, overdue shifts, employees and corrections
 
@@ -669,7 +669,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** An `/api/admin` group behind the `CompanyAdmin` policy, tenant-isolated by the same query filters. An `Employee` gets `403` on each.
 - **Edge cases:** Creating an email that exists in any company gets `409` (D-058); it's checked before the insert through the login's email lookup, so a taken address normally never becomes a logged database error (two simultaneous creates of the same new address can still log one, a known limitation). An admin may deactivate themselves (the user's choice, 2026-12-05), but the company's last active admin can't be deactivated, by anyone (`409`; the user's choice at the milestone 5 close, 2026-12-05, after the review found the lock-out).
 - **Not doing / limitations:** No role changes, reactivation or editing an employee's name or email. Two admins deactivating each other at the same moment can both pass the last-admin check (no lock), leaving none; restoring an admin is a platform-operator task (production chapter). If time runs short, employee management is cut first, then the correction (back to milestone 8).
-- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P6) and decided by the user.
+- **Challenged:** 2026-12-05, `code-review` at the milestone 5 close (Opus, three runs): keep with notes: the last-admin rule added at the close; the unlocked race is deferred. Proposed in the milestone 5 plan (P6) and decided by the user.
 
 ## D-063: Passwords of at least 10 characters, one answer for every failed login
 
@@ -683,7 +683,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** A wrong password, an unknown email and a deactivated employee all get the same `401` body.
 - **Edge cases:** An unknown email answers faster than a wrong password, because no password is hashed. No dummy hash is added, to avoid scope creep (the user's choice, 2026-12-05).
 - **Not doing / limitations:** No lockout or rate limit in milestone 5; until milestone 7, password guessing is limited only by the hash's cost. Response timing can reveal whether an email has an account (user enumeration); login rate limiting in milestone 7 makes it slower to exploit, and equal-time answers are a production-chapter item.
-- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P7) and approved by the user.
+- **Challenged:** 2026-12-05, `code-review` at the milestone 5 close (Opus, three runs): keep with notes: login timing reveals which emails have accounts until rate limiting in milestone 7. Proposed in the milestone 5 plan (P7) and approved by the user.
 
 ## D-064: The stand-in headers are removed; tests use real tokens
 
@@ -697,7 +697,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** `StandInAuthenticationHandler` and `NoLoginYetAuthenticationHandler` are deleted; JWT bearer runs in every environment. The tests' `ApiClient` gets a token instead of sending headers. Replaces D-050.
 - **Edge cases:** The old headers are ignored in every environment, proven by a test.
 - **Not doing / limitations:** None beyond D-059's.
-- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P8) and approved by the user.
+- **Challenged:** 2026-12-05, `code-review` at the milestone 5 close (Opus, three runs): keep. Proposed in the milestone 5 plan (P8) and approved by the user.
 
 ## D-065: A correction is an audited admin statement, the one exception to the time rule
 
@@ -712,4 +712,4 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** The shift gets `ClockOutSource = "correction"` and a `Corrected` audit entry with the admin, the reason, and the before and after values. `CLAUDE.md` and `backend-standards` name this as the one exception to the time rule.
 - **Edge cases:** Any open shift can be closed, not only an overdue one: the admin can end a shift that is still running at an earlier time, always audited with a reason (stated plainly at the milestone 5 close, the user's choice, 2026-12-05). The stated time must be at least a minute before the server's now, a check and not a record time; the margin (added at the close, the user's choice) keeps a correction "to now" behind the provider's time, so the employee's next clock-in isn't refused by D-051 when the server clock runs ahead. Another company's shift gets `404` through the tenant filter.
 - **Not doing / limitations:** A closed shift is never edited, so a clock-out made late by the employee (instead of the admin) stays late. Clock-in times can't be corrected.
-- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P9) and approved by the user.
+- **Challenged:** 2026-12-05, `code-review` at the milestone 5 close (Opus, three runs): keep with notes: any open shift can be closed, with a one-minute margin before now, both added at the close. Proposed in the milestone 5 plan (P9) and approved by the user.

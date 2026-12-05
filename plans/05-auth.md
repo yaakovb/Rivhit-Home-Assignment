@@ -200,7 +200,7 @@ The third run (2026-12-05, Opus) passed: no important findings. You chose to fix
 - [x] The API can be tried locally from the README (checked on a clean clone, step 5).
 - [x] All five required categories, and `Auth`, pass locally and in CI.
 - [x] Each verification above has passed, or is recorded as deferred with a reason.
-- [ ] `/complete-milestone` passes, and `milestone-5` is merged into `main` after your approval.
+- [x] `/complete-milestone` passes (third run, 2026-12-05), and `milestone-5` is merged into `main` after your approval.
 
 ## Deferred to later milestones
 
