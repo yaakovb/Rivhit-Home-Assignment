@@ -2,7 +2,7 @@
 
 - **Milestone:** 5, "Auth" (`documentation/PROJECT.md`: login, roles (CompanyAdmin / Employee), tenant from token)
 - **Branch:** `milestone-5`, from `main` after milestone 4 was merged (`8ff6437`)
-- **Status:** P1–P9 decided (P1–P8 on 2026-12-04, P9 on 2026-12-05). Step 0 done (2026-12-05, in a cloud session), waiting for your review of the entries; steps 1–7 next, on your machine
+- **Status:** P1–P9 decided (P1–P8 on 2026-12-04, P9 on 2026-12-05). **Plan approved by you (2026-12-05).** Step 0 done (2026-12-05, in a cloud session), your review of the decision entries pending; steps 1–7 next, on your machine
 - **Date:** 2026-12-04
 
 ## Goal
