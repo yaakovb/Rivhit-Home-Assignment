@@ -108,6 +108,10 @@ curl -s $API/api/admin/employees       -H "Authorization: Bearer $TOKEN" -o /dev
 
 A token lasts 8 hours; log in again after that. The integration tests exercise every endpoint over HTTP against a real SQL Server; see [`TESTING.md`](documentation/TESTING.md).
 
+## Logs
+
+The API writes one JSON object per line to the console (Serilog's compact format, D-073). Each request's lines carry `CompanyId`, `EmployeeId` and `CorrelationId`; the correlation id is the `traceId` in every error response, so a reported error leads to its lines. Levels are set in the `Serilog` section of `appsettings.json`. No emails, passwords or tokens are logged.
+
 ## Housekeeping
 
 Stop the database with `docker compose down`. Add `-v` to delete its data as well.

@@ -3,7 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
+using Serilog.Core;
 using TimeClock.Application.Time;
 using TimeClock.IntegrationTests.Infrastructure;
 
@@ -31,7 +31,7 @@ public sealed class ErrorHandlingTests(SqlServerFixture sqlServer) : IAsyncLifet
         {
             // A bug, not an outage: the time source throws something the clock service doesn't expect.
             services.Replace(ServiceDescriptor.Singleton<ITimeSource>(new BrokenTimeSource()));
-            services.AddSingleton<ILoggerProvider>(_logs);
+            services.AddSingleton<ILogEventSink>(_logs);
         }, environment: "Production");
     }
 

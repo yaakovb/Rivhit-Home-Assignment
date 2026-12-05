@@ -55,5 +55,6 @@ The brief's risks. Each must have at least one test, marked with `[Trait("Catego
 | `Endpoints` | The HTTP contract: a caller is required, each refusal is a `ProblemDetails` with its status, the end-to-end flow, the admin endpoints, and an employee's month bucketed in the company's zone (D-069) |
 | `Auth` | Login and tokens (D-057 to D-059, D-063, D-064): the token's claims and expiry, the same `401` for every failed login, expired, wrongly signed and tampered tokens refused, no start without a key, an `Employee` refused on every admin endpoint |
 | `Seed` | The Development seed (D-061): nothing outside Development even with a password, the demo admin and employee log in, a second run adds nothing, no seed without a valid password |
+| `Logging` | Structured logs (D-073): every event of a request, and its summary, carry the company id, the employee id and the `traceId` the response returns; a request with no caller has a correlation id and no tenant; no event holds an email, a password or a token. The tests read Serilog's events through a sink registered in the test host (`CapturedLogs`), the same pipeline production writes |
 
 Some tests carry two categories, such as an endpoint test that is also `TimeSourceFailure`.

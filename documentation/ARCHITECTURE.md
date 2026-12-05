@@ -102,7 +102,9 @@ Built in milestone 4: `ClockService` in Application, which uses the database thr
 - **Times** go through one formatter (`web/src/format.ts`): `Intl.DateTimeFormat` with the company's `timeZone` and its name or offset, in the browser's locale (D-018). Durations are the API's `durationSeconds`, shown to the second in the employee's own history and in hours and minutes in the admin's month.
 
 ### Cross-cutting
-- `ProblemDetails` for errors, structured logging (Serilog), health checks (`/health`: the database, `Unhealthy` when it's down; the time provider since milestone 2, `Degraded` after a failed call, read from the last result without calling it, D-039).
+- `ProblemDetails` for errors; an unexpected exception is a `500` with a `traceId` and no details outside Development.
+- Structured logging with Serilog (D-073): compact JSON on the console, levels from the `Serilog` configuration section. After authentication every event of a request carries `CompanyId`, `EmployeeId` and `CorrelationId` (the `traceId` problem responses return), and one summary event per request has the method, the path without its query string, the status and the time taken. No emails, names, passwords, tokens, headers or bodies are logged. A static logger catches failures before the host is built.
+- Health checks (`/health`: the database, `Unhealthy` when it's down; the time provider since milestone 2, `Degraded` after a failed call, read from the last result without calling it, D-039).
 - Configuration via `appsettings` + environment variables; no secrets in the repo.
 
 ## Time handling rules
