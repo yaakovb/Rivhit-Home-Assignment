@@ -1,6 +1,6 @@
 # Project Documentation
 
-Status: **in progress**, milestones 0–4 closed and milestone 5 (Auth) at its close. This is the working plan and is updated as the project evolves.
+Status: **in progress**, milestones 0–6 closed and milestone 7 (Hardening) at its close. This is the working plan and is updated as the project evolves.
 
 ## Goal
 
@@ -31,7 +31,7 @@ Ship a production-minded, multi-tenant time-clock SaaS (ASP.NET Core + SQL Serve
 | 4 | Clock in/out API | Endpoints, validation, double-click safety (`409`), concurrency safety |
 | 5 | Auth | Login, roles (CompanyAdmin / Employee), tenant from token |
 | 6 | Frontend | Minimal React UI over the API |
-| 7 | Hardening | Edge-case tests, logging, error handling (ProblemDetails) |
+| 7 | Hardening | Error handling (a `500` `ProblemDetails`), structured logging (Serilog), rate limits, HTTPS and CORS, and the fixes deferred by earlier milestones |
 | 8 | Docs & submission | README, DECISIONS.md (process decisions rewritten in the full format; product decisions are rewritten in the milestones that build them, D-026), production chapter, final review |
 
 Deadline: **Sunday 2026-12-06 10:00**.

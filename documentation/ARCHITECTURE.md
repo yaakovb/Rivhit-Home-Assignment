@@ -71,9 +71,9 @@ Built in milestone 4: `ClockService` in Application, which uses the database thr
 1. The same caller checks; no open shift → `409`.
 2. Ask the provider. Outage → `503`. An instant not after the clock-in → `503`, nothing written (D-051); the check constraint is the last guard.
 3. One save: the shift update and its `ClockOut` audit entry (with the state before and after).
-4. A concurrent clock-out loses on the shift's `rowversion` (D-019) and gets `409`.
+4. A concurrent clock-out loses on the shift's `rowversion` (D-019) and gets `409`, whose `state` is read again: it shows a shift another device opened meanwhile, if any.
 
-**Errors** are `ProblemDetails`: `400` invalid paging, `401` no or unknown caller, `403` deactivated, `409` with the current state in `state`, `503` time unavailable. Empty `401`/`403` responses from the auth middleware get a problem body too (`UseStatusCodePages`).
+**Errors** are `ProblemDetails`: `400` invalid paging, `401` no or unknown caller, `403` deactivated, `409` with the current state in `state`, `429` past a rate limit (D-072), `500` an unexpected error, `503` time unavailable. Empty `401`/`403` responses from the auth middleware get a problem body too (`UseStatusCodePages`).
 
 ### Current shift, history and the single button
 - `GET /api/shifts/current` returns `200` with the clock state: `isClockedIn`, the open shift or `null`, and the company's `timeZone` (D-054).
