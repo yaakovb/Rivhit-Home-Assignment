@@ -2,7 +2,7 @@
 
 - **Milestone:** 6, "Frontend" (`documentation/PROJECT.md`: a minimal React UI over the API)
 - **Branch:** `milestone-6`, from `main` after milestone 5 was merged (`df82147`)
-- **Status:** draft, P1–P4 proposed and waiting for your answers. No step starts before you approve the plan
+- **Status:** P1–P4 decided by you (2026-12-05), all as recommended. Waiting for your approval of the plan; no step starts before it
 - **Date:** 2026-12-05
 
 ## Goal
@@ -17,7 +17,7 @@ The brief puts the focus on the backend, so the UI stays small: few screens, few
 - A `web/` app (P1) that a reviewer can start next to the API with one command (P2).
 - Login with email and password; the token kept in memory only (D-060); a `401` returns to the login screen.
 - The employee view: the single clock button, the current shift, the history (paged, D-053).
-- The admin view (P3): the overdue list, the company's shifts, the employees (list, create, deactivate), and the correction form if P3 includes it.
+- The admin view (P3): the overdue list, the company's shifts and the employees (list, create, deactivate). The correction stays API-only.
 - Frontend tests and the `web/` build and tests in CI (P4).
 - Every item deferred to milestone 6 (see "Items deferred to this milestone").
 
@@ -33,13 +33,13 @@ The brief puts the focus on the backend, so the UI stays small: few screens, few
 |------|--------|--------------------|
 | The `web/` build and tests in the CI workflow | Plan 01 | P4, step 1 |
 | Rewrite D-018 (display time zone from the company) in the full format | Plan 00 (D-026) | Step 0 |
-| The UI must resolve the DST-ambiguous local hour to UTC for a correction | Plan 05 (review note on D-065) | P3: done in step 5 if the correction form is in, otherwise re-deferred with the form |
+| The UI must resolve the DST-ambiguous local hour to UTC for a correction | Plan 05 (review note on D-065) | **Re-deferred** with the correction form (P3 option 1): no screen in this milestone turns a local time into an instant. Moves to milestone 8 (see the table below) |
 
 ## Decisions
 
-Proposed on 2026-12-05, to be decided by you. Each agreed one is recorded in full format with `/decision-document` in step 0.
+Proposed and decided on 2026-12-05 (multiple-choice questions), each as recommended. Each is recorded in full format with `/decision-document` in step 0.
 
-**P1. The frontend stack.**
+**P1. The frontend stack. Decided: option 1, as recommended.**
 1. **Vite + React + TypeScript, few libraries:** React only at runtime (no router, no state or data-fetching library, no component kit), plain CSS, `fetch` behind one small API client.
 2. The same, with React Router and TanStack Query.
 3. Vite + React in plain JavaScript.
@@ -48,14 +48,14 @@ Proposed on 2026-12-05, to be decided by you. Each agreed one is recorded in ful
 *Recommendation: option 1.* `ARCHITECTURE.md` already names Vite. TypeScript catches API-shape mistakes at build time, cheaply. Five or six screens don't need a router or a cache: a role-based view switch and `useState` are easy to read and to change live in the interview. Next.js brings server rendering this app doesn't use.
 *What we give up:* URLs per screen (a reload goes back to the login anyway, D-060) and request caching.
 
-**P2. How the UI reaches the API.**
+**P2. How the UI reaches the API. Decided: option 1, as recommended.**
 1. **The Vite dev server proxies `/api` to the API** (`http://localhost:5168`): same origin in the browser, no CORS, two terminals (`dotnet run`, `npm run dev`).
 2. CORS on the API for the dev server's origin.
 3. The API serves the built UI from `wwwroot` (one process, after `npm run build`).
 
 *Recommendation: option 1.* No backend change, and CORS stays where milestone 7 already planned it, with the strict allow-list `security-standards` asks for. Option 3 is the production-like shape; it belongs to the hosting question in the production chapter.
 
-**P3. The admin screens.**
+**P3. The admin screens. Decided: option 1, as recommended.**
 1. **The overdue list, the company's shifts and the employees (list, create, deactivate); the correction stays API-only** (documented with `curl`).
 2. Option 1 plus the correction form: the admin enters the end of the shift as a local time in the company's zone, and the UI converts it to UTC, asking which one is meant on the DST fall-back hour and refusing a time that doesn't exist on the spring-forward night.
 3. Only the overdue list and the employees.
@@ -63,7 +63,7 @@ Proposed on 2026-12-05, to be decided by you. Each agreed one is recorded in ful
 *Recommendation: option 1.* The correction is the one place the UI would have to turn a local wall time into an instant, the exact DST trap the brief warns about, and the browser has no built-in zone-to-UTC conversion (it needs a library or a careful helper, plus tests for both DST nights). With the deadline tomorrow, the API path is enough to show it; the form goes to milestone 8 if time allows.
 *What we give up:* an admin can't fix a forgotten clock-out without `curl`. The overdue list says how.
 
-**P4. Frontend tests and CI.**
+**P4. Frontend tests and CI. Decided: option 1, as recommended.**
 1. **Vitest and React Testing Library on the behaviour that matters,** with `fetch` stubbed: the clock button sends no body and no time; a `409` refreshes the state; a `503` shows "try again"; times show in the company's zone, not the browser's (tests run with a different `TZ`); a `401` returns to login; admin screens aren't shown to an `Employee` (display only, the server decides). CI gets a `web` job: install, type-check, test, build.
 2. Option 1 plus Playwright end-to-end against the real API.
 3. No frontend tests; CI only builds `web/`.
@@ -79,7 +79,7 @@ Proposed on 2026-12-05, to be decided by you. Each agreed one is recorded in ful
 | 2 | API client and login | A typed client over `fetch` (JSON, `ProblemDetails`), the token in memory (D-060), the login screen, `GET /api/me` for the role and the zone, `401` back to login, logout |
 | 3 | The employee view | The single clock button from `current` (D-016), `409` refresh, `503` message; the history with paging; times in the company's zone with `Intl.DateTimeFormat` (D-018), durations from the API's `durationSeconds` |
 | 4 | The admin view | P3's screens: overdue, company shifts (paged, by employee), employees (list, create with the initial password, deactivate, the `409` messages) |
-| 5 | The correction form | Only if P3 option 2: local time in the company's zone to UTC, both DST nights tested |
+| 5 | The correction form | **Not in this milestone** (P3 option 1); the overdue screen says the correction is made through the API, as the README shows |
 | 6 | Docs | README (run the UI, try it in the browser), `ARCHITECTURE.md` (the UI as built), `TESTING.md` (the frontend tests), `frontend-standards` if a rule changed, `CLAUDE.md` (status, commands) |
 | 7 | Close | `/complete-milestone`, including `code-review` on the model you choose, and CI green on the last commit |
 
@@ -94,7 +94,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 | 2 | Login works and the token never leaves memory | **Unit tests (Vitest):** login stores the token in memory and sends it as `Authorization: Bearer`; a `401` returns to login; a search finds no `localStorage` or `sessionStorage` in `web/src`. **Agent test:** through the dev proxy, the seeded admin and employee log in | D-060 and the security rules are checked by code, not by looking |
 | 3 | The clock button follows the rules | **Unit tests:** clock-in and clock-out requests carry no body and no time (a search also finds no `Date.now()` or `new Date()` sent to the API); `409` refreshes the state; `503` shows "try again"; times show in the company's zone with the process `TZ` set elsewhere. **Bite check:** format with the browser's zone, and the zone test fails | The brief's hard constraint and D-018 are the UI's only real risks |
 | 4 | Admin screens show the API's answers and hide nothing that matters | **Unit tests:** an `Employee` sees no admin screen; create shows the `409` message; deactivate shows the last-admin `409`. **Agent test:** the seeded admin sees the overdue list and the employees through the proxy | Hiding a screen isn't authorization; the server's `403` tests (milestone 5) are the real check |
-| 5 | The correction form converts local time correctly | Only if P3 option 2: **unit tests** on both Zurich DST nights (the doubled hour asks, the missing hour is refused) | The DST trap of the brief |
+| 5 | The correction form | Not applicable (P3 option 1) | — |
 | 6 | The docs describe what was built | **Agent review** of every changed doc against the code, then `code-review` at the close. **Manual test:** you open the UI and try it | The docs are graded; how the UI looks is your judgment |
 | 7 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose, and CI green on the last commit | The standard gate |
 
@@ -108,7 +108,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 
 ## Done criteria
 
-- [ ] P1–P4 are decided.
+- [x] P1–P4 are decided (2026-12-05).
 - [ ] Each agreed proposal, and D-018, is in `DECISIONS.md` in full format, approved by you.
 - [ ] Every item deferred to milestone 6 is done or re-deferred with a reason.
 - [ ] An employee logs in, clocks in and out with one button, and sees their shifts in the company's zone; an admin sees the screens P3 decides.
@@ -122,6 +122,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 
 | Finding | Moves to | What to do there |
 |---------|----------|------------------|
+| The correction form, and with it the DST-ambiguous local hour (P3, plan 05's row) | Milestone 8, if time allows | A form that turns a local time in the company's zone into UTC, asking on the fall-back hour and refusing the spring-forward gap, with tests on both Zurich DST nights |
 | Every item deferred to milestones 7–8 by plans 00 to 05 | As listed there | Unchanged by this plan |
 
 ## Claude corrections
