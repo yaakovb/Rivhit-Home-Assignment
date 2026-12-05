@@ -3,12 +3,15 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using TimeClock.Application.Admin;
+using TimeClock.Application.Shifts;
 using TimeClock.Application.Time;
 using TimeClock.Domain.Employees;
 using TimeClock.Domain.Shifts;
+using TimeClock.Infrastructure.Persistence;
 using TimeClock.IntegrationTests.Infrastructure;
 
 namespace TimeClock.IntegrationTests;
@@ -190,6 +193,109 @@ public sealed class ShiftCorrectionTests(SqlServerFixture sqlServer) : IAsyncLif
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         await ShouldStillBeOpenAsync();
+    }
+
+    [Fact]
+    [Trait("Category", "Concurrency")]
+    public async Task A_correction_that_loses_to_the_employees_clock_out_gets_409_and_writes_nothing()
+    {
+        await using var racing = RacingDatabase("TimeClock_CorrectionLoses");
+        var (companyId, benId, adminId, shiftId) = await ForgottenShiftAsync(racing);
+        _time.Now = _clockIn.AddHours(8);
+        BeforeShiftUpdate.Once = async () =>
+            (await InScope(racing, companyId, sp => sp.GetRequiredService<ClockService>().ClockOutAsync(benId, Ct))).Outcome.ShouldBe(ClockOutcome.Ok);
+
+        var correction = await InScope(racing, companyId, sp =>
+            sp.GetRequiredService<AdminService>().CloseShiftAsync(adminId, shiftId, _clockIn.AddHours(9), "Forgot", Ct));
+
+        correction.Outcome.ShouldBe(AdminOutcome.ShiftAlreadyClosed);
+        BeforeShiftUpdate.Once.ShouldBeNull();
+        var (scope, db) = racing.As(companyId);
+        using (scope)
+        {
+            var shift = await db.Shifts.SingleAsync(s => s.Id == shiftId, Ct);
+            shift.ClockOutUtc.ShouldBe(_clockIn.AddHours(8)); // the provider's time stands
+            shift.ClockOutSource.ShouldBe("fake");
+            (await db.ShiftAuditEntries.Where(a => a.ShiftId == shiftId).Select(a => a.Action).ToListAsync(Ct))
+                .ShouldBe([ShiftAuditAction.ClockIn, ShiftAuditAction.ClockOut], ignoreOrder: true);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Concurrency")]
+    public async Task A_clock_out_that_loses_to_a_correction_gets_409_and_writes_nothing()
+    {
+        await using var racing = RacingDatabase("TimeClock_ClockOutLoses");
+        var (companyId, benId, adminId, shiftId) = await ForgottenShiftAsync(racing);
+        _time.Now = _clockIn.AddHours(8);
+        BeforeShiftUpdate.Once = async () =>
+            (await InScope(racing, companyId, sp => sp.GetRequiredService<AdminService>().CloseShiftAsync(adminId, shiftId, _clockIn.AddHours(9), "Forgot", Ct)))
+                .Outcome.ShouldBe(AdminOutcome.Ok);
+
+        var clockOut = await InScope(racing, companyId, sp => sp.GetRequiredService<ClockService>().ClockOutAsync(benId, Ct));
+
+        clockOut.Outcome.ShouldBe(ClockOutcome.NotClockedIn);
+        BeforeShiftUpdate.Once.ShouldBeNull();
+        var (scope, db) = racing.As(companyId);
+        using (scope)
+        {
+            var shift = await db.Shifts.SingleAsync(s => s.Id == shiftId, Ct);
+            shift.ClockOutUtc.ShouldBe(_clockIn.AddHours(9));
+            shift.ClockOutSource.ShouldBe("correction");
+            (await db.ShiftAuditEntries.Where(a => a.ShiftId == shiftId).Select(a => a.Action).ToListAsync(Ct))
+                .ShouldBe([ShiftAuditAction.ClockIn, ShiftAuditAction.Corrected], ignoreOrder: true);
+        }
+    }
+
+    private TestDatabase RacingDatabase(string name) => new(sqlServer, name, services =>
+    {
+        services.Replace(ServiceDescriptor.Singleton<ITimeSource>(_time));
+        services.Replace(ServiceDescriptor.Singleton<TimeProvider>(_serverClock));
+        services.ConfigureDbContext<TimeClockDbContext>(o => o.AddInterceptors(new BeforeShiftUpdate()));
+    });
+
+    // A company with Ben, who clocked in a day ago and forgot to clock out, and an admin.
+    private async Task<(int CompanyId, int BenId, int AdminId, int ShiftId)> ForgottenShiftAsync(TestDatabase racing)
+    {
+        var tenant = await racing.AddTenantAsync("Race" + Guid.NewGuid().ToString("N")[..8], Ct);
+        var (scope, db) = racing.As(tenant.CompanyId);
+        using (scope)
+        {
+            var ben = new Employee(tenant.CompanyId, $"{Guid.NewGuid():N}@race.ch", "Ben Keller", EmployeeRole.Employee);
+            var admin = new Employee(tenant.CompanyId, $"{Guid.NewGuid():N}@race.ch", "Ada Admin", EmployeeRole.CompanyAdmin);
+            db.Employees.AddRange(ben, admin);
+            await db.SaveChangesAsync(Ct);
+            _time.Now = _clockIn;
+            var clockIn = await InScope(racing, tenant.CompanyId, sp => sp.GetRequiredService<ClockService>().ClockInAsync(ben.Id, Ct));
+            return (tenant.CompanyId, ben.Id, admin.Id, clockIn.State!.Shift!.Id);
+        }
+    }
+
+    private static async Task<T> InScope<T>(TestDatabase database, int companyId, Func<IServiceProvider, Task<T>> action)
+    {
+        var (scope, _) = database.As(companyId);
+        using (scope)
+        {
+            return await action(scope.ServiceProvider);
+        }
+    }
+
+    /// <summary>Runs <see cref="Once"/> just before the first save that updates a shift: the other side of the race.</summary>
+    private sealed class BeforeShiftUpdate : SaveChangesInterceptor
+    {
+        public static Func<Task>? Once { get; set; }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (Once is { } other && eventData.Context!.ChangeTracker.Entries<Shift>().Any(e => e.State == EntityState.Modified))
+            {
+                Once = null; // the other side's own save passes straight through
+                await other();
+            }
+
+            return await base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
     }
 
     private async Task<int> AddEmployeeAsync(EmployeeRole role, string fullName)
