@@ -118,7 +118,7 @@ Login is limited per email (5 attempts per 60 seconds) with a ceiling per client
 
 ## HTTPS and CORS
 
-Outside Development the API redirects `http` to `https` and sends HSTS (D-074). The redirect needs the https port, which it finds from Kestrel's https binding, or set `ASPNETCORE_HTTPS_PORT`. Browsers may call the API from another origin only if it's listed in `Cors:AllowedOrigins` (for example `Cors__AllowedOrigins__0=https://app.example.com`); the list is empty by default, since the UI goes through the Vite proxy.
+Outside Development and Testing (the integration tests' environment) the API redirects `http` to `https` and sends HSTS (D-074). The redirect needs the https port, which it finds from Kestrel's https binding, or set `ASPNETCORE_HTTPS_PORT`. Browsers may call the API from another origin only if it's listed in `Cors:AllowedOrigins` (for example `Cors__AllowedOrigins__0=https://app.example.com`); the list is empty by default, since the UI goes through the Vite proxy.
 
 ## Housekeeping
 

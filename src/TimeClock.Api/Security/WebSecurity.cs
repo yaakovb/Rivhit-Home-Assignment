@@ -11,11 +11,15 @@ public sealed class CorsSettings
     /// <summary>Exact origins such as <c>https://app.example.com</c>. Empty by default: no cross-origin calls.</summary>
     public List<string> AllowedOrigins { get; set; } = [];
 
-    /// <summary>True when every entry is an <c>http</c> or <c>https</c> origin with no path; never <c>*</c>.</summary>
+    /// <summary>
+    /// True when every entry is exactly what a browser sends as <c>Origin</c>: <c>http</c> or <c>https</c>,
+    /// a host and a port only if it isn't the default one; no path, query, fragment or user info, never
+    /// <c>*</c>. Anything else would start fine but never match a request.
+    /// </summary>
     public bool IsValid() => AllowedOrigins.TrueForAll(origin =>
         Uri.TryCreate(origin, UriKind.Absolute, out var uri)
         && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
-        && uri.AbsolutePath == "/" && string.IsNullOrEmpty(uri.Query) && !origin.EndsWith('/'));
+        && string.Equals(origin, $"{uri.Scheme}://{uri.Authority}", StringComparison.OrdinalIgnoreCase));
 }
 
 /// <summary>
@@ -30,7 +34,7 @@ public static class WebSecurity
     {
         services.AddOptions<CorsSettings>()
             .Bind(configuration.GetSection(CorsSettings.Section))
-            .Validate(s => s.IsValid(), "Cors:AllowedOrigins must hold exact http or https origins (scheme, host and port, no path), never \"*\".")
+            .Validate(s => s.IsValid(), "Cors:AllowedOrigins must hold exact http or https origins (scheme, host, and a port only if it isn't the default; no path), never \"*\".")
             .ValidateOnStart();
 
         services.AddCors();

@@ -57,6 +57,17 @@ public sealed class WebSecurityTests(SqlServerFixture sqlServer)
     }
 
     [Fact]
+    public async Task An_origin_with_a_port_that_is_not_the_default_is_allowed()
+    {
+        await using var api = Api("Testing", "http://localhost:5173");
+        using var client = Client(api, "http");
+
+        var response = await client.SendAsync(Preflight("http://localhost:5173"), Ct);
+
+        response.Headers.GetValues("Access-Control-Allow-Origin").Single().ShouldBe("http://localhost:5173");
+    }
+
+    [Fact]
     public async Task A_preflight_from_an_allowed_origin_gets_the_cors_headers()
     {
         await using var api = Api("Testing", AllowedOrigin);
@@ -90,6 +101,9 @@ public sealed class WebSecurityTests(SqlServerFixture sqlServer)
     [InlineData("*")]
     [InlineData("app.example.com")]
     [InlineData("https://app.example.com/")]
+    [InlineData("https://app.example.com:443")] // browsers send no default port, so it would never match
+    [InlineData("https://user@app.example.com")]
+    [InlineData("https://app.example.com#top")]
     public async Task An_allowed_origin_that_is_not_an_exact_origin_stops_the_app_at_startup(string origin)
     {
         await using var api = Api("Testing", origin);
