@@ -30,6 +30,7 @@ Milestone 4's stand-in headers (`X-Company-Id`, `X-Employee-Id`) are gone and ig
 | `401` | `Unknown caller` | The token's employee isn't an employee of the token's company |
 | `403` | `Employee deactivated` | The employee is deactivated: every shift and admin endpoint is refused, reads included (D-052) |
 | `403` | `Forbidden` | An `Employee` calls an `/api/admin` endpoint; only a `CompanyAdmin` may (the `CompanyAdmin` policy, D-062). The role is read from the token (D-059) |
+| `500` | `An error occurred while processing your request.` | An unexpected error. The problem carries the `traceId` to quote to support, and never the exception's details; the error is logged with that id. In Development the developer exception page shows instead |
 
 ## The shift object
 

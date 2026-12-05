@@ -72,6 +72,13 @@ using (var scope = app.Services.CreateScope())
 // stops the app at startup instead of failing the first clock action.
 app.Services.GetRequiredService<ITimeSource>();
 
+// An unexpected exception answers 500 as a ProblemDetails with the traceId, never a stack trace,
+// and is logged once by the handler. Development keeps the developer exception page.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler();
+}
+
 // Empty 401 and 403 responses from the auth middleware get a ProblemDetails body too.
 app.UseStatusCodePages();
 app.UseAuthentication();
