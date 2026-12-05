@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import App, { sessionEndedNotice } from './App'
+import App, { deactivatedNotice, sessionEndedNotice } from './App'
 import { adminMe, employeeMe, json, loginOk, problem, stubFetch, type SentRequest } from './test/http'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -85,6 +85,16 @@ describe('login', () => {
     const login = sent.slice(before).find((r) => r.path === '/api/auth/login')
     expect(login).toBeDefined()
     expect(login?.headers.Authorization).toBeUndefined()
+  })
+
+  it('returns to the login when the caller is deactivated mid-session', async () => {
+    stubFetch((r) => {
+      if (r.path === '/api/shifts/current') return problem(403, 'Employee deactivated', "A deactivated employee can't use the time clock.")
+      return api(employeeMe)(r)
+    })
+    await logIn()
+    expect(await screen.findByText(deactivatedNotice)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument()
   })
 
   it('returns to the login when the API answers 401 to a later request', async () => {

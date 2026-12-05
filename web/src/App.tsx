@@ -6,6 +6,7 @@ import Login from './Login'
 import type { Session } from './session'
 
 export const sessionEndedNotice = 'Your session has ended. Log in again.'
+export const deactivatedNotice = 'Your account has been deactivated. Ask your admin if this is a mistake.'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
@@ -16,10 +17,10 @@ export default function App() {
     const holder: { token: string | null } = { token: null }
     const client = createApiClient({
       getToken: () => holder.token,
-      onUnauthorized: () => {
+      onUnauthorized: (reason) => {
         holder.token = null
         setSession(null)
-        setNotice(sessionEndedNotice)
+        setNotice(reason === 'deactivated' ? deactivatedNotice : sessionEndedNotice)
       },
     })
     return {

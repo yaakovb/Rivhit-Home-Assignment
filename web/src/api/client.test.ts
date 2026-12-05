@@ -64,7 +64,21 @@ describe('the API client', () => {
     stubFetch(() => problem(401, 'Unauthorized'))
     const { api, onUnauthorized } = client('expired')
     await failure(api.me())
-    expect(onUnauthorized).toHaveBeenCalledOnce()
+    expect(onUnauthorized).toHaveBeenCalledExactlyOnceWith('expired')
+  })
+
+  it('ends the session on a 403 for a deactivated caller', async () => {
+    stubFetch(() => problem(403, 'Employee deactivated', "A deactivated employee can't use the time clock."))
+    const { api, onUnauthorized } = client('token')
+    await failure(api.me())
+    expect(onUnauthorized).toHaveBeenCalledWith('deactivated')
+  })
+
+  it("keeps the session on a role's 403", async () => {
+    stubFetch(() => problem(403, 'Forbidden'))
+    const { api, onUnauthorized } = client('token')
+    expect((await failure(api.me())).status).toBe(403)
+    expect(onUnauthorized).not.toHaveBeenCalled()
   })
 
   it('does not end a session on a failed login, which carries no token', async () => {

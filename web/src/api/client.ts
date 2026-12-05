@@ -24,13 +24,19 @@ export class ApiError extends Error {
   }
 }
 
+export type SessionEndReason = 'expired' | 'deactivated'
+
+// The title the API gives a deactivated caller's 403 (D-052); a role's 403 is titled "Forbidden".
+export const deactivatedTitle = 'Employee deactivated'
+
 export const unreachableMessage = "The server can't be reached. Check that the API is running, then try again."
 
 export interface ApiClientOptions {
   // The token lives in memory only, in the session's state (D-060): never in localStorage or sessionStorage.
   getToken: () => string | null
-  // Called when the API answers 401 to a request that carried a token: the session is over.
-  onUnauthorized: () => void
+  // Called when the session is over: the API answered 401 to a request that carried a token, or
+  // 403 "Employee deactivated" (D-052), after which every request of this caller is refused.
+  onUnauthorized: (reason: SessionEndReason) => void
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>
@@ -62,7 +68,8 @@ export function createApiClient({ getToken, onUnauthorized }: ApiClientOptions) 
       // No problem body: the dev proxy, not the API, answered (D-067).
       throw new ApiError(0, null, unreachableMessage)
     }
-    if (response.status === 401 && token) onUnauthorized()
+    if (response.status === 401 && token) onUnauthorized('expired')
+    if (response.status === 403 && token && problem?.title === deactivatedTitle) onUnauthorized('deactivated')
     throw new ApiError(response.status, problem, messageFor(response.status, problem))
   }
 
