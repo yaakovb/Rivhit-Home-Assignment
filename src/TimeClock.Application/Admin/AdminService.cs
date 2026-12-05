@@ -298,9 +298,9 @@ public sealed class AdminService(
             return new(AdminOutcome.MonthOutOfRange);
         }
 
-        var fromUtc = StartOfMonthUtc(chosen.Year, chosen.Month, zone);
+        var fromUtc = TimeZones.StartOfMonthUtc(chosen.Year, chosen.Month, zone);
         var next = chosen.Month == 12 ? (chosen.Year + 1, 1) : (chosen.Year, chosen.Month + 1);
-        var toUtc = StartOfMonthUtc(next.Item1, next.Item2, zone);
+        var toUtc = TimeZones.StartOfMonthUtc(next.Item1, next.Item2, zone);
 
         var shifts = await db.Shifts.AsNoTracking()
             .Where(s => s.EmployeeId == employeeId && s.ClockInUtc >= fromUtc && s.ClockInUtc < toUtc)
@@ -327,24 +327,6 @@ public sealed class AdminService(
 
     private static string Format((int Year, int Month) month) =>
         $"{month.Year:D4}-{month.Month:D2}";
-
-    /// <summary>
-    /// The first instant of the 1st of the month in <paramref name="zone"/>, in UTC. Zurich changes
-    /// at 02:00 or 03:00, so its midnight is always plain; for a zone whose clocks jump at midnight,
-    /// a skipped midnight starts the month at the first local time that exists, and a doubled one at
-    /// its first occurrence.
-    /// </summary>
-    private static DateTime StartOfMonthUtc(int year, int month, TimeZoneInfo zone)
-    {
-        var local = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Unspecified);
-        while (zone.IsInvalidTime(local))
-        {
-            local = local.AddMinutes(1);
-        }
-
-        var offset = zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local);
-        return DateTime.SpecifyKind(local - offset, DateTimeKind.Utc);
-    }
 
     // The role comes from the token (D-059); being active is checked here, as on every endpoint (D-052).
     private async Task<AdminOutcome?> CheckCallerAsync(int callerId, CancellationToken cancellationToken)

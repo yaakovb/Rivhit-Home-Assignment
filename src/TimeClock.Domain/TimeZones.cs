@@ -19,4 +19,25 @@ public static class TimeZones
 
         return zone;
     }
+
+    /// <summary>
+    /// The first instant of the 1st of a month in <paramref name="zone"/>, in UTC: where a month starts
+    /// for payroll (D-069). Zurich changes its clocks at 02:00 or 03:00, so its midnight is always
+    /// plain. For a zone whose clocks jump at midnight, a skipped midnight starts the month at the
+    /// first local minute that exists, and a doubled one at its first occurrence (the earlier instant).
+    /// </summary>
+    public static DateTime StartOfMonthUtc(int year, int month, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+
+        var local = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        while (zone.IsInvalidTime(local))
+        {
+            local = local.AddMinutes(1);
+        }
+
+        // Of a doubled time's offsets, the larger one gives the earlier UTC instant.
+        var offset = zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local);
+        return DateTime.SpecifyKind(local - offset, DateTimeKind.Utc);
+    }
 }
