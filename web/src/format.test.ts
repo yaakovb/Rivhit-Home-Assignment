@@ -43,4 +43,12 @@ describe('formatDuration', () => {
   ])('formats %i seconds as %s', (seconds, text) => {
     expect(formatDuration(seconds)).toBe(text)
   })
+
+  it.each([
+    [28805, '8 h 00 min 05 s'],
+    [1, '0 h 00 min 01 s'],
+    [3599, '0 h 59 min 59 s'],
+  ])('with seconds, formats %i seconds as %s', (seconds, text) => {
+    expect(formatDuration(seconds, true)).toBe(text)
+  })
 })

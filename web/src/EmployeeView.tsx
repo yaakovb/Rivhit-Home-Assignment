@@ -102,7 +102,7 @@ export default function EmployeeView({ api }: EmployeeViewProps) {
       <h3>My shifts</h3>
       {history && (
         <>
-          <ShiftTable shifts={history.items} timeZone={history.timeZone} />
+          <ShiftTable shifts={history.items} timeZone={history.timeZone} showSeconds />
           {history.totalCount > history.pageSize && (
             <div className="pager">
               <button type="button" className="secondary" disabled={page <= 1} onClick={() => setPage(page - 1)}>

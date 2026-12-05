@@ -126,9 +126,18 @@ describe('the history', () => {
       if (r.path === '/api/shifts/current') return json(200, notClockedIn)
       if (r.path.startsWith('/api/shifts?')) return json(200, { ...emptyPage, items: [closedShift], totalCount: 1 })
     })
-    const row = (await screen.findByText('8 h 00 min')).closest('tr')
+    const row = (await screen.findByText('8 h 00 min 00 s')).closest('tr')
     expect(row?.textContent).toMatch(/\b0?7:00\b/)
     expect(row?.textContent).toMatch(/\b(15:00|0?3:00 PM)\b/)
+  })
+
+  it('shows a short shift to the second', async () => {
+    show((r) => {
+      if (r.path === '/api/shifts/current') return json(200, notClockedIn)
+      if (r.path.startsWith('/api/shifts?'))
+        return json(200, { ...emptyPage, items: [{ ...closedShift, clockOutUtc: '2026-12-14T06:00:07Z', durationSeconds: 7 }], totalCount: 1 })
+    })
+    expect(await screen.findByText('0 h 00 min 07 s')).toBeInTheDocument()
   })
 
   it('marks a corrected clock-out', async () => {

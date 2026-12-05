@@ -15,9 +15,11 @@ export function formatDateTime(utc: string, timeZone: string, locale?: string): 
 }
 
 // A duration from the API's durationSeconds, which it computes from the UTC instants (D-017).
-export function formatDuration(seconds: number): string {
+// The employee's own history shows the seconds too; the admin's month shows hours and minutes.
+export function formatDuration(seconds: number, withSeconds = false): string {
   const totalMinutes = Math.floor(seconds / 60)
   const hours = Math.floor(totalMinutes / 60)
   const minutes = totalMinutes % 60
-  return `${hours} h ${String(minutes).padStart(2, '0')} min`
+  const text = `${hours} h ${String(minutes).padStart(2, '0')} min`
+  return withSeconds ? `${text} ${String(seconds % 60).padStart(2, '0')} s` : text
 }

@@ -4,10 +4,11 @@ import { formatDateTime, formatDuration } from './format'
 interface ShiftTableProps {
   shifts: Shift[]
   timeZone: string
+  showSeconds?: boolean
 }
 
 // A list of shifts, with every time in the company's zone (D-018).
-export default function ShiftTable({ shifts, timeZone }: ShiftTableProps) {
+export default function ShiftTable({ shifts, timeZone, showSeconds = false }: ShiftTableProps) {
   if (shifts.length === 0) return <p className="muted">No shifts yet.</p>
   return (
     <table className="shifts">
@@ -27,7 +28,7 @@ export default function ShiftTable({ shifts, timeZone }: ShiftTableProps) {
               {shift.clockOutSource === 'correction' && <span className="muted"> (corrected by an admin)</span>}
               {shift.isOverdue && <span className="error"> (open more than 12 hours)</span>}
             </td>
-            <td>{shift.durationSeconds === null ? '—' : formatDuration(shift.durationSeconds)}</td>
+            <td>{shift.durationSeconds === null ? '—' : formatDuration(shift.durationSeconds, showSeconds)}</td>
           </tr>
         ))}
       </tbody>
