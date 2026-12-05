@@ -148,7 +148,10 @@ public sealed class ClockService(
                 throw;
             }
 
-            return new ClockResult(ClockOutcome.NotClockedIn, NotClockedIn(zone));
+            // The 409 carries the real state: a shift another device opened since, or none.
+            return await OpenShiftAsync(employee.Id, cancellationToken, tracked: false) is { } openNow
+                ? new ClockResult(ClockOutcome.NotClockedIn, State(openNow, zone))
+                : new ClockResult(ClockOutcome.NotClockedIn, NotClockedIn(zone));
         }
 
         return new ClockResult(ClockOutcome.Ok, State(shift, zone));
