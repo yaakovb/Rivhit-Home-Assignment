@@ -1,0 +1,141 @@
+# Plan Milestone 08: Docs & submission
+
+- **Milestone:** 8, "Docs & submission" (`documentation/PROJECT.md`: README, DECISIONS.md with the process decisions rewritten in full format (D-026), the production chapter, the final review)
+- **Branch:** `milestone-8`, from `main` after milestone 7 was merged (`dada214`)
+- **Status:** draft, waiting for your answers to P1–P5 and your approval of the plan
+- **Date:** 2026-12-06
+
+## Goal
+
+Make the repository complete as a submission: every deliverable in the brief is present, accurate and easy to find, and the repo passes the final gates (`/complete-mvp`, then `grade-me` until no red flag is left) before it is shared. No new product features unless a decision below adds one.
+
+## Scope
+
+**In scope**
+- `DECISIONS.md`: the process decisions still recorded briefly (D-002 to D-010, D-021 to D-029) rewritten in the full format, so no brief entry remains (D-026, `complete-mvp` check 6).
+- The production chapter: what is missing for paying customers, and what of it already exists in the code (deliverable 4). It gathers every production-chapter item plans 00 to 07 deferred here.
+- Notes on where Claude Code helped and where it had to be corrected, drawn from every plan's "Claude corrections" table (deliverable 5).
+- A final pass over the README, `PROJECT.md` (deliverables checklist, status), `CLAUDE.md` and `AI_DEVELOPMENT_GUIDE.md`.
+- The final gates: `/complete-milestone` for this milestone, `/complete-mvp`, and the `grade-me` loop (P5).
+- The correction form, only if P4 chooses it.
+
+**Out of scope**
+- Building the production-chapter items themselves (a second time provider, lockout, a write layer for tenant isolation, and the rest): they are listed, not built.
+- Performance tests (D-001).
+- Sharing the repo with the reviewer: your action after the `grade-me` loop (D-010). I don't send the reviewer's address to GitHub unless you ask me to.
+
+## Items deferred to this milestone
+
+| Item | Source | Where in this plan |
+|------|--------|--------------------|
+| Full-format rewrite of the process decisions (D-026) | Plan 00 | Step 1 |
+| The `grade-me` loop needs an end condition | Plan 00 (closing review #8) | P5, step 7 |
+| Move the required test categories to `documentation/` (D-020) | Plan 01 | **Already done:** they live in `documentation/TESTING.md` (D-020); only `complete-mvp` names them, as its check list. Nothing left to do |
+| A second, independent time provider (D-012) | Plan 02 | Step 2, production chapter |
+| The time limit doesn't cover a slow response body (D-041) | Plan 02 | Step 2, production chapter |
+| A write layer for tenant isolation; composite foreign keys | Plan 03 | Step 2, production chapter |
+| A zone alias gets `503` and can flip `/health` | Plan 03 | Step 2, production chapter |
+| Migrations run by the app in every environment (D-044) | Plan 03 | Step 2, production chapter |
+| The correction form (D-068), with the DST-ambiguous local hour | Plans 04, 05, 06 | P4 |
+| `Idempotency-Key` replay; a forgotten-clock-out threshold per company | Plan 04 | Step 2, production chapter |
+| Password reset, lockout, two-factor login, refresh tokens and revocation, key rotation and a key vault, an external identity provider | Plan 05 | Step 2, production chapter |
+| Onboarding a new customer company; one person in two companies; restoring a company's last admin; the last-admin race | Plan 05 | Step 2, production chapter |
+| Login timing reveals whether an email has an account (D-063); the admin's create reveals it too (D-058) | Plans 05, 07 | Step 2, production chapter |
+| An admin can correct their own open shift; a stated clock-out has no upper bound after the clock-in (D-065 notes) | Plan 05 | Step 2, production chapter |
+| Any 5xx without a problem body reads as "the server can't be reached" (D-067 note) | Plan 06 | Step 2, production chapter |
+| The race tests' static hooks | Plans 05, 07 | Step 2, production chapter (test harness) |
+| A TLS-terminating proxy: forwarded headers, the https port, `/health` over http (D-074 review) | Plan 07 | Step 2, production chapter |
+| Login per email can be held refused by someone who knows the email (milestone 7 re-run, finding 1, left as is by you) | Plan 07 | Step 2, production chapter, as a known limitation |
+
+## Decisions
+
+Waiting for your answers. Each will be recorded with `/decision-document` in step 0.
+
+**P1. Where the production chapter lives.**
+1. **A new `documentation/PRODUCTION.md`**, linked from the top of the README, in two parts: what's missing for paying customers (grouped: security, data, operations, product), and what already exists in the code, each with a file or decision to look at.
+2. A section at the end of the README.
+3. A section in `DECISIONS.md`.
+
+*Recommendation: option 1.* The brief asks for a "short chapter"; a file of its own keeps the README a run guide and is easy to point to in the interview. *What we give up:* one more file to find, which the README link solves.
+
+**P2. How to rewrite the 18 brief process decisions.**
+1. **Each in the full format, keeping its id**, short (1–3 sentences a field), and remove the "Recorded briefly" section.
+2. Merge related ones into fewer full entries (for example D-021 to D-025, the tooling conventions, into one), leaving the old ids as one-line pointers.
+
+*Recommendation: option 1.* D-026 promised the full format, `complete-mvp` check 6 requires no brief entries, and other docs and plans cite these ids. *What we give up:* 18 entries of process detail; they stay short.
+
+**P3. Where the notes on working with Claude Code go.**
+1. **A new `documentation/CLAUDE_CODE_NOTES.md`:** where Claude Code helped (with examples), every correction from the nine plans grouped by kind (wrong assumption, missed doc update, test that couldn't fail, and so on) with links to each plan's table, and what we changed in the workflow because of them.
+2. A section in `AI_DEVELOPMENT_GUIDE.md`.
+3. Only the plans' tables, as they are.
+
+*Recommendation: option 1.* The brief asks explicitly where the tool helped and where we had to correct it; the plans hold the raw log, and one page that reads across them answers the question directly. *What we give up:* a summary that must match the plans, checked in step 3.
+
+**P4. The correction form (D-068).**
+1. **No form:** the correction stays an API (`POST /api/admin/shifts/{id}/close`, tested, with a curl example in the README); the production chapter lists the form.
+2. Build the form in the admin's overdue list: a local time in the company's zone turned into UTC, asking which hour on the autumn fall-back and refusing the spring-forward gap, with Vitest tests on both Zurich changes.
+
+*Recommendation: option 1.* The brief asks for a simple UI with the emphasis on the backend, the correction's rules and audit are built and tested in the API, and the form's DST handling is the riskiest UI code left. *What we give up:* an admin needs the API to correct a forgotten clock-out.
+
+**P5. The final gates and when the `grade-me` loop ends.**
+1. **Close this milestone first, then the gates on `main`:** `/complete-milestone` (its `code-review` on this milestone's diff), merge after your approval; then `/complete-mvp` (with a whole-repo `code-review`) and `grade-me`. Fixes from either go on a short branch `submission`, merged after your approval. The loop ends when `grade-me` reports no red flag; findings below a red flag go into the production chapter or the known limitations, and each run's result is recorded in this plan.
+2. The same, but the loop runs a fixed number of times.
+
+*Recommendation: option 1.* `complete-mvp` check 1 needs every milestone closed, so this milestone closes before it; a severity bar ends the loop on the quality that matters, not on a count. *What we give up:* the gates' fixes land after the milestone's close, on their own branch.
+
+## Steps
+
+| # | Step | What |
+|---|------|------|
+| 0 | Decisions | P1–P5 recorded with `/decision-document` after your answers |
+| 1 | Process decisions | D-002 to D-010 and D-021 to D-029 in full format (P2); the "Recorded briefly" section removed |
+| 2 | Production chapter | Per P1: every item deferred to the production chapter by plans 00 to 07, grouped, each with why it matters for paying customers; and what exists in the code, each with where |
+| 3 | Notes on Claude Code | Per P3, drawn from every plan's "Claude corrections" table and the reviews |
+| 4 | The correction form | Only if P4 chooses option 2 |
+| 5 | Final docs pass | README (a short overview at the top, with links to every deliverable), `PROJECT.md` (deliverables ticked, status), `CLAUDE.md` (status), `AI_DEVELOPMENT_GUIDE.md` (the loop's end, P5) |
+| 6 | Close | `/complete-milestone`, including `code-review` on the model you choose, and CI green on the last commit; merge after your approval |
+| 7 | Final gates | Per P5: `/complete-mvp`, then `grade-me` on the model you choose, until no red flag is left; fixes on the `submission` branch |
+
+## Verification
+
+| # | What is checked | How | Why this method |
+|---|----------------|-----|-----------------|
+| 0 | Each decision is in full format | **Agent review** of the entries against the plan; your review of the entries | The decisions are graded |
+| 1 | No brief entry remains; each rewritten entry has every field and says what the process really does | **Agent search** (no "Recorded briefly" section, every `D-0NN` heading followed by all nine fields) and **agent review** of each entry against `CLAUDE.md`, the skills and the agents | `complete-mvp` check 6 and the brief's DECISIONS requirements |
+| 2 | Every deferred production-chapter item is in the chapter, and every "exists" claim points to real code | **Agent cross-check** of the chapter against the deferred tables of plans 00 to 07, and of each "exists" claim against the file it names | The chapter must be honest in both directions |
+| 3 | Every plan's corrections are represented, and the counts match | **Agent cross-check** against the nine tables; your review of the wording | It is a summary of a graded log |
+| 4 | (If built) the form turns local times into the right UTC instants around both Zurich DST changes | **Unit tests (Vitest)** with a fall-back and a spring-forward case; **bite check** | The riskiest UI logic in the MVP |
+| 5 | The docs describe what is built | **Agent review** of every changed doc against the code, then `code-review` at the close | The docs are graded |
+| 6 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose, and CI green on the last commit | The standard gate |
+| 7 | The submission is ready | `/complete-mvp` (a fresh clone following the README, the whole-repo review, the server-clock search) and `grade-me` until no red flag | The final gates in `CLAUDE.md` |
+
+## Risks
+
+| Risk | Mitigation |
+|------|-----------|
+| The production chapter claims something exists that doesn't, or misses a deferred item | Step 2's cross-check against the plans and the code |
+| The process rewrites describe the process as planned, not as practised (for example D-005's devil's advocate step, dropped by D-026) | Each entry is checked against what the plans record happened |
+| A fresh clone fails on a step the README skips | `complete-mvp` check 3 follows the README exactly in a temporary folder |
+| `grade-me` keeps finding something | P5's severity bar ends the loop |
+
+## Done criteria
+
+- [ ] P1–P5 are decided and recorded in full format, approved by you.
+- [ ] No brief entry remains in `DECISIONS.md`.
+- [ ] The production chapter covers every item deferred to it, and every "exists" claim is checked against the code.
+- [ ] The notes on Claude Code are written and match the plans.
+- [ ] The README, `PROJECT.md`, `CLAUDE.md` and `AI_DEVELOPMENT_GUIDE.md` match what was built.
+- [ ] Each verification above has passed, or is recorded as deferred with a reason.
+- [ ] `/complete-milestone` passes, and `milestone-8` is merged into `main` after your approval.
+- [ ] `/complete-mvp` passes and `grade-me` reports no red flag.
+
+## Deferred to later milestones
+
+| Finding | Moves to | What to do there |
+|---------|----------|------------------|
+| Every production-chapter item | After the MVP (a later version) | Listed in the production chapter; nothing is built for them here |
+
+## Claude corrections
+
+| # | What Claude got wrong | How it was caught and fixed |
+|---|----------------------|-----------------------------|
