@@ -638,7 +638,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Reloading the page means logging in again. `frontend-standards` states it as a rule.
 - **Edge cases:** Two tabs each need their own login.
 - **Not doing / limitations:** If reloads become annoying in milestone 6, moving to `sessionStorage` is a small change and a new decision.
-- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P4) and approved by the user.
+- **Challenged:** 2026-12-05, challenged manually (`/devil-advocate`, at the user's request): keep with notes. Proposed in the milestone 5 plan (P4) and approved by the user.
 
 ## D-061: A Development-only seed creates the first company and users
 
