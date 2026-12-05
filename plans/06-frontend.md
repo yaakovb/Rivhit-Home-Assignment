@@ -2,12 +2,12 @@
 
 - **Milestone:** 6, "Frontend" (`documentation/PROJECT.md`: a minimal React UI over the API)
 - **Branch:** `milestone-6`, from `main` after milestone 5 was merged (`df82147`)
-- **Status:** P1–P5 decided by you (2026-12-05). P3 revised after your review of the draft (no company-shifts screen; an employee window with monthly totals instead), which added P5. Waiting for your approval of the plan; no step starts before it
+- **Status:** P1–P5 decided by you (2026-12-05). P3 revised after your review of the draft (no company-shifts screen; an employee window with monthly totals instead), which added P5. Plan approved by you (2026-12-05). Step 0 done: D-066 to D-070 and the full D-018 written; waiting for your review of the entries
 - **Date:** 2026-12-05
 
 ## Goal
 
-A simple React UI over the API, so the product can be used without `curl`. An employee logs in and sees **one button** that reads "Clock in" or "Clock out" from `GET /api/shifts/current` (D-016), and their own shifts, every time shown in the **company's** zone (D-018). A company admin also sees the forgotten clock-outs and the employees, and clicks an employee to open a window with that employee's shifts and total time for a month, picked from a drop-down of the months he has worked (P3, P5). The backend owns every rule; the UI only shows what the API answers and never sends a time of its own (the time rule).
+A simple React UI over the API, so the product can be used without `curl`. An employee logs in and sees **one button** that reads "Clock in" or "Clock out" from `GET /api/shifts/current` (D-016), and their own shifts, every time shown in the **company's** zone (D-018). A company admin also sees the forgotten clock-outs and the employees, and clicks an employee to open a window with that employee's shifts and total time for a month, picked from a drop-down of the months they have worked (P3, P5). The backend owns every rule; the UI only shows what the API answers and never sends a time of its own (the time rule).
 
 The brief puts the focus on the backend, so the UI stays small: few screens, few libraries, and tests on the behaviour that touches the brief's risks (no client time, `409` refresh, `503` message, the company's zone).
 
@@ -17,7 +17,7 @@ The brief puts the focus on the backend, so the UI stays small: few screens, few
 - A `web/` app (P1) that a reviewer can start next to the API with one command (P2).
 - Login with email and password; the token kept in memory only (D-060); a `401` returns to the login screen.
 - The employee view: the single clock button, the current shift, the history (paged, D-053).
-- The admin view (P3): the overdue list and the employees (list, create, deactivate); clicking an employee opens a window with his shifts and total time for the chosen month (P5). The correction stays API-only.
+- The admin view (P3): the overdue list and the employees (list, create, deactivate); clicking an employee opens a window with their shifts and total time for the chosen month (P5). The correction stays API-only.
 - One new API endpoint for that window (P5): an employee's shifts and total for one month, and the months to choose from, computed in the company's zone on the server.
 - Frontend tests and the `web/` build and tests in CI (P4).
 - Every item deferred to milestone 6 (see "Items deferred to this milestone").
@@ -39,7 +39,7 @@ The brief puts the focus on the backend, so the UI stays small: few screens, few
 
 ## Decisions
 
-Proposed and decided on 2026-12-05 (multiple-choice questions), each as recommended. Each is recorded in full format with `/decision-document` in step 0.
+Proposed and decided on 2026-12-05 (multiple-choice questions), each as recommended. Each is recorded in full format with `/decision-document` in step 0: P1 is D-066, P2 D-067, P3 D-068, P4 D-070 and P5 D-069 (the month endpoint follows the admin screens it serves).
 
 **P1. The frontend stack. Decided: option 1, as recommended.**
 1. **Vite + React + TypeScript, few libraries:** React only at runtime (no router, no state or data-fetching library, no component kit), plain CSS, `fetch` behind one small API client.
@@ -57,7 +57,7 @@ Proposed and decided on 2026-12-05 (multiple-choice questions), each as recommen
 
 *Recommendation: option 1.* No backend change, and CORS stays where milestone 7 already planned it, with the strict allow-list `security-standards` asks for. Option 3 is the production-like shape; it belongs to the hosting question in the production chapter.
 
-**P3. The admin screens. Decided: option 1, then revised by you after the draft:** no company-shifts screen ("it doesn't have any value"); instead the overdue list, the employees, and a window per employee with his shifts and total time for a month chosen from a drop-down (P5). The correction stays API-only.
+**P3. The admin screens. Decided: option 1, then revised by you after the draft:** no company-shifts screen ("it doesn't have any value"); instead the overdue list, the employees, and a window per employee with their shifts and total time for a month chosen from a drop-down (P5). The correction stays API-only.
 1. **The overdue list, the company's shifts and the employees (list, create, deactivate); the correction stays API-only** (documented with `curl`).
 2. Option 1 plus the correction form: the admin enters the end of the shift as a local time in the company's zone, and the UI converts it to UTC, asking which one is meant on the DST fall-back hour and refusing a time that doesn't exist on the spring-forward night.
 3. Only the overdue list and the employees.
@@ -75,7 +75,7 @@ Proposed and decided on 2026-12-05 (multiple-choice questions), each as recommen
 **P5. The employee's month: shifts and total time (added with the revised P3). Decided by you, each as recommended.**
 - **Where it's computed:** 1. **a new endpoint,** `GET /api/admin/employees/{id}/shifts?month=YYYY-MM`, returning the month's shifts, the total in seconds, the employee's name and the months to choose from; 2. the UI pages through `GET /api/admin/shifts?employeeId=` and groups by month in the browser. *Decided: 1.* Payroll math and zone bucketing belong on the server, tested against SQL Server; the frontend standards forbid computing them in the browser.
 - **Which month a shift belongs to:** 1. **the month of its clock-in, in the company's zone;** 2. split at local midnight between months. *Decided: 1.* One shift, one month, easy to explain and check; a night shift on the last evening counts fully in that month.
-- **Which months the drop-down offers:** 1. **from the month of the employee's first shift to the current month** (company zone; only the current month if he has none); 2. a new hire date on `Employee` (a migration). *Decided: 1.* No schema change; a deactivated employee keeps his months.
+- **Which months the drop-down offers:** 1. **from the month of the employee's first shift to the current month** (company zone; only the current month if they have none); 2. a new hire date on `Employee` (a migration). *Decided: 1.* No schema change; a deactivated employee keeps their months.
 - **Defaults Claude proposes with it (say if you disagree):** an open shift is listed but not counted in the total (it has no duration yet); the total is the sum of the closed shifts' `durationSeconds` (UTC instants, so DST can't distort it, D-017); the month is a `YYYY-MM` query parameter, defaulting to the current month; a month outside the range or malformed is `400`; another company's employee is `404` (tenant filter); the list isn't paged (one employee's month is a few dozen shifts at most).
 
 ## Steps
@@ -98,7 +98,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 
 | # | What is checked | How | Why this method |
 |---|-----------------|-----|-----------------|
-| 0 | Every agreed decision is in full format | **Agent test:** the nine fields, in order, for each new entry and D-018. **Manual review:** you approve the entries | Decisions are yours |
+| 0 | Every agreed decision is in full format | **Agent test:** the nine fields, in order, for each new entry and D-018. **Manual review:** you approve the entries | Decisions are yours. **Result (2026-12-05): agent test passed.** A script checked the nine fields, in order, in D-018 (rewritten in full between D-017 and D-019, its one-liner removed from "Recorded briefly") and in D-066 to D-070; each id appears once, and a byte scan finds no control characters. P3's revision and P5's proposed defaults are written into D-068 and D-069. **Your review of the entries: pending.** |
 | 1 | `web/` builds and tests run, locally and in CI | **Agent test:** `npm ci`, `npm run typecheck`, `npm test`, `npm run build` locally; the CI `web` job green on the push | The scaffold is only useful if every later step can be checked |
 | 2 | Login works and the token never leaves memory | **Unit tests (Vitest):** login stores the token in memory and sends it as `Authorization: Bearer`; a `401` returns to login; a search finds no `localStorage` or `sessionStorage` in `web/src`. **Agent test:** through the dev proxy, the seeded admin and employee log in | D-060 and the security rules are checked by code, not by looking |
 | 3 | The clock button follows the rules | **Unit tests:** clock-in and clock-out requests carry no body and no time (a search also finds no `Date.now()` or `new Date()` sent to the API); `409` refreshes the state; `503` shows "try again"; times show in the company's zone with the process `TZ` set elsewhere. **Bite check:** format with the browser's zone, and the zone test fails | The brief's hard constraint and D-018 are the UI's only real risks |

@@ -19,7 +19,6 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **D-008, Git standard:** One logical change per commit, one branch per milestone, docs updated in the same commit as the code they describe, and a `Co-Authored-By: Claude` trailer on AI-assisted commits.
 - **D-009, Roles belong to the architecture:** The role model is defined in `ARCHITECTURE.md`, not in the security standard. The standard only requires that every endpoint checks authorization on the server.
 - **D-010, Private repo:** The repo stays private and is shared with the reviewer only after the `grade-me` loop is done.
-- **D-018, Display time zone comes from the company:** The UI shows times in the company's time zone, returned by the API, and formats them with the browser's locale. The browser's own time zone is never used, for display or for records, so the employee and the company admin see the same times. A company with sites in several time zones would need the zone moved to a site. That's a production-chapter item.
 - **D-021, No type suffixes in tool names:** Rules, skills and agents are named without `-rule`, `-skill` or `-agent`, because the folder already says what each is (`/devil-advocate`, `code-review`, `backend-standards.md`).
 - **D-022, Agents are read-only by instruction, not enforcement:** Both agents can use Read, Grep, Glob and Bash. Bash can't be narrowed to specific commands in an agent's tool list, so read-only is stated in the instructions only. Rejected: no Bash, project deny rules (they also block the main session), and a per-agent allowlist hook (an extra script). Known limitation.
 - **D-023, What `CLAUDE.md` holds:** A short project summary, the time rule, the workflow, the plan and git standards, and a map of the repo. Build, run and test commands are added in milestone 1, when the solution exists.
@@ -150,6 +149,21 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Edge cases:** The repeated October hour: 02:30+02:00 and 02:30+01:00 are different instants, and tests prove both convert correctly (milestone 2, `Dst`). Reading from the database must set `DateTimeKind.Utc` (milestone 3).
 - **Not doing / limitations:** No offset stored. The zone is fixed when the company is created (D-046).
 - **Challenged:** 2026-12-03, devil's advocate, keep with notes: use a provider answer with an offset (the repeated October hour is ambiguous), set `Kind=Utc` on read, block or snapshot company zone changes, log the provider's raw answer. 2026-12-04, code-review (Opus) at the milestone 2 close: keep. The DST tests cover the repeated and skipped hours in two zones.
+
+## D-018: Times are shown in the company's time zone, never the browser's
+
+- **Date:** 2026-12-02 (rewritten in full on 2026-12-05, milestone 6)
+- **Context:** Every instant is stored and sent in UTC (D-017), and each company has an IANA zone (D-011). The UI must show local times, and an employee and their admin must see the same ones, wherever their browsers are.
+- **Options considered:**
+  1. The company's zone, which the API returns with every response, formatted with the browser's locale.
+  2. The browser's own zone.
+  3. A zone per employee or per site.
+- **Decision:** Option 1.
+- **Why:** Payroll and the shift's calendar day follow the company's clock, not where a laptop happens to be. With option 2, a manager travelling or a misconfigured PC would see different times than the employee, which invites disputes. Option 3 needs data the MVP doesn't have.
+- **Consequences:** Every time in the UI goes through one formatter that always passes the company's `timeZone` to `Intl.DateTimeFormat`; the browser's zone is never used, for display or for records. Durations come from the API (`durationSeconds`, from the UTC instants), never from formatted local times.
+- **Edge cases:** On the October DST night, two local times read alike; the formatter shows the zone's abbreviation (CET or CEST) so they can be told apart. A frontend test runs with the process time zone set elsewhere, so a slip back to the browser's zone fails.
+- **Not doing / limitations:** No zone per site or per employee; a company with sites in several zones is a production-chapter item. Turning a local time typed by a person into an instant (a correction form) is deferred with that form (D-068).
+- **Challenged:** Not challenged yet. Brief entry from 2026-12-02, rewritten in full in the milestone 6 plan, step 0.
 
 ## D-019: Clock-out updates the shift row, with an audit trail (not append-only)
 
@@ -713,3 +727,80 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Edge cases:** Any open shift can be closed, not only an overdue one: the admin can end a shift that is still running at an earlier time, always audited with a reason (stated plainly at the milestone 5 close, the user's choice, 2026-12-05). The stated time must be at least a minute before the server's now, a check and not a record time; the margin (added at the close, the user's choice) keeps a correction "to now" behind the provider's time, so the employee's next clock-in isn't refused by D-051 when the server clock runs ahead. Another company's shift gets `404` through the tenant filter.
 - **Not doing / limitations:** A closed shift is never edited, so a clock-out made late by the employee (instead of the admin) stays late. Clock-in times can't be corrected.
 - **Challenged:** 2026-12-05, `code-review` at the milestone 5 close (Opus, three runs): keep with notes: any open shift can be closed, with a one-minute margin before now, both added at the close. Proposed in the milestone 5 plan (P9) and approved by the user.
+
+## D-066: The UI is Vite, React and TypeScript, with React as the only runtime library
+
+- **Date:** 2026-12-05
+- **Context:** Milestone 6 adds the brief's mandatory React UI. The brief puts the focus on the backend, so the UI should be small, quick to build and easy to change live in the interview.
+- **Options considered:**
+  1. Vite, React and TypeScript, with React as the only runtime library: no router, no data-fetching or state library, no component kit; plain CSS and `fetch` behind one small typed client.
+  2. The same, plus React Router and TanStack Query.
+  3. Vite and React in plain JavaScript.
+  4. Next.js.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** `ARCHITECTURE.md` already names Vite. TypeScript catches mistakes in the API's shapes at build time for little cost. A handful of screens don't need a router or a cache: a view switch by role and `useState` are easy to read. Next.js brings server rendering the app doesn't use.
+- **Consequences:** `web/` holds a Vite project with strict TypeScript, ESLint and Vitest. Screens have no URL of their own; a reload returns to the login anyway (D-060).
+- **Edge cases:** A slow or failed request shows its state on the screen that made it; no request is retried by the client, so a clock action is never sent twice (D-016).
+- **Not doing / limitations:** No deep links, no request caching, no design system. Adding a router later is a contained change.
+- **Challenged:** Not challenged yet. Proposed in the milestone 6 plan (P1) and approved by the user.
+
+## D-067: In development, the Vite dev server proxies `/api` to the API
+
+- **Date:** 2026-12-05
+- **Context:** The UI runs on the Vite dev server and the API on its own port. A browser calling another origin needs CORS, which `security-standards` wants as a strict allow-list and milestone 7 already plans.
+- **Options considered:**
+  1. The Vite dev server proxies `/api` to `http://localhost:5168`: one origin in the browser, no CORS.
+  2. CORS on the API for the dev server's origin.
+  3. The API serves the built UI from `wwwroot`.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** No backend change in this milestone, and CORS stays with milestone 7's hardening. Option 3 is the production shape, but it's a hosting decision with a slower edit loop.
+- **Consequences:** Running the UI locally takes two terminals: `dotnet run` for the API and `npm run dev` for the UI. The UI calls relative `/api/...` paths, so the same code works behind any future reverse proxy.
+- **Edge cases:** If the API isn't running, the proxy answers with an error, which the UI shows as "the server can't be reached" rather than as a login failure.
+- **Not doing / limitations:** How the built UI is hosted in production (a CDN, or the API serving it) is a production-chapter item.
+- **Challenged:** Not challenged yet. Proposed in the milestone 6 plan (P2) and approved by the user.
+
+## D-068: The admin UI shows the overdue list and the employees; corrections stay API-only
+
+- **Date:** 2026-12-05
+- **Context:** Milestone 5 built the admin endpoints (D-062). The UI has to pick which of them become screens, with the deadline the next morning.
+- **Options considered:**
+  1. The overdue list, the company's shifts and the employees; the correction API-only.
+  2. Option 1 plus a correction form, which turns a local time in the company's zone into UTC.
+  3. Only the overdue list and the employees.
+- **Decision:** Option 1, then revised by the user after the plan draft: no company-shifts screen ("it doesn't have any value"). The admin sees the overdue list and the employees (list, create, deactivate), and clicks an employee to open a window with their shifts and total time for a chosen month (D-069). The correction stays API-only.
+- **Why:** A list of every shift in the company answers no question an admin asks; one employee's month does, because it's what payroll needs. The correction form is the one screen that would turn a typed local time into an instant, the DST trap the brief warns about, and the browser has no built-in zone-to-UTC conversion.
+- **Consequences:** `GET /api/admin/shifts` stays in the API without a screen. The overdue screen says that a forgotten clock-out is closed through the API, as the README shows.
+- **Edge cases:** An `Employee` never sees the admin screens, but hiding them isn't the check: the server's `CompanyAdmin` policy is (D-062).
+- **Not doing / limitations:** An admin can't close a forgotten clock-out without `curl`. The form, with the doubled October hour and the missing March hour, is deferred to milestone 8 if time allows.
+- **Challenged:** Not challenged yet. Proposed in the milestone 6 plan (P3), approved by the user, then revised by the user on 2026-12-05.
+
+## D-069: An employee's month: shifts and total time, computed on the server in the company's zone
+
+- **Date:** 2026-12-05
+- **Context:** The revised D-068 gives the admin a window per employee with their shifts and total time for a month picked from a drop-down of the months they worked. Which shift belongs to which month depends on the company's zone, and the total is payroll data.
+- **Options considered:**
+  1. A new endpoint, `GET /api/admin/employees/{id}/shifts?month=YYYY-MM`, returning the month's shifts, the total in seconds and the months to choose from.
+  2. The UI pages through `GET /api/admin/shifts?employeeId=` and groups by month in the browser.
+  - The month of a shift: (a) the month of its clock-in in the company's zone; (b) split at local midnight between months.
+  - The months offered: (a) from the month of the first shift to the current month; (b) from a new hire date on `Employee`.
+- **Decision:** Option 1, with the month of the clock-in (a) and the months from the first shift (a), all the user's choices, as recommended.
+- **Why:** Bucketing by month in a zone and summing durations is payroll logic; it belongs on the server, tested against SQL Server, and the frontend standards forbid it in the browser. One shift in one month is easy to explain and check. The first shift gives the range without a schema change.
+- **Consequences:** `AdminService` gains the month query: it turns the month's local start and end in the company's zone into UTC instants and selects shifts whose clock-in lies between them. The total is the sum of the closed shifts' durations from their UTC instants (D-017). The month defaults to the current one in the company's zone; the list isn't paged.
+- **Edge cases:** A shift clocked in at 00:30 local on the 1st belongs to the new month even though its UTC instant is in the previous one; a month with a DST change totals the true durations; an open shift is listed but not counted; an employee with no shifts offers only the current month; a deactivated employee keeps their months; another company's employee is `404`; a malformed month, or one outside the range, is `400`.
+- **Not doing / limitations:** A night shift across the month's last midnight counts entirely in the month it started, not split. No hire date, so months before the first shift aren't offered. No overtime or pay rules.
+- **Challenged:** Not challenged yet. Proposed in the milestone 6 plan (P5) after the user's revision of P3, and decided by the user.
+
+## D-070: Frontend tests with Vitest and React Testing Library, and a `web` job in CI
+
+- **Date:** 2026-12-05
+- **Context:** The UI has rules that touch the brief: it must never send a time, must show the company's zone, and must handle `409` and `503` as D-016 and D-013 say. Plan 01 deferred the `web/` build to CI in this milestone.
+- **Options considered:**
+  1. Vitest and React Testing Library on that behaviour, with `fetch` stubbed, and a CI `web` job that installs, type-checks, tests and builds.
+  2. Option 1 plus Playwright end-to-end tests against the real API.
+  3. No frontend tests; CI only builds `web/`.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** It proves the frontend rules in seconds. The backend's integration tests already prove the API end to end against SQL Server; Playwright would need the API, a database and a browser in CI, too much for the time left.
+- **Consequences:** Tests check that clock requests carry no body or time, a `409` refreshes the state, a `503` asks to try again, times show in the company's zone with the process zone set elsewhere, a `401` returns to login, and an `Employee` sees no admin screen. The CI workflow gets a separate `web` job on Node 24.
+- **Edge cases:** The zone test sets `TZ` to a zone far from Zurich, so a formatter that falls back to the browser's zone fails it.
+- **Not doing / limitations:** No browser-level end-to-end tests and no visual checks; how the UI looks is reviewed by the user by hand.
+- **Challenged:** Not challenged yet. Proposed in the milestone 6 plan (P4) and approved by the user.
