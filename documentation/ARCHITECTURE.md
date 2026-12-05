@@ -63,7 +63,7 @@ Built in milestone 4: `ClockService` in Application, which uses the database thr
 **Clock in** (`POST /api/shifts/clock-in`, `201` with the state):
 1. Find the caller in the current company (tenant filter). Unknown → `401`; deactivated → `403` (D-052).
 2. If a shift is already open → `409` with the current state, without asking the provider (D-016). There's no idempotency key.
-3. Ask `ITimeSource` for the time in the company's zone, **before** any transaction, so a slow provider holds no locks. Outage → `503`, nothing written (D-013). A time not after the employee's last clock-out (provider skew) → `503`, nothing written, so shifts never overlap (D-051).
+3. Ask `ITimeSource` for the time in the company's zone, **before** any transaction, so a slow provider holds no locks. Outage → `503`, nothing written (D-013). A time not after the employee's last clock-out (provider skew) → `503`, nothing written, so shifts never overlap (D-051). An answer more than `TimeSource:DriftWarning` (2 minutes) from the server clock logs a warning, since a time far ahead blocks the next clock action; the provider's time is still the one recorded.
 4. In one transaction: insert the shift (the provider's instant and name), then its `ClockIn` audit entry with the provider's raw answer (D-048) and `AtUtc` from the server clock (D-045). Both or neither.
 5. A concurrent clock-in that got past step 2 loses at the **filtered unique index** (`EmployeeId WHERE ClockOutUtc IS NULL`). The service re-reads the open shift and returns `409`, so parallel requests give exactly one `201`.
 

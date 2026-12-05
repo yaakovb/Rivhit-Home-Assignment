@@ -23,4 +23,11 @@ public sealed class TimeSourceOptions
 
     /// <summary>How long an open circuit fails fast before trying the provider again (D-037: 30 s).</summary>
     public TimeSpan BreakDuration { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How far a provider's answer may be from the server clock before a warning is logged. The
+    /// provider's time is still the one recorded (the time rule); the warning is for operators,
+    /// since a time far ahead blocks the employee's next clock action with 503 (D-051).
+    /// </summary>
+    public TimeSpan DriftWarning { get; set; } = TimeSpan.FromMinutes(2);
 }

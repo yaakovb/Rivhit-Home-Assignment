@@ -15,12 +15,15 @@ public sealed partial class FailoverTimeSource : ITimeSource
     private readonly IReadOnlyList<ITimeProviderClient> _providers;
     private readonly TimeProviderStatus _status;
     private readonly ILogger<FailoverTimeSource> _logger;
+    private readonly TimeProvider _serverClock;
+    private readonly TimeSpan _driftWarning;
 
     public FailoverTimeSource(
         IEnumerable<ITimeProviderClient> clients,
         IOptions<TimeSourceOptions> options,
         TimeProviderStatus status,
-        ILogger<FailoverTimeSource> logger)
+        ILogger<FailoverTimeSource> logger,
+        TimeProvider serverClock)
     {
         ArgumentNullException.ThrowIfNull(clients);
         ArgumentNullException.ThrowIfNull(options);
@@ -33,6 +36,8 @@ public sealed partial class FailoverTimeSource : ITimeSource
             .ToList();
         _status = status;
         _logger = logger;
+        _serverClock = serverClock;
+        _driftWarning = options.Value.DriftWarning;
     }
 
     public async Task<TimeReading> GetCurrentTimeAsync(string timeZoneId, CancellationToken cancellationToken)
@@ -46,6 +51,14 @@ public sealed partial class FailoverTimeSource : ITimeSource
                 var reading = await provider.GetCurrentTimeAsync(zone, cancellationToken).ConfigureAwait(false);
                 _status.RecordSuccess(provider.Name);
                 LogAnswered(provider.Name, zone.Id, reading.UtcInstant);
+
+                // A warning only: the provider's time is the one recorded, never the server's.
+                var drift = reading.UtcInstant - _serverClock.GetUtcNow().UtcDateTime;
+                if (drift.Duration() > _driftWarning)
+                {
+                    LogDrift(provider.Name, zone.Id, (long)drift.TotalSeconds);
+                }
+
                 return reading;
             }
             catch (Exception ex) when (IsProviderFailure(ex, cancellationToken))
@@ -82,6 +95,9 @@ public sealed partial class FailoverTimeSource : ITimeSource
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Time provider {Provider} answered for {Zone}: {UtcInstant:O}")]
     private partial void LogAnswered(string provider, string zone, DateTime utcInstant);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Time provider {Provider} answered {DriftSeconds} s away from the server clock for {Zone}; its time is recorded, but a time far ahead blocks the next clock action (D-051)")]
+    private partial void LogDrift(string provider, string zone, long driftSeconds);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Time provider {Provider} failed for {Zone} ({Reason})")]
     private partial void LogFailed(Exception exception, string provider, string zone, string reason);
