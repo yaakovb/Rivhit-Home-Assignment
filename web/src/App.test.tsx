@@ -75,7 +75,16 @@ describe('login', () => {
     await user.click(await screen.findByRole('button', { name: 'Log out' }))
     expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument()
     expect(screen.queryByText('Ben Keller')).not.toBeInTheDocument()
-    expect(sent.every((r) => r.path !== '/api/me' || r.headers.Authorization === 'Bearer token-123')).toBe(true)
+
+    // The next login, sent after logging out, must not carry the old token.
+    const before = sent.length
+    await user.type(screen.getByLabelText('Email'), 'employee@demo.example')
+    await user.type(screen.getByLabelText('Password'), 'right-password')
+    await user.click(screen.getByRole('button', { name: 'Log in' }))
+    await screen.findByText('Ben Keller')
+    const login = sent.slice(before).find((r) => r.path === '/api/auth/login')
+    expect(login).toBeDefined()
+    expect(login?.headers.Authorization).toBeUndefined()
   })
 
   it('returns to the login when the API answers 401 to a later request', async () => {
