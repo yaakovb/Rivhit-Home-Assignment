@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **built through milestone 4** (the solution, the time source, the data model, the clock API). Login (milestone 5) and the UI (milestone 6) are still the design below.
+Status: **built through milestone 5** (the solution, the time source, the data model, the clock API, login, roles and the admin endpoints). The UI (milestone 6) is still the design below.
 
 ## Overview
 
@@ -49,7 +49,7 @@ Built in milestone 1, except `web/` (milestone 6). References point inward only:
 
 ### Multi-tenancy
 - Shared database, shared schema, and a `CompanyId` column on every tenant-owned table.
-- Tenant is resolved **from the authenticated user's token**, never from the request body or query. The current company lives in a per-request `ITenantContext` (D-042): milestone 3's tests set it, and milestone 5 fills it from the token.
+- Tenant is resolved **from the authenticated user's token**, never from the request body or query. The current company lives in a per-request `ITenantContext` (D-042), which a middleware fills from the token's `company_id` claim.
 - EF Core **global query filters** on every table (`Companies` included) enforce isolation, and the app refuses to start if a tenant-owned entity has no filter. With no tenant set, queries return nothing. `TenantIsolation` tests prove company A can't read, update or delete company B's rows.
 - **Known limitation (D-043):** the filters don't cover inserts, so a row written with another company's `CompanyId` is blocked only by the code that sets it from `ITenantContext`. The foreign keys are on single ids, so the schema also accepts a shift pointing at another company's employee. A write check, SQL Server row-level security and composite foreign keys are deferred to a version after the MVP.
 
@@ -90,7 +90,8 @@ Built in milestone 4: `ClockService` in Application, which uses the database thr
 ### Auth & roles
 - **Login (milestone 5, D-057):** `POST /api/auth/login` checks the email and password against `Employee.PasswordHash` (Identity's `PasswordHasher`, PBKDF2, without the Identity store) and issues a JWT (HS256, 8 hours, no refresh, D-059) carrying `company_id`, `employee_id` and `role`. Email is unique across all companies, so login finds the employee by email alone, through the one allowed `IgnoreQueryFilters()` (D-058).
 - **Every request** is authenticated by that token only, in every environment (JWT bearer: our issuer, audience and key, HS256 only). Milestone 4's stand-in headers are gone (D-064). A middleware sets `ITenantContext` from the `company_id` claim; the endpoint groups require an authenticated caller (D-033). The signing key comes from user-secrets or `Jwt__SigningKey`, and the app refuses to start without one.
-- Roles: `CompanyAdmin` (manages employees, views all shifts in their company) and `Employee` (clocks in/out, views own shifts).
+- **Roles (D-062):** `Employee` clocks in and out and sees their own shifts. `CompanyAdmin` is an employee too, and also sees every shift of their company and the overdue ones, closes a forgotten shift (D-065), and creates and deactivates employees. Two policies on the route groups enforce them: `Employee` (either role) on `/api/shifts` and `/api/me`, `CompanyAdmin` on `/api/admin`. The role is read from the token (D-059), so a role change takes effect at the next login; whether the caller is still active is read from the database on every request (D-052).
+- **First users (D-061):** in Development only, a seed creates a demo company with an admin and an employee, with the password from `DevSeed:Password`. Onboarding a real company is a platform-operator task for the production chapter.
 
 ### Cross-cutting
 - `ProblemDetails` for errors, structured logging (Serilog), health checks (`/health`: the database, `Unhealthy` when it's down; the time provider since milestone 2, `Degraded` after a failed call, read from the last result without calling it, D-039).

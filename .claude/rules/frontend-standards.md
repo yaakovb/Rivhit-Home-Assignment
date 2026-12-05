@@ -20,6 +20,6 @@ Conventions for the React app in `web/`. The UI is simple on purpose; the backen
 
 ## Security
 
-- Until milestone 5 decides token storage, keep the access token in memory, not in `localStorage` or `sessionStorage`.
+- Keep the access token in memory only, never in `localStorage` or `sessionStorage` (D-060). Reloading the page means logging in again.
 - The UI hiding a button is not authorization; the server checks every request (`security-standards`).
 - No personal data or tokens in `console.log`.
