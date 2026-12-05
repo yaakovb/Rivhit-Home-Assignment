@@ -128,12 +128,27 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 - [x] Each verification above has passed, or is recorded as deferred with a reason.
 - [ ] `/complete-milestone` passes, and `milestone-7` is merged into `main` after your approval.
 
+## Review fixes (step 7)
+
+`/complete-milestone`, first run (2026-12-06, `code-review` on Opus): check 3 failed on one important finding. You chose the per-email login limit with a per-address ceiling (D-072 rewritten), to fix minor finding 2 and nits 4 to 7 now (nit 3 is D-072's wording, fixed by the rewrite), and to write the four Challenged lines as proposed. Then the whole skill runs again.
+
+| # | Finding | Fix |
+|---|---------|-----|
+| 1 (important) | Login limited per IP address only: a whole office behind one address shares 10 logins a minute, every reload is a login (D-060), so clock-ins are delayed, a payroll error; one company's guessing can block another's | Login per email (`LoginPerEmail`, 5 a minute, trimmed and lower case, checked in the endpoint before the password, since a policy can't read the body) and a per-address ceiling (`LoginPerAddress`, 100 a minute). 2 tests replace the per-address one: an email is limited from any address and in any case while a colleague on the same address logs in; one address has a ceiling across emails. **Bite checks:** without the per-email check, without its normalization, without the per-address policy, or keyed by address as before, a test failed |
+| 2 | The `500`'s error line had no `CorrelationId`, `CompanyId` or `EmployeeId`: the exception handler logs outside the log-context middleware, while the docs said the error is logged with the id | An enricher (`CallerEnricher`) adds the three ids to every event written during a request, from `IHttpContextAccessor`; the middleware and the diagnostic-context code are gone. `ErrorHandlingTests` asserts them on the error line. **Bite check:** without the enricher, it and two logging tests failed. The correlation id comes from the request's own activity, not `Activity.Current`; no test can tell the two apart here, since no event is written inside an outgoing call's child activity |
+| 3 (nit) | D-072 said the policies sit on route groups | Fixed in D-072's rewrite |
+| 4 (nit) | README and `API.md` said HTTPS is enforced "outside Development"; the code also exempts Testing | Both say "outside Development and Testing" |
+| 5 (nit) | `ErrorHandlingTests` hosts Production and passed only because no https port was known | It sets `https_port` and sends its requests over https |
+| 6 (nit) | An allowed origin with a default port, user info or a fragment passed the startup check but could never match | Each origin must equal `scheme://authority`; 3 more startup cases and a test that a non-default port (`http://localhost:5173`) is allowed. **Bite check:** with the old check, the 3 cases failed |
+| 7 (nit) | `UseCors` inside `UseExceptionHandler`: the handler clears headers, so a cross-origin `500` would lose its CORS header | **Didn't reproduce:** the CORS middleware adds its headers when the response starts, after the handler clears it. Kept as a guard test (a `500` for an allowed origin carries `Access-Control-Allow-Origin`); bite: without `UseCors` it failed |
+
 ## Deferred to later milestones
 
 | Finding | Moves to | What to do there |
 |---------|----------|------------------|
 | The race tests' static `BeforeShiftUpdate.Once` hooks | Milestone 8, production chapter (known limitation) | Make the hook per test database if parallelism inside a class is ever enabled |
 | Equal-time login answers (D-063) | Milestone 8, production chapter | A dummy hash for unknown emails |
+| Behind a TLS-terminating proxy, forwarded headers are needed, or the https redirect loops and the per-address login ceiling is shared; `/health` probes over plain http get a `307` in Production (review of D-074) | Milestone 8, production chapter | Describe the hosting setup: forwarded headers, the https port, the health probe's scheme |
 | Every item deferred to milestone 8 by plans 00 to 06 | As listed there | Unchanged by this plan |
 
 ## Claude corrections
