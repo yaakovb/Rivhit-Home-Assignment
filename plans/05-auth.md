@@ -47,7 +47,7 @@ The clock endpoints don't change: they already read the `company_id` and `employ
 
 ## Decisions
 
-P1–P8 decided on 2026-12-04 (multiple-choice questions). P9 was added after your P6 answer and decided on 2026-12-05. Each agreed one is recorded in full format with `/decision-document` in step 0. **Recorded (step 0):** P1 is D-057, P2 D-058, P3 D-059, P4 D-060, P5 D-061, P6 D-062 (and D-015 rewritten), P7 D-063, P8 D-064, P9 D-065. Amended: D-043 (the login exception), D-050 and D-056 (replaced), D-052 (limitation lifted). Three edge cases are left open for the step that builds them: re-checking the role in the database (step 4), an admin deactivating themselves (step 4), and a dummy hash for unknown emails (step 2).
+P1–P8 decided on 2026-12-04 (multiple-choice questions). P9 was added after your P6 answer and decided on 2026-12-05. Each agreed one is recorded in full format with `/decision-document` in step 0. **Recorded (step 0):** P1 is D-057, P2 D-058, P3 D-059, P4 D-060, P5 D-061, P6 D-062 (and D-015 rewritten), P7 D-063, P8 D-064, P9 D-065. Amended: D-043 (the login exception), D-050 and D-056 (replaced), D-052 (limitation lifted). Three edge cases Claude first settled on its own were reopened and then decided by you on 2026-12-05: admin endpoints trust the token's role, no database re-check (D-059); an admin may deactivate themselves (D-062); no dummy hash for unknown emails, to avoid scope creep (D-063).
 
 **P1. How users and passwords are stored. Decided: option 1, as recommended.**
 1. **Our own:** a password hash column on `Employee`, hashed with ASP.NET Core's `PasswordHasher<T>` (PBKDF2), and our own login endpoint that issues a JWT. No Identity tables.
@@ -177,8 +177,12 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 | Onboarding a new customer company (P5) | Milestone 8, production chapter | A platform-operator path; today only the Development seed creates a company |
 | Rate limiting on login (P7) | Milestone 7, Hardening | Add login to the rate-limiting work already deferred there |
 | One person in two companies (P2: email unique everywhere) | Milestone 8, production chapter | A known limitation; a person-to-company membership table would lift it |
+| Login timing reveals whether an email has an account (D-063) | Milestone 8, production chapter | Equal-time answers (a dummy hash); rate limiting in milestone 7 slows it meanwhile |
+| A company whose last admin deactivates themselves has no active admin (D-062) | Milestone 8, production chapter | A platform-operator path to restore an admin |
 | Every item deferred to milestones 6–8 by plans 00 to 04 | As listed there | Unchanged by this plan |
 
 ## Claude corrections
 
-None yet. Logged here as they happen.
+| # | What Claude got wrong | How it was caught and fixed |
+|---|----------------------|-----------------------------|
+| 1 | While writing D-059, D-062 and D-063 in step 0, wrote three rules nobody had decided as if they were settled: admin endpoints read nothing from the database, an admin can't deactivate themselves, and unknown emails hash a dummy password | Claude noticed before reporting, marked the three as open in the entries, and listed them. You decided them as multiple-choice questions (trust the token; allow self-deactivation; no dummy hash), and the entries record your answers |

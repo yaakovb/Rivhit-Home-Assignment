@@ -621,8 +621,8 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Decision:** Option 1.
 - **Why:** The smallest safe option. Deactivation already takes effect at once, because every shift request checks `IsActive` (D-052). Option 2 is the production answer; option 3 needs CSRF protection.
 - **Consequences:** The signing key comes only from user-secrets or an environment variable, must be at least 32 bytes, and the app refuses to start without it. Expiry is checked against the server clock (allowed: not a record time).
-- **Edge cases:** A role carried in the token stays valid until the token expires. Whether the admin endpoints also re-check the role in the database is open, to decide in step 4. Today no endpoint changes roles (D-062), so a role can't change mid-token.
-- **Not doing / limitations:** No revocation, refresh tokens, key vault or key rotation (production chapter).
+- **Edge cases:** A role carried in the token stays valid until the token expires. The admin endpoints trust the token's role and don't re-check it in the database (the user's choice, 2026-12-05). Today no endpoint changes roles (D-062), so a role can't change mid-token.
+- **Not doing / limitations:** No revocation, refresh tokens, key vault or key rotation (production chapter). Once roles can change, a demoted admin keeps admin rights until the token expires; adding role changes must add a database re-check or revocation.
 - **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P3) and approved by the user.
 
 ## D-060: The browser keeps the token in memory only
@@ -667,8 +667,8 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Decision:** All four, the user's choice (Claude recommended 1–3).
 - **Why:** Together they're the admin role as the architecture describes it, and the correction closes the payroll gap D-015 and D-052 left open.
 - **Consequences:** An `/api/admin` group behind the `CompanyAdmin` policy, tenant-isolated by the same query filters. An `Employee` gets `403` on each.
-- **Edge cases:** Creating an email that exists in any company gets `409` (D-058). Whether an admin may deactivate themselves (the last admin would lock the company out) is open, to decide in step 4.
-- **Not doing / limitations:** No role changes, reactivation or editing an employee's name or email. If time runs short, employee management is cut first, then the correction (back to milestone 8).
+- **Edge cases:** Creating an email that exists in any company gets `409` (D-058). An admin may deactivate themselves; no special rule (the user's choice, 2026-12-05).
+- **Not doing / limitations:** No role changes, reactivation or editing an employee's name or email. A company whose last admin deactivates themselves has no active admin, and nothing in the API can restore one (production chapter). If time runs short, employee management is cut first, then the correction (back to milestone 8).
 - **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P6) and decided by the user.
 
 ## D-063: Passwords of at least 10 characters, one answer for every failed login
@@ -681,8 +681,8 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Decision:** Option 1.
 - **Why:** Length matters more than complexity rules (current NIST guidance). One answer doesn't reveal which emails exist or who is deactivated. A per-account lockout lets anyone lock a known employee out.
 - **Consequences:** A wrong password, an unknown email and a deactivated employee all get the same `401` body.
-- **Edge cases:** An unknown email answers faster than a wrong password unless it also hashes a dummy password; whether to do that is open, to decide in step 2.
-- **Not doing / limitations:** No lockout or rate limit in milestone 5; until milestone 7, password guessing is limited only by the hash's cost.
+- **Edge cases:** An unknown email answers faster than a wrong password, because no password is hashed. No dummy hash is added, to avoid scope creep (the user's choice, 2026-12-05).
+- **Not doing / limitations:** No lockout or rate limit in milestone 5; until milestone 7, password guessing is limited only by the hash's cost. Response timing can reveal whether an email has an account (user enumeration); login rate limiting in milestone 7 makes it slower to exploit, and equal-time answers are a production-chapter item.
 - **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P7) and approved by the user.
 
 ## D-064: The stand-in headers are removed; tests use real tokens
