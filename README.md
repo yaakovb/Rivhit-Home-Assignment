@@ -2,6 +2,8 @@
 
 A multi-tenant time-clock SaaS: employees clock in and out of shifts, and each company manages its own employees. Every clock time comes from an external time API for the company's time zone, never from the server or browser clock. Built with ASP.NET Core (.NET 10), SQL Server and React.
 
+What's still missing for paying customers, and what of it exists: [production chapter](documentation/PRODUCTION.md).
+
 **Status:** milestone 6 (Frontend). The solution, the local database, `/health`, the test harness, CI, the external time source (`ITimeSource` over time.now), the data model (companies, employees, shifts, the shift audit trail, with tenant isolation), the clock API (clock in, clock out, the current state, the history), login with JWT, the company admin's endpoints, a Development seed and a simple React UI (the clock button and history for everyone; for an admin, forgotten clock-outs, the employees and each employee's month) are in place ([plans](plans/), [project plan](documentation/PROJECT.md)).
 
 ## Prerequisites
@@ -161,7 +163,7 @@ The rule is about the record's time only. Everything else (logs, health, token e
 | `web` | The React UI (Vite, TypeScript): login, the clock button and history, the admin screens, and their tests |
 | `tests/TimeClock.UnitTests` | Unit tests (xUnit v3, Shouldly) |
 | `tests/TimeClock.IntegrationTests` | Integration tests against a real SQL Server (Testcontainers) |
-| `documentation/` | [Architecture](documentation/ARCHITECTURE.md), [API](documentation/API.md), [data model](documentation/DATA.md), [testing](documentation/TESTING.md), [time providers](documentation/TIME_PROVIDERS.md), [project plan](documentation/PROJECT.md), [AI development guide](documentation/AI_DEVELOPMENT_GUIDE.md) |
+| `documentation/` | [Architecture](documentation/ARCHITECTURE.md), [API](documentation/API.md), [data model](documentation/DATA.md), [testing](documentation/TESTING.md), [time providers](documentation/TIME_PROVIDERS.md), [project plan](documentation/PROJECT.md), [production chapter](documentation/PRODUCTION.md), [AI development guide](documentation/AI_DEVELOPMENT_GUIDE.md) |
 | `DECISIONS.md` | Every decision, with alternatives and limitations |
 | `plans/` | One plan per milestone, each with its Claude corrections |
 | `CLAUDE.md`, `.claude/` | How Claude Code works on this repo: rules, skills, agents |

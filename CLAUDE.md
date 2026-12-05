@@ -80,6 +80,7 @@ The commit history is a graded deliverable, so it must read as a clear record of
 | `documentation/API.md` | Each endpoint: auth, request, responses, examples |
 | `documentation/TESTING.md` | Test strategy and the required test categories (D-020) |
 | `documentation/TIME_PROVIDERS.md` | Research on the external time providers (milestone 2, P1) |
+| `documentation/PRODUCTION.md` | The production chapter: what's missing for paying customers, and what exists (D-076) |
 | `documentation/AI_DEVELOPMENT_GUIDE.md` | Rules, skills, agents and the workflow |
 | `DECISIONS.md` | Every decision, with alternatives and limitations |
 | `plans/` | One plan per milestone |
