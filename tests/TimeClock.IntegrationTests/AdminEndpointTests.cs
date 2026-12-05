@@ -196,6 +196,7 @@ public sealed class AdminEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
         (await anonymous.PostAsJsonAsync("/api/auth/login", login, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
         using var benClient = _database.Api.As(_acme.CompanyId, ben.Id);
         (await benClient.GetAsync("/api/shifts/current", Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await benClient.PostAsync("/api/shifts/clock-in", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.Created);
 
         // Twice is fine: the employee stays active.
         (await admin.PostAsync($"/api/admin/employees/{ben.Id}/reactivate", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);

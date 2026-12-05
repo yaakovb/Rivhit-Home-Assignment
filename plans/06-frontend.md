@@ -2,7 +2,7 @@
 
 - **Milestone:** 6, "Frontend" (`documentation/PROJECT.md`: a minimal React UI over the API)
 - **Branch:** `milestone-6`, from `main` after milestone 5 was merged (`df82147`)
-- **Status:** P1–P5 decided by you (2026-12-05). P3 revised after your review of the draft (no company-shifts screen; an employee window with monthly totals instead), which added P5. Plan approved by you (2026-12-05). Step 0 done: D-066 to D-070 and the full D-018 written and approved by you
+- **Status:** P1–P6 decided by you (2026-12-05; P3 revised after your review of the draft, P6 added at your request after step 6). Steps 0–6 done and recorded below. Step 7: `/complete-milestone` failed once on the unticked done criteria and passed on the second run (no important finding); merged after your approval
 - **Date:** 2026-12-05
 
 ## Goal
@@ -130,7 +130,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 - [x] The README says how to run and try the UI.
 - [x] P6 (reactivation, D-071) and seconds in the employee's history are built and tested.
 - [x] Each verification above has passed, or is recorded as deferred with a reason.
-- [ ] `/complete-milestone` passes, and `milestone-6` is merged into `main` after your approval.
+- [x] `/complete-milestone` passes, and `milestone-6` is merged into `main` after your approval.
 
 ## Review fixes (step 7)
 
@@ -147,11 +147,15 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 
 The nits (7 to 10) are in the table below. Frontend tests 59/59, .NET 262/262 (7 new unit tests).
 
+`/complete-milestone`, second run (2026-12-05, `code-review` on Opus): pass, no important finding, and agreement with every Challenged line. Of its 5 nits, you chose to fix 2, 3 and 5 and defer 1 and 4 (below): the reactivate test now clocks in (nit 2), D-071 says a pre-deactivation token works again after reactivation until it expires (nit 3), and the Status line is current (nit 5).
+
 ## Deferred to later milestones
 
 | Finding | Moves to | What to do there |
 |---------|----------|------------------|
 | The correction form, and with it the DST-ambiguous local hour (P3, plan 05's row) | Milestone 8 | A form that turns a local time in the company's zone into UTC, asking on the fall-back hour and refusing the spring-forward gap, with tests on both Zurich DST nights |
+| Second-run nit 1: the skipped-midnight loop in `TimeZones.StartOfMonthUtc` doesn't change the result, since `GetUtcOffset` gives the standard offset for a skipped time | Milestone 7 | Remove the loop, or say in the comment that it's there for readability |
+| Second-run nit 4: the question before clocking out an overdue shift uses the `isOverdue` read at load, so a shift that becomes overdue while the page stays open isn't asked about | Milestone 7 | Read `current` again before deciding, or note it as a soft guard (the server is unaffected) |
 | Review nit 7: each shift's duration is truncated to whole seconds before the month adds them, so a total can be a few seconds short | Milestone 7 | Sum the exact `ClockOutUtc - ClockInUtc` and truncate once, or document the rounding |
 | Review nit 8: after picking a month, the drop-down shows the old month until the new one loads, and a failed load leaves the old data next to the error | Milestone 7 | Keep the picked month in state and clear or mark the old data while loading |
 | Review nit 9: the month tests compute the current month separately from the server, so a run across a Zurich month boundary can fail | Milestone 7 | Read the current month from the response, or retry once |
