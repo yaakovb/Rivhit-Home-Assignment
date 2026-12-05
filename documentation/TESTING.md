@@ -30,7 +30,7 @@ The brief's risks. Each must have at least one test, marked with `[Trait("Catego
 |----------|----------------|
 | `TenantIsolation` | Company A can't read, update or delete company B's data, in the database and through the endpoints; a tenant-owned entity without a filter stops the app (blocking a cross-tenant insert comes after the MVP, D-043) |
 | `TimeSourceFailure` | A provider that fails, hangs or answers wrongly rejects the action (`503`) and writes nothing; failover between configured providers (proven with stubs); a clock-out time not after the clock-in, or a clock-in time not after the last clock-out, is rejected (D-051) |
-| `Dst` | The provider's answers around a DST change convert correctly, and a shift across a Zurich DST change has its true length |
+| `Dst` | The provider's answers around a DST change convert correctly, a shift across a Zurich DST change has its true length, and a month with a DST change totals the real hours (D-069) |
 | `DoubleClock` | Clocking in twice or out twice returns `409` and changes nothing |
 | `Concurrency` | Parallel clock-ins open exactly one shift; parallel clock-outs close it once |
 
@@ -41,7 +41,7 @@ The brief's risks. Each must have at least one test, marked with `[Trait("Catego
 | `Health` | `/health`: healthy, unhealthy when the database is lost after startup, no start without a database |
 | `Schema` | The database's own invariants: one open shift per employee, clock-out after clock-in, email unique across all companies (D-058), `rowversion`, UTC reads |
 | `Clock` | The clock service's rules against SQL Server: audit entries, deactivated employees (D-052), paging (D-053), atomic shift and audit save |
-| `Endpoints` | The HTTP contract: a caller is required, each refusal is a `ProblemDetails` with its status, the end-to-end flow, the admin endpoints |
+| `Endpoints` | The HTTP contract: a caller is required, each refusal is a `ProblemDetails` with its status, the end-to-end flow, the admin endpoints, and an employee's month bucketed in the company's zone (D-069) |
 | `Auth` | Login and tokens (D-057 to D-059, D-063, D-064): the token's claims and expiry, the same `401` for every failed login, expired, wrongly signed and tampered tokens refused, no start without a key, an `Employee` refused on every admin endpoint |
 | `Seed` | The Development seed (D-061): nothing outside Development even with a password, the demo admin and employee log in, a second run adds nothing, no seed without a valid password |
 

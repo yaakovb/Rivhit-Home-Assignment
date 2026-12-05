@@ -431,6 +431,47 @@ Deactivates an employee of the caller's company (D-052). Their shifts stay; an o
 
 ---
 
+## `GET /api/admin/employees/{id}/shifts`
+
+One employee's shifts and total time for one month (D-069), for the admin's employee window. Computed on the server in the company's zone:
+
+- A shift belongs to the month of its **clock-in, in the company's zone**. A shift clocked in at 00:30 on 1 November in Zurich is a November shift, though its UTC instant is still in October; a night shift that starts on the last evening counts entirely in that month.
+- `totalSeconds` adds the **closed** shifts' `durationSeconds`, from their UTC instants (D-017), so a month with a DST change totals the real hours. An open shift is listed but not counted (`openShifts` says how many).
+- `months` offers the months from the employee's first shift to the current month, newest first; only the current month if they have no shift yet. "Current" is the server clock's month in the company's zone: a range check, not a record time. A deactivated employee keeps their months.
+
+**Query parameters:** `month` (optional), `YYYY-MM`. Defaults to the current month. Not paged: one employee's month is a few dozen shifts at most.
+
+**Responses:**
+
+| Status | Body | When |
+|--------|------|------|
+| `200 OK` | The month, below | The employee is in the caller's company and the month is in `months` |
+| `400 Bad Request` | Validation problem with `errors.month` | `month` isn't `YYYY-MM` |
+| `400 Bad Request` | Problem `Month out of range` | `month` is before the first shift's month or after the current month |
+| `404 Not Found` | Problem `Not found` | No such employee in this company, including another company's employee |
+| `401`, `403` | Problem | See above; an `Employee` can't read a month, not even their own |
+
+`200` (`GET /api/admin/employees/3/shifts?month=2026-11`):
+
+```json
+{
+  "employeeId": 3,
+  "employeeName": "Ben Keller",
+  "isActive": true,
+  "month": "2026-11",
+  "months": ["2026-12", "2026-11", "2026-10"],
+  "shifts": [
+    { "id": 8, "clockInUtc": "2026-10-31T23:30:00Z", "clockInSource": "time.now", "clockOutUtc": "2026-11-01T00:30:00Z", "clockOutSource": "time.now", "durationSeconds": 3600, "isOverdue": false },
+    { "id": 9, "clockInUtc": "2026-11-30T22:30:00Z", "clockInSource": "time.now", "clockOutUtc": "2026-12-01T00:30:00Z", "clockOutSource": "time.now", "durationSeconds": 7200, "isOverdue": false }
+  ],
+  "totalSeconds": 10800,
+  "openShifts": 0,
+  "timeZone": "Europe/Zurich"
+}
+```
+
+---
+
 ## `GET /health`
 
 Not part of the shift API and needs no caller. Plain text: `Healthy` (`200`); `Degraded` (`200`) when the time provider's last call failed, so clocking is rejected until it's back (D-039); `Unhealthy` (`503`) when the database can't be reached.

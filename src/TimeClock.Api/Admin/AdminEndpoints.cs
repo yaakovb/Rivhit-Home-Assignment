@@ -85,6 +85,23 @@ public static class AdminEndpoints
                 : Problem(result.Outcome);
         });
 
+        // One employee's month: shifts and total, bucketed in the company's zone (D-069).
+        admin.MapGet("/employees/{id:int}/shifts", async (int id, string? month, ClaimsPrincipal user, AdminService service, CancellationToken ct) =>
+        {
+            (int, int)? chosen = null;
+            if (month is not null)
+            {
+                if (!TryParseMonth(month, out var parsed))
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["month"] = ["month must be YYYY-MM, such as 2026-12."] });
+                }
+
+                chosen = parsed;
+            }
+
+            return Respond(await service.GetEmployeeMonthAsync(CallerClaims.EmployeeIdOf(user), id, chosen, ct));
+        });
+
         admin.MapPost("/employees/{id:int}/deactivate", async (int id, ClaimsPrincipal user, AdminService service, CancellationToken ct) =>
             Respond(await service.DeactivateEmployeeAsync(CallerClaims.EmployeeIdOf(user), id, ct)));
 
@@ -97,6 +114,21 @@ public static class AdminEndpoints
     {
         var at = email.IndexOf('@', StringComparison.Ordinal);
         return at > 0 && at == email.LastIndexOf('@') && at < email.Length - 1 && !email.Any(char.IsWhiteSpace);
+    }
+
+    private static bool TryParseMonth(string text, out (int Year, int Month) month)
+    {
+        month = default;
+        if (text.Length != 7 || text[4] != '-'
+            || !int.TryParse(text.AsSpan(0, 4), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var year)
+            || !int.TryParse(text.AsSpan(5, 2), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var m)
+            || year < 2000 || m is < 1 or > 12)
+        {
+            return false;
+        }
+
+        month = (year, m);
+        return true;
     }
 
     private static IResult Respond<T>(AdminResult<T> result) =>
@@ -112,6 +144,7 @@ public static class AdminEndpoints
             AdminOutcome.EmailInUse => (StatusCodes.Status409Conflict, "Email in use", "This email is already used by an employee."),
             AdminOutcome.LastActiveAdmin => (StatusCodes.Status409Conflict, "Last active admin", "The company's last active admin can't be deactivated; create another admin first."),
             AdminOutcome.ShiftAlreadyClosed => (StatusCodes.Status409Conflict, "Shift already closed", "Only an open shift can be closed; a closed shift is never edited."),
+            AdminOutcome.MonthOutOfRange => (StatusCodes.Status400BadRequest, "Month out of range", "The month must be between the employee's first shift and the current month."),
             AdminOutcome.InvalidClockOut => (StatusCodes.Status400BadRequest, "Invalid clock-out time", "The clock-out time must be after the clock-in and at least a minute before now."),
             _ => throw new InvalidOperationException($"No problem mapping for {outcome}."),
         };

@@ -48,6 +48,7 @@ public sealed class AdminEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
         { "GET", "/api/admin/employees" },
         { "POST", "/api/admin/employees" },
         { "POST", "/api/admin/employees/1/deactivate" },
+        { "GET", "/api/admin/employees/1/shifts" },
     };
 
     [Theory]
