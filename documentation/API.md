@@ -44,7 +44,7 @@ Returned inside the clock state and the history.
 | `clockInSource` | string | Which provider gave it, such as `time.now` |
 | `clockOutUtc` | string (UTC) or `null` | The clock-out instant; `null` while the shift is open |
 | `clockOutSource` | string or `null` | Which provider gave the clock-out |
-| `durationSeconds` | integer or `null` | Clock-out minus clock-in, from the UTC instants, so a DST change can't distort it; `null` while open |
+| `durationSeconds` | integer or `null` | Clock-out minus clock-in, from the UTC instants, so a DST change can't distort it, truncated to whole seconds (the instants keep fractions of a second; D-075); `null` while open |
 | `isOverdue` | boolean | The shift is open and was clocked in more than 12 hours ago (`Shifts:OverdueAfter`, D-014): probably a forgotten clock-out. Computed when read, never stored |
 
 ## The clock state
@@ -457,7 +457,7 @@ Reactivates a deactivated employee of the caller's company (D-071): they can log
 One employee's shifts and total time for one month (D-069), for the admin's employee window. Computed on the server in the company's zone:
 
 - A shift belongs to the month of its **clock-in, in the company's zone**. A shift clocked in at 00:30 on 1 November in Zurich is a November shift, though its UTC instant is still in October; a night shift that starts on the last evening counts entirely in that month.
-- `totalSeconds` adds the **closed** shifts' `durationSeconds`, from their UTC instants (D-017), so a month with a DST change totals the real hours. An open shift is listed but not counted (`openShifts` says how many).
+- `totalSeconds` adds the **closed** shifts' `durationSeconds`, from their UTC instants (D-017), so a month with a DST change totals the real hours. It is exactly the sum of the listed rows, each already truncated to whole seconds, so an admin adding up the rows gets the same total (D-075). An open shift is listed but not counted (`openShifts` says how many).
 - `months` offers the months from the employee's first shift to the current month, newest first; only the current month if they have no shift yet. "Current" is the server clock's month in the company's zone: a range check, not a record time. A deactivated employee keeps their months.
 
 **Query parameters:** `month` (optional), `YYYY-MM`. Defaults to the current month. Not paged: one employee's month is a few dozen shifts at most.
