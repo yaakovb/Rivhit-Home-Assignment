@@ -5,7 +5,7 @@
 A multi-tenant time-clock SaaS where employees clock in and out of shifts. Each company manages its own employees, and payroll is calculated from the data we store, so it must be accurate and traceable. The stack is mandatory: **ASP.NET Core, SQL Server and React** (a simple UI; the focus is the backend).
 
 - Brief: [ASSIGNMENT.md](ASSIGNMENT.md). Deadline: **Sunday 2026-12-06 10:00**.
-- Status: milestone 5 (Auth) in progress. The solution, local SQL Server, `/health`, the test harness, CI, `ITimeSource` over time.now, the data model (entities, migrations applied at startup, tenant query filters), the clock API (`ClockService`, `/api/shifts`) and login (`POST /api/auth/login`, JWT bearer in every environment, D-057–D-059, D-064) exist. The admin endpoints and the Development seed are next.
+- Status: milestone 5 (Auth) in progress. The solution, local SQL Server, `/health`, the test harness, CI, `ITimeSource` over time.now, the data model (entities, migrations applied at startup, tenant query filters), the clock API (`ClockService`, `/api/shifts`) and login (`POST /api/auth/login`, JWT bearer in every environment, D-057–D-059, D-064) exist. The admin endpoints (D-062), the forgotten clock-out correction (D-065) and the Development seed (D-061) are done; the docs review and the close are next.
 
 ## Commands
 
@@ -22,6 +22,7 @@ Run from the repo root. Needs the .NET 10 SDK (`global.json`) and Docker running
 | Run the API | `dotnet run --project src/TimeClock.Api --launch-profile http`, then `http://localhost:5168/health`. It migrates the database at startup (D-044) and stops if it can't reach it |
 | Set the connection string | `dotnet user-secrets set "ConnectionStrings:TimeClock" "<connection string>" --project src/TimeClock.Api` (use `Server=127.0.0.1,1433`, not `localhost`) |
 | Set the token signing key | `dotnet user-secrets set "Jwt:SigningKey" "$(openssl rand -base64 48)" --project src/TimeClock.Api` (at least 32 bytes; the API won't start without it, D-059) |
+| Set the demo password | `dotnet user-secrets set "DevSeed:Password" "<at least 10 characters>" --project src/TimeClock.Api`: in Development the API then seeds `admin@demo.example` and `employee@demo.example` (D-061) |
 | Add a migration | `dotnet tool restore`, then `dotnet ef migrations add <Name> --project src/TimeClock.Infrastructure --output-dir Persistence/Migrations` |
 
 ## The time rule (the brief's hard constraint)

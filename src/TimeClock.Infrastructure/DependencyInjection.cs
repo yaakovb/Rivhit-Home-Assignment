@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<ClockService>();
         services.AddScoped<AccountService>();
         services.AddScoped<AdminService>();
+        services.AddScoped<DevelopmentSeed>();
         services.AddLoginTokens(configuration);
 
         services.AddTimeSource(configuration);

@@ -59,6 +59,13 @@ _ = app.Services.GetRequiredService<IOptions<JwtOptions>>().Value;
 using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<TimeClockDbContext>().Database.Migrate();
+
+    // The demo company and users for a local try, in Development only (D-061).
+    if (app.Environment.IsDevelopment())
+    {
+        await scope.ServiceProvider.GetRequiredService<DevelopmentSeed>()
+            .RunAsync(app.Configuration[DevelopmentSeed.PasswordSetting], CancellationToken.None);
+    }
 }
 
 // Build the time source now, so a provider named in TimeSource:Providers but not registered

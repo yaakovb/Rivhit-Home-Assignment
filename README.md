@@ -2,7 +2,7 @@
 
 A multi-tenant time-clock SaaS: employees clock in and out of shifts, and each company manages its own employees. Every clock time comes from an external time API for the company's time zone, never from the server or browser clock. Built with ASP.NET Core (.NET 10), SQL Server and React.
 
-**Status:** milestone 4 (Clock in/out API). The solution, the local database, `/health`, the test harness, CI, the external time source (`ITimeSource` over time.now), the data model (companies, employees, shifts, the shift audit trail, with tenant isolation) and the clock API (clock in, clock out, the current state, the history) are in place. Login and the UI arrive in milestones 5–6 ([plans](plans/), [project plan](documentation/PROJECT.md)).
+**Status:** milestone 5 (Auth). The solution, the local database, `/health`, the test harness, CI, the external time source (`ITimeSource` over time.now), the data model (companies, employees, shifts, the shift audit trail, with tenant isolation), the clock API (clock in, clock out, the current state, the history), login with JWT, the company admin's endpoints and a Development seed are in place. The UI arrives in milestone 6 ([plans](plans/), [project plan](documentation/PROJECT.md)).
 
 ## Prerequisites
 
@@ -47,7 +47,48 @@ dotnet run --project src/TimeClock.Api --launch-profile http
 
 At startup the API applies its EF Core migrations, creating the `TimeClock` database on first run (D-044). If it can't reach the database, it stops with the SQL error instead of starting, so check the connection string and that the container is healthy; without a signing key it stops with a message naming `Jwt:SigningKey`. Then open <http://localhost:5168/health>: it returns `Healthy` (200), or `Unhealthy` (503) if the database is lost while the API runs. If the time provider's last call failed, it returns `Degraded`, still with 200: clocking is rejected until the provider is back, but the rest of the API works (D-039).
 
-**The clock API.** `POST /api/shifts/clock-in`, `POST /api/shifts/clock-out`, `GET /api/shifts/current` and `GET /api/shifts?page=1&pageSize=50`, for the calling employee, who logs in with `POST /api/auth/login` and sends the token as `Authorization: Bearer <token>`; each endpoint, with its responses and examples, is in [`API.md`](documentation/API.md), and the flow behind them in [`ARCHITECTURE.md`](documentation/ARCHITECTURE.md#clock-in--out-flow). The local database starts with no company or employee; a Development seed for trying it by hand arrives later in milestone 5 (D-061). Meanwhile the integration tests exercise every endpoint over HTTP against a real SQL Server; see [`TESTING.md`](documentation/TESTING.md).
+**The API.** An employee logs in with `POST /api/auth/login` and sends the token as `Authorization: Bearer <token>`. The clock endpoints are under `/api/shifts` (clock in, clock out, the current state, the history), and the company admin's under `/api/admin` (the company's shifts, the overdue ones, closing a forgotten shift, employees). Each endpoint, with its responses and examples, is in [`API.md`](documentation/API.md), and the flow behind them in [`ARCHITECTURE.md`](documentation/ARCHITECTURE.md#clock-in--out-flow).
+
+## Try it
+
+**1. Seed the demo users.** In Development the API creates a demo company (`Demo`, `Europe/Zurich`) with an admin, `admin@demo.example`, and an employee, `employee@demo.example`, both with the password you set here (at least 10 characters). It's never in the repo, and without it nothing is seeded (D-061). Set it, then start the API as in step 3 above (stop it first if it's running):
+
+```bash
+dotnet user-secrets set "DevSeed:Password" "<at least 10 characters>" --project src/TimeClock.Api
+dotnet run --project src/TimeClock.Api --launch-profile http
+```
+
+The log says `Development seed created the Demo company with an admin and an employee`; on later starts it finds them and adds nothing. Outside Development the seed never runs.
+
+**2. Clock in and out as the employee.** In a second terminal (bash; the `sed` picks the token out of the JSON):
+
+```bash
+API=http://localhost:5168
+PASSWORD='<the seed password>'
+TOKEN=$(curl -s -X POST $API/api/auth/login -H "Content-Type: application/json"   -d "{\"email\":\"employee@demo.example\",\"password\":\"$PASSWORD\"}" | sed -E 's/.*"accessToken":"([^"]+)".*//')
+
+curl -s -X POST $API/api/shifts/clock-in  -H "Authorization: Bearer $TOKEN"   # 201, the time from time.now
+curl -s         $API/api/shifts/current   -H "Authorization: Bearer $TOKEN"   # isClockedIn: true
+curl -s -X POST $API/api/shifts/clock-in  -H "Authorization: Bearer $TOKEN"   # 409 Already clocked in
+curl -s -X POST $API/api/shifts/clock-out -H "Authorization: Bearer $TOKEN"   # 200, with durationSeconds
+curl -s        "$API/api/shifts?page=1&pageSize=10" -H "Authorization: Bearer $TOKEN"
+```
+
+**3. Look as the admin.**
+
+```bash
+ADMIN=$(curl -s -X POST $API/api/auth/login -H "Content-Type: application/json"   -d "{\"email\":\"admin@demo.example\",\"password\":\"$PASSWORD\"}" | sed -E 's/.*"accessToken":"([^"]+)".*//')
+
+curl -s $API/api/admin/shifts          -H "Authorization: Bearer $ADMIN"   # every employee's shifts
+curl -s $API/api/admin/shifts/overdue  -H "Authorization: Bearer $ADMIN"   # open for more than 12 hours
+curl -s $API/api/admin/employees       -H "Authorization: Bearer $ADMIN"
+curl -s $API/api/admin/employees       -H "Authorization: Bearer $TOKEN" -o /dev/null -w "%{http_code}
+"   # 403: the employee isn't an admin
+```
+
+A token lasts 8 hours; log in again after that. The integration tests exercise every endpoint over HTTP against a real SQL Server; see [`TESTING.md`](documentation/TESTING.md).
+
+## Housekeeping
 
 Stop the database with `docker compose down`. Add `-v` to delete its data as well.
 
@@ -77,10 +118,10 @@ The rule is about the record's time only. Everything else (logs, health, token e
 
 | Path | What |
 |------|------|
-| `src/TimeClock.Api` | ASP.NET Core host: login, the `/api/shifts` endpoints, JWT bearer authentication, DI, `/health` |
-| `src/TimeClock.Application` | Use cases (`ClockService`) and interfaces (`ITimeSource`, `ITenantContext`, `ITimeClockDbContext`) |
+| `src/TimeClock.Api` | ASP.NET Core host: login, the `/api/shifts` and `/api/admin` endpoints, JWT bearer authentication and the role policies, DI, `/health` |
+| `src/TimeClock.Application` | Use cases (`ClockService`, `AccountService`, `AdminService`) and interfaces (`ITimeSource`, `ITenantContext`, `ITimeClockDbContext`) |
 | `src/TimeClock.Domain` | Entities and invariants: `Company`, `Employee`, `Shift`, `ShiftAuditEntry` |
-| `src/TimeClock.Infrastructure` | EF Core `DbContext` with the tenant query filters, the migrations, the time.now client and the failover time source |
+| `src/TimeClock.Infrastructure` | EF Core `DbContext` with the tenant query filters, the migrations, the Development seed, the token service, the time.now client and the failover time source |
 | `tests/TimeClock.UnitTests` | Unit tests (xUnit v3, Shouldly) |
 | `tests/TimeClock.IntegrationTests` | Integration tests against a real SQL Server (Testcontainers) |
 | `documentation/` | [Architecture](documentation/ARCHITECTURE.md), [API](documentation/API.md), [data model](documentation/DATA.md), [testing](documentation/TESTING.md), [time providers](documentation/TIME_PROVIDERS.md), [project plan](documentation/PROJECT.md), [AI development guide](documentation/AI_DEVELOPMENT_GUIDE.md) |
