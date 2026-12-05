@@ -1,69 +1,35 @@
 # Production chapter
 
-The MVP clocks employees in and out with times from an external provider, keeps each company's data apart, and lets an admin see and correct forgotten clock-outs. This chapter says what is still missing before paying customers can rely on it, and what of it already exists in the code (D-076). Items are grouped, not ordered: it says what and why, not when.
-
-Each item names the decision or plan where it was found. The decisions are in [DECISIONS.md](../DECISIONS.md), the plans in [plans/](../plans/).
+The MVP clocks employees in and out with times from an external provider, keeps each company's data apart, and lets an admin see and correct forgotten clock-outs. This chapter lists what a paying customer would still need (Part 1) and what already exists in the code (Part 2), D-076. Decisions are in [DECISIONS.md](../DECISIONS.md).
 
 ## Part 1: what's missing
 
+What the brief asks for is built and tested (Part 2). What follows is what a paying customer would expect on top, grouped and kept short. Each item names its decision, where the details and the reasons are.
+
 ### Security
 
-| Missing | Why it matters for paying customers | Source |
-|---------|-------------------------------------|--------|
-| A write layer for tenant isolation: a `SaveChanges` check that stamps and verifies `CompanyId`, or SQL Server row-level security, with cross-tenant insert tests | Reads are filtered by company, but a bug in a write path could store a row under another company. One leak between customers is a breach of every customer's trust | D-043, plan 03 |
-| Composite foreign keys: a shift's `(CompanyId, EmployeeId)` must match its employee, and an audit entry's must match its shift | Today the schema accepts a shift for company A that points at company B's employee. The database should refuse it even if the code doesn't. Needs a migration | D-043, plan 03 |
-| Password reset, account lockout, two-factor login | Without reset, a forgotten password needs a database change. Lockout and a second factor are what customers' security reviews ask for | D-057, plan 05 |
-| Refresh tokens and revocation | A token stays valid for about 8 hours. A fired employee or a stolen token can't be cut off sooner, and a demoted admin would keep admin rights until expiry once roles can change | D-059, plan 05 |
-| Key rotation and a key vault | The JWT signing key is one secret in configuration. Rotating it today logs everyone out, and a leaked key lets anyone mint tokens | D-059, plan 05 |
-| An external identity provider (single sign-on) | Larger customers want their employees to sign in with their company accounts | Plan 05 |
-| Equal-time login answers (a dummy hash for unknown emails) | Response timing can show whether an email has an account. The rate limits slow this down but don't stop it | D-063, plans 05 and 07 |
-| The admin's create reveals whether an email has an account in any company | Emails are unique across all companies, so an admin who creates an employee learns that the email is used elsewhere | D-058, plan 05 |
-| **Known limitation:** someone who knows an email can keep that person's logins refused | The per-email limit counts attempts from any address, so 5 wrong passwords a minute hold one person out. The reviewer's suggested fix: a strict limit per email and address, and a looser one per email. Left as it is by the user's choice | D-072, plan 07 (close re-run, finding 1) |
-| Rate limits shared across instances | The counters live in one instance's memory. With several instances, each allows the full limit. A shared store or the gateway's limiter fixes it | D-072 |
-| A limit on the admin endpoints | Only login and clocking are limited | D-072 |
-| Append-only storage for shifts and audit entries | The audit trail records every change the app makes, but someone with direct database access can rewrite history. Payroll disputes need records nobody can quietly change | D-019 |
+- **Tenant isolation on writes.** Reads are filtered by company; writes rely on the code. Add a `SaveChanges` check or SQL Server row-level security, and composite foreign keys so a shift can't point at another company's employee (D-043).
+- **Account security.** Password reset, lockout, two-factor login, single sign-on, refresh tokens with revocation, and signing-key rotation in a key vault (D-057, D-059).
+- **Login hardening.** Equal-time answers so timing doesn't reveal which emails have accounts; the admin's create reveals it too (D-058, D-063). Rate limits shared across instances and on the admin endpoints. Known limitation: someone who knows an email can keep that person's logins refused for a minute at a time (D-072).
+- **Tamper-proof history.** The audit trail records every change the app makes; append-only storage would stop changes made directly in the database (D-019).
 
 ### Data
 
-| Missing | Why it matters for paying customers | Source |
-|---------|-------------------------------------|--------|
-| Migrations run by the deployment, not the app | Today the app migrates at startup, so its database login needs schema rights: a compromised app could drop tables. Production should run an idempotent script under a separate login, as a reviewed deployment step | D-044, plan 03 |
-| Backups, restore drills and retention | Swiss law keeps working-time records for 5 years (ArGV 1). Nothing in the MVP sets up backups or prunes old data. Pruning must keep the audit's raw provider answers with their shifts | D-048 |
-| Exporting and deleting an employee's personal data; a hosting region | Personal data falls under the Swiss revised FADP (nDSG). Customers must answer data-subject requests, and many will ask where their data is hosted. No decision covers either yet | [DATA.md](DATA.md) |
-| Changing a company's time zone | The zone is fixed when the company is created. A change needs a rule for how past shifts are shown | D-046 |
-| A time zone per site or per employee | A company with sites in several zones can't use one company zone | D-011, D-018 |
-| Date filters and keyset paging on shift histories | Offset paging slows down as histories grow over years | D-053 |
-| An audit of activation changes | Who deactivated or reactivated an employee, and when, isn't recorded | D-071 |
+- **Deployment-run migrations.** Today the app migrates itself, so its login needs schema rights; production runs a reviewed script under a separate login (D-044).
+- **Backups, retention and privacy.** Backups and restore drills; 5-year retention of working-time records (ArGV 1), raw provider answers included; exporting and deleting personal data, and a hosting region, under the Swiss FADP (D-048, [DATA.md](DATA.md)).
+- **A growing model.** Changing a company's zone, zones per site, keyset paging for long histories, an audit of activation changes (D-046, D-011, D-053, D-071).
 
 ### Operations
 
-| Missing | Why it matters for paying customers | Source |
-|---------|-------------------------------------|--------|
-| A second, independent time provider with an SLA | No clock action happens without an external time (D-013). With one provider, its outage stops every customer's clocking. time.now states no SLA, rate limit or legal entity. The code is failover-ready; candidates are in [TIME_PROVIDERS.md](TIME_PROVIDERS.md) | D-012, plan 02 |
-| A time limit on the provider's response body | The time limits cover the response headers, not a body that arrives slowly. The fix is `HttpClient.Timeout` just above the total limit, plus a stalled-body test | D-041, plan 02 |
-| A time-zone alias in the provider's answer | If the provider names the zone by an alias of the one we asked for, it counts as a provider failure: clocking gets `503`, and `/health` can turn `Degraded`. Fix by comparing zone rules, or by storing canonical ids at company creation | D-047, plan 03 |
-| Hosting behind a TLS-terminating proxy | Forwarded headers must be configured, or the https redirect loops and every client shares the proxy's address for the login ceiling. The https port must be set, and `/health` probes over plain http get a `307` in Production | D-074, plan 07 |
-| Proxy errors shown as "can't reach the server" | The UI reads any 5xx without a problem body that way. A proxy's own `502` or `504` would be misreported | D-067 note, plan 06 |
-| Hosting the built UI | The dev server proxies `/api` to the API. Production needs a CDN, or the API serving the built files | D-067 |
-| A log store, retention and alerting | Logs go to the console only. Operators need to search them by company and correlation id, and be alerted on provider outages and on 5xx | D-073 |
-| Separate readiness and liveness checks | `/health` is one endpoint. An orchestrator needs to tell "restart me" apart from "don't send me traffic" | D-039 |
-| Performance and load tests | No capacity numbers exist, for example for the morning rush when a whole site clocks in at once | D-001 |
-| **Known limitation (test harness):** the race tests' static hooks | `BeforeShiftUpdate.Once` is static. It is safe because xUnit runs a class's tests one at a time; it must become per test database if parallelism inside a class is ever turned on | Plans 05 and 07 |
+- **Time provider resilience.** A second, independent provider with an SLA (the failover is built and tested); a time limit on a slow response body; a zone alias in an answer counted as a match, not a failure (D-012, D-041, D-047).
+- **Hosting.** Behind a TLS-terminating proxy: forwarded headers, the https port, a health probe over https; hosting the built UI; telling a proxy's `502` apart from "the server can't be reached" in the UI (D-074, D-067).
+- **Observability and capacity.** A log store with alerts, separate readiness and liveness checks, and load tests for the morning rush (D-073, D-039, D-001). Known limitation of the test harness: the race tests' static hooks need to be per test database if tests in one class ever run in parallel.
 
 ### Product
 
-| Missing | Why it matters for paying customers | Source |
-|---------|-------------------------------------|--------|
-| Onboarding a new customer company | Only the Development seed creates a company. A platform operator needs a way to create a company, its zone and its first admin | D-009, D-061, plan 05 |
-| Restoring a company's last admin, and closing the last-admin race | Two admins deactivating each other at the same moment can both pass the check, leaving none. A serializable transaction closes the race; a platform-operator path restores an admin | D-062, plan 05 |
-| One person in two companies | An email is unique across all companies. A person-to-company membership table would lift it | D-058, plan 05 |
-| The correction form | Correcting a forgotten clock-out is an API only (an example is in the README). The form must turn a local time in the company's zone into UTC, ask which hour on the autumn fall-back and refuse the spring-forward gap | D-068, D-079, plans 04 to 06 |
-| Limits on corrections | An admin can correct their own open shift, and a stated clock-out has no upper bound after the clock-in. Both are audited, but a second approver or a maximum shift length would catch abuse and typos | D-065 notes, plan 05 |
-| `Idempotency-Key` replay | A client that retries after a lost response gets `409` and has to read `current` to learn whether its action happened. Fine for a button, weak for a mobile app on a bad network | D-016, plan 04 |
-| A forgotten-clock-out threshold per company | One global 12-hour threshold doesn't suit a company with 14-hour shifts | D-014, plan 04 |
-| Notifications | The admin has to look at the overdue list; nobody is emailed or pushed | D-014 |
-| Role changes and editing an employee's name or email | An admin can create, deactivate and reactivate employees, nothing more | D-062 |
-| Payroll rules and an export | Night shifts across a month's end count in the month they start. There are no overtime rules, no rounding for pay and no export to a payroll system | D-069, D-075 |
+- **Company management.** Onboarding a new company and restoring its last admin (a platform-operator role), closing the race where two admins deactivate each other, one person in two companies, role changes and editing an employee (D-061, D-062, D-058).
+- **Clocking and corrections.** The correction form, with the DST-ambiguous hour (an API today, with a README example); limits on corrections (an admin's own shift, a maximum length); `Idempotency-Key` replay for retries; a per-company overdue threshold and notifications (D-079, D-065, D-016, D-014).
+- **Payroll.** Splitting a night shift at a month's end, overtime and pay rounding rules, and an export to a payroll system (D-069, D-075).
 
 ## Part 2: what already exists
 
@@ -88,5 +54,3 @@ Each item names the decision or plan where it was found. The decisions are in [D
 | **Versioned migrations** for the schema | [Persistence/Migrations/](../src/TimeClock.Infrastructure/Persistence/Migrations/), D-044 |
 | **Secrets outside the repo:** user-secrets locally, environment variables elsewhere | [README.md](../README.md), `security-standards` in [.claude/rules/](../.claude/rules/) |
 | **Tests and CI:** unit tests, integration tests against a real SQL Server in Testcontainers, the five required categories, UI tests, and a CI workflow with actions pinned by commit | [TESTING.md](TESTING.md), [ci.yml](../.github/workflows/ci.yml), D-020, D-032, D-070 |
-
-**Half built:** the time source is failover-ready with one provider, so the failover code exists and is tested with fakes, but production has no second provider yet. Tenant isolation covers reads; the write layer and the composite foreign keys are missing.
