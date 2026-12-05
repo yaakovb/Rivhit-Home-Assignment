@@ -1,6 +1,6 @@
 # Data Model
 
-Status: **built** in milestone 3. The `InitialSchema` migration (`src/TimeClock.Infrastructure/Persistence/Migrations`) creates exactly this, and the app applies it at startup (D-044).
+Status: **built** in milestone 3, with login added in milestone 5. The migrations (`src/TimeClock.Infrastructure/Persistence/Migrations`: `InitialSchema`, then `AddLogin`) create exactly this, and the app applies them at startup (D-044).
 
 ## Entities
 
@@ -19,10 +19,11 @@ erDiagram
     Employee {
         int Id PK
         int CompanyId FK
-        string Email "lower-case, unique per company"
+        string Email "lower-case, unique across all companies"
         string FullName
         string Role "Employee | CompanyAdmin"
         bool IsActive
+        string PasswordHash "nullable, PBKDF2 (PasswordHasher); null means no login"
     }
     Shift {
         int Id PK
@@ -66,7 +67,7 @@ A clock-in has `Before = null`. `AtUtc` is when the entry was written, from the 
 
 | Table | Constraint / Index | Purpose |
 |-------|--------------------|---------|
-| Employee | Unique `(CompanyId, Email)` | The same email can exist in different companies; stored lower-case, so case can't dodge it |
+| Employee | Unique `Email` | One address, one employee, in any company, so login can find the employee by email alone (D-058); stored lower-case, so case can't dodge it. One person can't belong to two companies |
 | Shift | Filtered unique `(EmployeeId) WHERE ClockOutUtc IS NULL` | At most one open shift per employee, enforced by the database under concurrency |
 | Shift | Check `ClockOutUtc IS NULL OR ClockOutUtc > ClockInUtc` | No zero or negative shifts |
 | Shift | Index `(CompanyId, EmployeeId, ClockInUtc)` | Shift history and payroll queries |

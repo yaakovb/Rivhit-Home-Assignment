@@ -73,6 +73,11 @@ namespace TimeClock.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<string>("PasswordHash")
+                        .HasMaxLength(256)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(256)");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -81,7 +86,9 @@ namespace TimeClock.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CompanyId", "Email")
+                    b.HasIndex("CompanyId");
+
+                    b.HasIndex("Email")
                         .IsUnique();
 
                     b.ToTable("Employees", (string)null);

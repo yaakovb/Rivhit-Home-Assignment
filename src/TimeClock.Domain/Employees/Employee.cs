@@ -5,6 +5,10 @@ public sealed class Employee : ITenantOwned
 {
     public const int EmailMaxLength = 256;
     public const int FullNameMaxLength = 200;
+    public const int PasswordHashMaxLength = 256;
+
+    /// <summary>Length matters more than complexity rules, so length is the only rule (D-063).</summary>
+    public const int PasswordMinLength = 10;
 
     public Employee(int companyId, string email, string fullName, EmployeeRole role)
     {
@@ -43,7 +47,7 @@ public sealed class Employee : ITenantOwned
 
     public int CompanyId { get; private set; }
 
-    /// <summary>Stored lower-case, so the per-company uniqueness can't be dodged by case.</summary>
+    /// <summary>Stored lower-case, so the uniqueness across all companies (D-058) can't be dodged by case.</summary>
     public string Email { get; private set; }
 
     public string FullName { get; private set; }
@@ -54,4 +58,22 @@ public sealed class Employee : ITenantOwned
     public bool IsActive { get; private set; }
 
     public void Deactivate() => IsActive = false;
+
+    /// <summary>The password's hash (<c>PasswordHasher</c>, PBKDF2, D-057); null until a password is set, and then login is impossible.</summary>
+    public string? PasswordHash { get; private set; }
+
+    /// <summary>Whether <paramref name="password"/> meets the only rule, the minimum length (D-063).</summary>
+    public static bool IsAcceptablePassword(string? password) => password is { Length: >= PasswordMinLength };
+
+    /// <summary>Stores a hash computed by the caller; the domain never sees how it's made.</summary>
+    public void SetPasswordHash(string passwordHash)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
+        if (passwordHash.Length > PasswordHashMaxLength)
+        {
+            throw new ArgumentException($"The hash is longer than {PasswordHashMaxLength} characters.", nameof(passwordHash));
+        }
+
+        PasswordHash = passwordHash;
+    }
 }
