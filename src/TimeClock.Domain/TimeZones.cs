@@ -31,12 +31,10 @@ public static class TimeZones
         ArgumentNullException.ThrowIfNull(zone);
 
         var local = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Unspecified);
-        while (zone.IsInvalidTime(local))
-        {
-            local = local.AddMinutes(1);
-        }
 
-        // Of a doubled time's offsets, the larger one gives the earlier UTC instant.
+        // A skipped midnight needs no special case: GetUtcOffset gives it the offset from before
+        // the change, so the result is the instant the clocks jumped, the first local time that
+        // exists. Of a doubled time's offsets, the larger one gives the earlier UTC instant.
         var offset = zone.IsAmbiguousTime(local) ? zone.GetAmbiguousTimeOffsets(local).Max() : zone.GetUtcOffset(local);
         return DateTime.SpecifyKind(local - offset, DateTimeKind.Utc);
     }
