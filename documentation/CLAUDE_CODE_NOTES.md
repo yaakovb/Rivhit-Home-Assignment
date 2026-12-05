@@ -17,7 +17,7 @@ The user decided; Claude proposed and built. Every real choice was put to the us
 
 ## Where it had to be corrected
 
-52 corrections are logged across the nine plans: 18 in plan 00, 8 in plan 01, 4 in plan 02, 2 in plan 03, 8 in plan 04, 8 in plan 05, 1 in plan 06, 2 in plan 07 and 1 in plan 08. Grouped by kind (an id like `04-7` means plan 04, correction 7):
+53 corrections are logged across the nine plans: 18 in plan 00, 8 in plan 01, 4 in plan 02, 2 in plan 03, 8 in plan 04, 8 in plan 05, 1 in plan 06, 2 in plan 07 and 2 in plan 08. Grouped by kind (an id like `04-7` means plan 04, correction 7):
 
 | Kind | Count | Corrections | Typical example |
 |------|-------|-------------|-----------------|
@@ -28,7 +28,7 @@ The user decided; Claude proposed and built. Every real choice was put to the us
 | Docs, plans or decisions left inconsistent | 15 | 00-2, 00-6, 00-7, 00-13, 00-14, 00-16, 00-17, 00-18, 01-2, 01-4, 04-5, 04-8, 05-3, 07-2, 08-1 | A plan's status line or a doc stayed stale while the work moved on; "MVP N" and "milestone N" were mixed until D-028 |
 | A test that couldn't fail, or tested the wrong thing | 4 | 04-4, 05-2, 05-4, 06-1 | A test of "the stand-in headers are ignored in Production" used made-up ids, so it passed even with the headers on. The bite check caught it |
 | Bugs and gaps in code or checks | 9 | 01-6, 01-7, 02-2, 02-4, 04-2, 04-3, 04-6, 04-7, 05-5 | The clock-out race and the page overflow above; a type guarantee for `TimeReading` that didn't hold inside its own assembly (02-2) |
-| Text written through a script | 2 | 05-7, 05-8 | README commands written through a Python string turned `\1` into a control byte, which broke them. The fix of that row repeated the mistake once |
+| Text written through a script | 3 | 05-7, 05-8, 08-2 | README commands written through a Python string turned `\1` into a control byte, which broke them. The fix of that row repeated the mistake once, and so did a README example in milestone 8; the byte scan caught it before the commit |
 
 **Who caught them.** The user caught most of the design mistakes (the server-clock misreading, the hard-coded Zurich zone, the time offset per record, the naming). The `code-review` agent caught most of the bugs and the stale docs at the closes. CI caught a locale-dependent test (06-1) and the removed SQL Server image (05-6). Bite checks and Claude's own re-reading caught the rest.
 
