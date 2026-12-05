@@ -47,7 +47,7 @@ dotnet run --project src/TimeClock.Api --launch-profile http
 
 At startup the API applies its EF Core migrations, creating the `TimeClock` database on first run (D-044). If it can't reach the database, it stops with the SQL error instead of starting, so check the connection string and that the container is healthy; without a signing key it stops with a message naming `Jwt:SigningKey`. Then open <http://localhost:5168/health>: it returns `Healthy` (200), or `Unhealthy` (503) if the database is lost while the API runs. If the time provider's last call failed, it returns `Degraded`, still with 200: clocking is rejected until the provider is back, but the rest of the API works (D-039).
 
-**The clock API.** `POST /api/shifts/clock-in`, `POST /api/shifts/clock-out`, `GET /api/shifts/current` and `GET /api/shifts?page=1&pageSize=50`, for the calling employee; each endpoint, with its responses and examples, is in [`API.md`](documentation/API.md), and the flow behind them in [`ARCHITECTURE.md`](documentation/ARCHITECTURE.md#clock-in--out-flow). They can't be tried by hand yet: the local database starts with no company or employee, and login arrives in milestone 5 (D-056). Until then the integration tests exercise them over HTTP against a real SQL Server, naming the caller with the Development/Testing-only `X-Company-Id` and `X-Employee-Id` headers (D-050); see [`TESTING.md`](documentation/TESTING.md).
+**The clock API.** `POST /api/shifts/clock-in`, `POST /api/shifts/clock-out`, `GET /api/shifts/current` and `GET /api/shifts?page=1&pageSize=50`, for the calling employee, who logs in with `POST /api/auth/login` and sends the token as `Authorization: Bearer <token>`; each endpoint, with its responses and examples, is in [`API.md`](documentation/API.md), and the flow behind them in [`ARCHITECTURE.md`](documentation/ARCHITECTURE.md#clock-in--out-flow). The local database starts with no company or employee; a Development seed for trying it by hand arrives later in milestone 5 (D-061). Meanwhile the integration tests exercise every endpoint over HTTP against a real SQL Server; see [`TESTING.md`](documentation/TESTING.md).
 
 Stop the database with `docker compose down`. Add `-v` to delete its data as well.
 
@@ -77,7 +77,7 @@ The rule is about the record's time only. Everything else (logs, health, token e
 
 | Path | What |
 |------|------|
-| `src/TimeClock.Api` | ASP.NET Core host: the `/api/shifts` endpoints, the stand-in caller scheme, DI, `/health` |
+| `src/TimeClock.Api` | ASP.NET Core host: login, the `/api/shifts` endpoints, JWT bearer authentication, DI, `/health` |
 | `src/TimeClock.Application` | Use cases (`ClockService`) and interfaces (`ITimeSource`, `ITenantContext`, `ITimeClockDbContext`) |
 | `src/TimeClock.Domain` | Entities and invariants: `Company`, `Employee`, `Shift`, `ShiftAuditEntry` |
 | `src/TimeClock.Infrastructure` | EF Core `DbContext` with the tenant query filters, the migrations, the time.now client and the failover time source |

@@ -20,7 +20,7 @@ Authorization: Bearer <accessToken>
 
 The token is a JWT signed with HS256, valid for 8 hours (`Jwt:Lifetime`), with no refresh: when it expires, log in again (D-059). It carries the caller's `company_id`, `employee_id` and `role`; the tenant comes only from it. A missing, expired, wrongly signed or altered token gets `401`.
 
-*Until milestone 5's step 3:* in Development and Testing, a request without a bearer token may still name the caller with milestone 4's stand-in headers `X-Company-Id` and `X-Employee-Id` (D-050). Step 3 removes them (D-064).
+Milestone 4's stand-in headers (`X-Company-Id`, `X-Employee-Id`) are gone and ignored in every environment (D-064).
 
 ## Status codes used by every endpoint
 

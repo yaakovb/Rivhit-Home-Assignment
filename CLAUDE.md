@@ -5,7 +5,7 @@
 A multi-tenant time-clock SaaS where employees clock in and out of shifts. Each company manages its own employees, and payroll is calculated from the data we store, so it must be accurate and traceable. The stack is mandatory: **ASP.NET Core, SQL Server and React** (a simple UI; the focus is the backend).
 
 - Brief: [ASSIGNMENT.md](ASSIGNMENT.md). Deadline: **Sunday 2026-12-06 10:00**.
-- Status: milestone 4 (Clock in/out API) built, closing. The solution, local SQL Server, `/health`, the test harness, CI, `ITimeSource` over time.now, the data model (entities, the `InitialSchema` migration applied at startup, tenant query filters) and the clock API (`ClockService`, `/api/shifts` behind a Development/Testing-only stand-in caller scheme, D-050) exist. Login is milestone 5.
+- Status: milestone 5 (Auth) in progress. The solution, local SQL Server, `/health`, the test harness, CI, `ITimeSource` over time.now, the data model (entities, migrations applied at startup, tenant query filters), the clock API (`ClockService`, `/api/shifts`) and login (`POST /api/auth/login`, JWT bearer in every environment, D-057–D-059, D-064) exist. The admin endpoints and the Development seed are next.
 
 ## Commands
 

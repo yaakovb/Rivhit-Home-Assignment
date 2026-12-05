@@ -87,8 +87,8 @@ Built in milestone 4: `ClockService` in Application, which uses the database thr
 - **Out of scope for now:** an API for the company admin to fix the shift, and admin corrections in general. We revisit it when closing the MVP (milestone 8) and build it if time allows; until then it's a known limitation (D-015).
 
 ### Auth & roles
-- **Until milestone 5 (D-050):** a stand-in scheme, registered only in Development and Testing, turns the `X-Company-Id` and `X-Employee-Id` headers into the caller's `company_id` and `employee_id` claims. Elsewhere a placeholder scheme authenticates nobody, so every shift request gets `401`. A middleware sets `ITenantContext` from the company claim. The `/api/shifts` group requires an authenticated caller (D-033).
-- **Milestone 5:** ASP.NET Core Identity + JWT bearer, carrying the same two claims, so only the scheme changes.
+- **Login (milestone 5, D-057):** `POST /api/auth/login` checks the email and password against `Employee.PasswordHash` (Identity's `PasswordHasher`, PBKDF2, without the Identity store) and issues a JWT (HS256, 8 hours, no refresh, D-059) carrying `company_id`, `employee_id` and `role`. Email is unique across all companies, so login finds the employee by email alone, through the one allowed `IgnoreQueryFilters()` (D-058).
+- **Every request** is authenticated by that token only, in every environment (JWT bearer: our issuer, audience and key, HS256 only). Milestone 4's stand-in headers are gone (D-064). A middleware sets `ITenantContext` from the `company_id` claim; the endpoint groups require an authenticated caller (D-033). The signing key comes from user-secrets or `Jwt__SigningKey`, and the app refuses to start without one.
 - Roles: `CompanyAdmin` (manages employees, views all shifts in their company) and `Employee` (clocks in/out, views own shifts).
 
 ### Cross-cutting

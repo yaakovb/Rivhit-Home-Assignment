@@ -42,21 +42,8 @@ public sealed class ShiftEndpointContractTests(SqlServerFixture sqlServer) : IAs
         response.IsProblem().ShouldBeTrue();
     }
 
-    [Theory]
-    [InlineData("abc", "1")]
-    [InlineData("1", "-3")]
-    [InlineData("1", "")]
-    public async Task Malformed_caller_headers_are_unauthorized(string company, string employee)
-    {
-        using var client = _database.Api.CreateClient();
-        client.DefaultRequestHeaders.Add("X-Company-Id", company);
-        client.DefaultRequestHeaders.Add("X-Employee-Id", employee);
-
-        (await client.GetAsync("/api/shifts/current", Ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-    }
-
     [Fact]
-    public async Task An_employee_id_that_isnt_in_the_named_company_is_unauthorized()
+    public async Task A_token_whose_employee_isnt_in_its_company_is_unauthorized()
     {
         using var client = _database.Api.As(_acme.CompanyId, _acme.EmployeeId + 10_000);
 

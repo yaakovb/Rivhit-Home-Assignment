@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -28,11 +27,9 @@ builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(json =>
     json.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 
-// The caller is authenticated by the login token (JWT bearer, D-057, D-059): signed with the
-// configured key, from our issuer for our audience, not expired.
-const string CallerScheme = "Caller";
-var standIn = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
-var authentication = builder.Services.AddAuthentication(CallerScheme).AddJwtBearer();
+// The caller is authenticated by the login token only, in every environment (JWT bearer, D-057,
+// D-059, D-064): signed with the configured key, from our issuer for our audience, not expired.
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
 builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
     .Configure<IOptions<JwtOptions>>((bearer, jwt) =>
     {
@@ -48,19 +45,6 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
             ClockSkew = TimeSpan.FromSeconds(30),
         };
     });
-
-// Until step 3 removes it, the milestone 4 stand-in (D-050) still serves requests without a bearer
-// token, in Development and Testing only.
-if (standIn)
-{
-    authentication.AddScheme<AuthenticationSchemeOptions, StandInAuthenticationHandler>(StandInAuthenticationHandler.SchemeName, null);
-}
-
-authentication.AddPolicyScheme(CallerScheme, "Bearer token, or the stand-in in Development and Testing", policy =>
-    policy.ForwardDefaultSelector = context =>
-        !standIn || context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
-            ? JwtBearerDefaults.AuthenticationScheme
-            : StandInAuthenticationHandler.SchemeName);
 
 builder.Services.AddAuthorization();
 
