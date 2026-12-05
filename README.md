@@ -140,7 +140,7 @@ The UI's tests (Vitest and React Testing Library, with `fetch` stubbed) run with
 
 ## CI
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request. It builds with warnings as errors and runs all tests, including the integration tests against a real SQL Server. A separate `web` job installs the UI, type-checks, lints, tests and builds it on Node 24.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request. It builds with warnings as errors and runs all tests, including the integration tests against a real SQL Server. A separate `web` job installs the UI, type-checks, lints, tests and builds it on Node 24. Each action is pinned to a commit SHA, with its version in a comment, so a moved tag can't change what runs.
 
 ## The time rule
 
