@@ -24,9 +24,9 @@ public static class ShiftViews
 
     /// <summary>
     /// The audit JSON of <paramref name="shift"/>. For a clock action, <paramref name="reading"/>'s
-    /// provider answer is embedded (D-048).
+    /// provider answer is embedded (D-048); for a correction, the admin's <paramref name="reason"/> (D-065).
     /// </summary>
-    public static string AuditJson(Shift shift, TimeReading? reading = null)
+    public static string AuditJson(Shift shift, TimeReading? reading = null, string? reason = null)
     {
         var json = new JsonObject
         {
@@ -40,6 +40,11 @@ public static class ShiftViews
         {
             json["provider"] = reading.Provider;
             json["providerAnswer"] = ParseOrString(reading.RawAnswer);
+        }
+
+        if (reason is not null)
+        {
+            json["reason"] = reason;
         }
 
         return json.ToJsonString();

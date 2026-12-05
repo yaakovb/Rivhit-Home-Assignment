@@ -84,7 +84,8 @@ Built in milestone 4: `ClockService` in Application, which uses the database thr
 
 ### Forgotten clock-outs
 - A shift left open longer than 12 hours (the `Shifts:OverdueAfter` setting) is **flagged for the company admin** (`CompanyAdmin`): the shift responses carry `isOverdue: true` (D-014). The flag compares the clock-in with the server clock when the shift is read; it's never stored.
-- **Out of scope for now:** an API for the company admin to fix the shift, and admin corrections in general. We revisit it when closing the MVP (milestone 8) and build it if time allows; until then it's a known limitation (D-015).
+- The admin finds them with `GET /api/admin/shifts/overdue` (D-062).
+- **Correction (milestone 5, D-015, D-065):** the admin closes a forgotten open shift with `POST /api/admin/shifts/{id}/close`, stating the real `clockOutUtc` and a required reason. It's the one exception to the time rule: a person's statement, so it's bounded (open shifts only, after the clock-in, not in the future by the server clock) and fully traced (`ClockOutSource = "correction"`, a `Corrected` audit entry with the admin, the reason, before and after). A closed shift is never edited, and clock-in times can't be corrected.
 
 ### Auth & roles
 - **Login (milestone 5, D-057):** `POST /api/auth/login` checks the email and password against `Employee.PasswordHash` (Identity's `PasswordHasher`, PBKDF2, without the Identity store) and issues a JWT (HS256, 8 hours, no refresh, D-059) carrying `company_id`, `employee_id` and `role`. Email is unique across all companies, so login finds the employee by email alone, through the one allowed `IgnoreQueryFilters()` (D-058).

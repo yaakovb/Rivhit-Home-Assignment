@@ -63,6 +63,8 @@ Written by the clock service in milestone 4, in the same transaction as the shif
 
 A clock-in has `Before = null`. `AtUtc` is when the entry was written, from the server clock (D-045); the record times are the ones inside the JSON, from the provider.
 
+A correction (D-065) has `Action = Corrected`, the admin as `ActorEmployeeId`, and an `After` with the stated time, `"clockOutSource":"correction"` and the admin's `"reason"`, with no provider answer.
+
 ## Constraints & indexes
 
 | Table | Constraint / Index | Purpose |
@@ -79,7 +81,7 @@ The `Schema` and `TenantIsolation` integration tests prove the unique indexes, t
 
 ## Data rules
 
-- **Clock timestamps come only from the external time API** (`ClockInUtc`, `ClockOutUtc`). The server and client clocks are never used for these fields, and they have no SQL default. Code review checks it (D-031).
+- **Clock timestamps come only from the external time API** (`ClockInUtc`, `ClockOutUtc`). The server and client clocks are never used for these fields, and they have no SQL default. Code review checks it (D-031). The one exception is an admin's correction of a forgotten clock-out, recorded with `ClockOutSource = "correction"` and a `Corrected` audit entry (D-065).
 - **Other timestamps use the server clock:** `Company.CreatedAtUtc` and `ShiftAuditEntry.AtUtc` (D-045). An audit entry's time can differ from the shift's provider time by the length of the request; the shift row is the payroll record.
 - **Provenance:** each shift stores which provider gave each time (`ClockInSource`, `ClockOutSource`); the provider's raw answer, without the caller's IP, is kept in the audit entry's `After` JSON (D-048).
 - Shifts are **not hard-deleted**. Every change to a shift writes an audit entry (D-019).

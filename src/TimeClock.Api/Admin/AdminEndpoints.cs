@@ -11,6 +11,8 @@ public static class AdminEndpoints
 {
     public sealed record CreateEmployeeRequest(string? Email, string? FullName, EmployeeRole? Role, string? Password);
 
+    public sealed record CloseShiftRequest(DateTime? ClockOutUtc, string? Reason);
+
     public static IEndpointRouteBuilder MapAdminEndpoints(this IEndpointRouteBuilder app)
     {
         var admin = app.MapGroup("/api/admin").RequireAuthorization(Policies.CompanyAdmin).WithTags("Admin");
@@ -21,6 +23,28 @@ public static class AdminEndpoints
 
         admin.MapGet("/shifts/overdue", async (ClaimsPrincipal user, AdminService service, CancellationToken ct) =>
             Respond(await service.GetOverdueAsync(CallerClaims.EmployeeIdOf(user), ct)));
+
+        // The one clock-out time not from the provider: an audited admin statement (D-065).
+        admin.MapPost("/shifts/{id:int}/close", async (int id, CloseShiftRequest request, ClaimsPrincipal user, AdminService service, CancellationToken ct) =>
+        {
+            var errors = new Dictionary<string, string[]>();
+            if (request.ClockOutUtc is not { Kind: DateTimeKind.Utc })
+            {
+                errors["clockOutUtc"] = ["clockOutUtc is required, in UTC with a Z (such as 2026-12-14T17:30:00Z)."];
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Length > AdminService.CorrectionReasonMaxLength)
+            {
+                errors["reason"] = [$"reason is required, at most {AdminService.CorrectionReasonMaxLength} characters."];
+            }
+
+            if (errors.Count > 0)
+            {
+                return Results.ValidationProblem(errors);
+            }
+
+            return Respond(await service.CloseShiftAsync(CallerClaims.EmployeeIdOf(user), id, request.ClockOutUtc!.Value, request.Reason!, ct));
+        });
 
         admin.MapGet("/employees", async (ClaimsPrincipal user, AdminService service, CancellationToken ct) =>
             Respond(await service.ListEmployeesAsync(CallerClaims.EmployeeIdOf(user), ct)));

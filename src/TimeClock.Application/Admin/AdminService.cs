@@ -16,6 +16,9 @@ namespace TimeClock.Application.Admin;
 public sealed class AdminService(
     ITimeClockDbContext db, IPasswordHasher<Employee> hasher, TimeProvider clock, IOptions<ShiftOptions> options)
 {
+    /// <summary>The longest correction reason; the audit JSON has no limit of its own.</summary>
+    public const int CorrectionReasonMaxLength = 500;
+
     private readonly TimeSpan _overdueAfter = options.Value.OverdueAfter;
 
     public async Task<AdminResult<AdminShiftPage>> GetShiftsAsync(int callerId, int? employeeId, int page, int pageSize, CancellationToken cancellationToken)
@@ -132,6 +135,72 @@ public sealed class AdminService(
         employee.Deactivate();
         await db.SaveChangesAsync(cancellationToken);
         return new(AdminOutcome.Ok, View(employee));
+    }
+
+    /// <summary>
+    /// Closes a forgotten open shift at a time the admin states, with a required reason (D-065):
+    /// the one clock-out time that doesn't come from the provider. The shift's source becomes
+    /// <c>correction</c>, and a <c>Corrected</c> audit entry keeps the admin, the reason, and the
+    /// before and after values. A closed shift is never edited. The employee may be deactivated.
+    /// </summary>
+    /// <exception cref="ArgumentException">The time isn't UTC, or the reason is empty or too long (the API checks first and answers <c>400</c>).</exception>
+    public async Task<AdminResult<AdminShiftView>> CloseShiftAsync(
+        int callerId, int shiftId, DateTime clockOutUtc, string reason, CancellationToken cancellationToken)
+    {
+        if (clockOutUtc.Kind != DateTimeKind.Utc)
+        {
+            throw new ArgumentException("The clock-out time must be UTC.", nameof(clockOutUtc));
+        }
+
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > CorrectionReasonMaxLength)
+        {
+            throw new ArgumentException($"The reason is required, at most {CorrectionReasonMaxLength} characters.", nameof(reason));
+        }
+
+        if (await CheckCallerAsync(callerId, cancellationToken) is { } refusal)
+        {
+            return new(refusal);
+        }
+
+        // Through the tenant filter: another company's shift is not found (404).
+        var shift = await db.Shifts.SingleOrDefaultAsync(s => s.Id == shiftId, cancellationToken);
+        if (shift is null)
+        {
+            return new(AdminOutcome.NotFound);
+        }
+
+        if (!shift.IsOpen)
+        {
+            return new(AdminOutcome.ShiftAlreadyClosed);
+        }
+
+        // "Not in the future" is a check against the server clock, not a record time (D-065).
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (clockOutUtc <= shift.ClockInUtc || clockOutUtc > now)
+        {
+            return new(AdminOutcome.InvalidClockOut);
+        }
+
+        var before = ShiftViews.AuditJson(shift);
+        shift.ClockOut(clockOutUtc, Shift.CorrectionSource);
+        db.ShiftAuditEntries.Add(new ShiftAuditEntry(
+            shift.CompanyId, shift.Id, ShiftAuditAction.Corrected, callerId,
+            before, ShiftViews.AuditJson(shift, reason: reason.Trim()), now));
+        try
+        {
+            // One save: the shift update and the audit insert share its transaction.
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // The employee clocked out while the admin was correcting (rowversion, D-019): the
+            // provider's time stands and nothing of the correction was written.
+            db.ChangeTracker.Clear();
+            return new(AdminOutcome.ShiftAlreadyClosed);
+        }
+
+        var name = await db.Employees.AsNoTracking().Where(e => e.Id == shift.EmployeeId).Select(e => e.FullName).SingleAsync(cancellationToken);
+        return new(AdminOutcome.Ok, new AdminShiftView(shift.EmployeeId, name, ShiftViews.ToView(shift, now, _overdueAfter)));
     }
 
     // The role comes from the token (D-059); being active is checked here, as on every endpoint (D-052).

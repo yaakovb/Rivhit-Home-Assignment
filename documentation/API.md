@@ -6,7 +6,7 @@ The HTTP endpoints, one section each. The clock endpoints were built in mileston
 
 - **Base paths:** `/api/auth` and `/api/me` for login and the caller, `/api/shifts` for the caller's shifts, `/api/admin` for the company admin (D-062). JSON, camelCase property names, enums by name (`"CompanyAdmin"`).
 - **Times:** every instant is UTC, ISO 8601 with `Z` (D-017). Each response carries the company's `timeZone` (IANA), which the UI uses to show local times.
-- **No client times:** no clock endpoint accepts a time. Clock-in and clock-out times come only from the external time provider, for the company's zone (the time rule, D-031).
+- **No client times:** no clock endpoint accepts a time. Clock-in and clock-out times come only from the external time provider, for the company's zone (the time rule, D-031). The one exception is the admin's correction of a forgotten clock-out (D-065), below.
 - **The caller:** the shift endpoints act on the calling employee's own data; the admin endpoints act on the caller's company. The employee, the company and the role come from the token, never from the body, route or query string. An id in an admin route or query (`employeeId`) only picks within the caller's company: another company's ids are simply not found.
 - **Errors:** `application/problem+json` (`ProblemDetails`, RFC 9457), with `type`, `title`, `status`, usually `detail`, and a `traceId` for the logs.
 
@@ -348,6 +348,33 @@ The open shifts clocked in more than 12 hours ago (`Shifts:OverdueAfter`, D-014)
 |--------|------|------|
 | `200 OK` | `items` (admin shift objects, each with `isOverdue: true`), `timeZone` | Always; an empty `items` when nothing is overdue |
 | `401`, `403` | Problem | See above |
+
+---
+
+## `POST /api/admin/shifts/{id}/close`
+
+Closes a forgotten open shift at the time the admin states (D-015, D-065): the one clock-out time that doesn't come from the time provider. The shift's `clockOutSource` becomes `correction`, and a `Corrected` audit entry keeps the admin, the reason, and the shift before and after. The employee may be deactivated.
+
+**Request:**
+
+```json
+{ "clockOutUtc": "2026-12-14T17:30:00Z", "reason": "Forgot to clock out; left at 18:30, confirmed by phone" }
+```
+
+`clockOutUtc` must be UTC with a `Z`. `reason` is required, at most 500 characters.
+
+**Responses:**
+
+| Status | Body | When |
+|--------|------|------|
+| `200 OK` | The admin shift object, closed, with `clockOutSource: "correction"` | Closed |
+| `400 Bad Request` | Validation problem with `errors` per field | `clockOutUtc` missing or not UTC (no `Z`, or an offset); `reason` missing, blank or too long |
+| `400 Bad Request` | Problem `Invalid clock-out time` | The time isn't after the clock-in, or is in the future (by the server clock) |
+| `404 Not Found` | Problem `Not found` | No such shift in this company, including another company's shift |
+| `409 Conflict` | Problem `Shift already closed` | The shift is closed, by the employee or an earlier correction. A closed shift is never edited |
+| `401`, `403` | Problem | See above; an `Employee` can't correct, not even their own shift |
+
+Nothing is written on any refusal.
 
 ---
 
