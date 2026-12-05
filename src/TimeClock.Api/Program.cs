@@ -74,7 +74,7 @@ try
 
     builder.Services.AddAuthorization(Policies.Add);
 
-    // Login per IP address, clock-in and clock-out per employee; 429 with Retry-After (D-072).
+    // Login per email with a per-address ceiling, clock-in and clock-out per employee; 429 with Retry-After (D-072).
     builder.Services.AddTimeClockRateLimiting(builder.Configuration);
 
     // Browsers may call the API only from the origins in Cors:AllowedOrigins, empty by default (D-074).

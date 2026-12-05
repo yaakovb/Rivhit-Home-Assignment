@@ -2,6 +2,7 @@ using System.Security.Claims;
 using TimeClock.Api.RateLimiting;
 using TimeClock.Application.Auth;
 using TimeClock.Application.Shifts;
+using TimeClock.Domain.Employees;
 using TimeClock.Infrastructure.Auth;
 
 namespace TimeClock.Api.Auth;
@@ -21,6 +22,11 @@ public static class AuthEndpoints
             if (string.IsNullOrWhiteSpace(request.Email))
             {
                 errors["email"] = ["email is required."];
+            }
+            else if (request.Email.Trim().Length > Employee.EmailMaxLength)
+            {
+                // No account has a longer email; refused before it becomes a limiter key or a query.
+                errors["email"] = [$"email has at most {Employee.EmailMaxLength} characters."];
             }
 
             if (string.IsNullOrEmpty(request.Password))

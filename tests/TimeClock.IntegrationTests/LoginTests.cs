@@ -91,6 +91,17 @@ public sealed class LoginTests(SqlServerFixture sqlServer) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_login_email_longer_than_any_account_can_have_is_a_400()
+    {
+        var email = new string('a', 300) + "@example.com";
+
+        var answer = await LoginAsync(email, "a long enough password");
+
+        answer.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await answer.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("errors").TryGetProperty("email", out _).ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task Me_returns_the_caller_of_the_token()
     {
         var login = await (await LoginAsync(_email, Password)).Content.ReadFromJsonAsync<JsonElement>(Ct);

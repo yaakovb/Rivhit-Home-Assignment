@@ -114,7 +114,7 @@ The API writes one JSON object per line to the console (Serilog's compact format
 
 ## Rate limits
 
-Login is limited per email (5 attempts per 60 seconds) with a ceiling per client IP address (100 per 60 seconds), so colleagues behind one office address don't block each other; clock-in and clock-out are limited per employee (10 per 60 seconds), D-072. Past the limit the API answers `429` with a `Retry-After` header. The limits are in the `RateLimiting` section of `appsettings.json`.
+Login is limited per email (5 attempts per 60 seconds) with a ceiling per client IP address (100 per 60 seconds), so colleagues behind one office address don't block each other as long as fewer than 100 log in within a minute (the per-address ceiling is a flood guard; raise `RateLimiting:LoginPerAddress` for a larger site); clock-in and clock-out are limited per employee (10 per 60 seconds), D-072. Past the limit the API answers `429` with a `Retry-After` header. The limits are in the `RateLimiting` section of `appsettings.json`.
 
 ## HTTPS and CORS
 

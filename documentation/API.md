@@ -76,9 +76,9 @@ The email's case doesn't matter. A password has at least 10 characters (D-063), 
 | Status | Body | When |
 |--------|------|------|
 | `200 OK` | `accessToken`, `tokenType` (`Bearer`), `expiresAtUtc` | The email and password match an active employee |
-| `400 Bad Request` | Validation problem | `email` or `password` is missing |
+| `400 Bad Request` | Validation problem | `email` or `password` is missing, or `email` is longer than 256 characters, which no account can have |
 | `401 Unauthorized` | Problem `Login failed`, detail "The email or password is wrong." | **Every** failure, with the same body: an unknown email, a wrong password, an employee with no password yet, or a deactivated employee (D-063). Timing can still differ for an unknown email (a known limitation) |
-| `429 Too Many Requests` | Problem `Too many requests`, `Retry-After` header | More than the limit of logins for one email (by default 5 per 60 seconds, `RateLimiting:LoginPerEmail`, whatever the address and letter case), or from one client IP address (a ceiling of 100 per 60 seconds, `RateLimiting:LoginPerAddress`), D-072. Every attempt counts, right or wrong, and an unknown email is limited the same way; the password isn't checked. Wait the `Retry-After` seconds |
+| `429 Too Many Requests` | Problem `Too many requests`, `Retry-After` header | More than the limit of logins for one email (by default 5 per 60 seconds, `RateLimiting:LoginPerEmail`, whatever the address and letter case), or from one client IP address (a ceiling of 100 per 60 seconds, `RateLimiting:LoginPerAddress`), D-072. Every attempt counts, right or wrong, and an unknown email is limited the same way; the password isn't checked. Wait the `Retry-After` seconds; with fixed windows it is the whole window (60 seconds), so it can overstate the wait |
 
 `200`:
 
@@ -118,7 +118,7 @@ Opens a shift for the caller at the time the provider gives now.
 | `201 Created` | Clock state, `Location: /api/shifts/current` | The shift was opened, with its audit entry, in one transaction |
 | `409 Conflict` | Problem `Already clocked in`, with `state` | A shift is already open, for example after a double click or from a second device (D-016). Nothing is written. Among parallel requests exactly one gets `201` |
 | `503 Service Unavailable` | Problem `Time service unavailable` | No time provider gave a valid answer (D-013), **or** the provider's time isn't after the employee's last clock-out, which would overlap the shifts (detail: "…returned a time that isn't after the last recorded one…", D-051). Nothing was written; try again |
-| `429 Too Many Requests` | Problem `Too many requests`, `Retry-After` header | More than the limit of clock-ins and clock-outs by this employee in the window (D-072; by default 10 per 60 seconds, `RateLimiting:Clock`), counted per employee, never across employees or companies. Nothing was written and the provider wasn't called; wait the `Retry-After` seconds |
+| `429 Too Many Requests` | Problem `Too many requests`, `Retry-After` header | More than the limit of clock-ins and clock-outs by this employee in the window (D-072; by default 10 per 60 seconds, `RateLimiting:Clock`), counted per employee, never across employees or companies. Nothing was written and the provider wasn't called; wait the `Retry-After` seconds; with fixed windows it is the whole window (60 seconds), so it can overstate the wait |
 | `401`, `403` | Problem | See above |
 
 `201`:
@@ -179,7 +179,7 @@ Closes the caller's open shift at the time the provider gives now.
 | `200 OK` | Clock state: `isClockedIn: false`, with the closed shift and its `durationSeconds` | The shift was closed, with its audit entry, in one save |
 | `409 Conflict` | Problem `Not clocked in`, with `state` | There is no open shift, for example after a double click; among parallel requests exactly one gets `200` (D-016). `state` is the real state after the refusal: if another device clocked in meanwhile, it shows that new open shift |
 | `503 Service Unavailable` | Problem `Time service unavailable` | No provider answered, **or** the provider's time isn't after the clock-in (detail: "…returned a time that isn't after the last recorded one…", D-051). Nothing was written; the shift stays open; try again |
-| `429 Too Many Requests` | Problem `Too many requests`, `Retry-After` header | More than the limit of clock-ins and clock-outs by this employee in the window (D-072; by default 10 per 60 seconds, `RateLimiting:Clock`), counted per employee, never across employees or companies. Nothing was written and the provider wasn't called; wait the `Retry-After` seconds |
+| `429 Too Many Requests` | Problem `Too many requests`, `Retry-After` header | More than the limit of clock-ins and clock-outs by this employee in the window (D-072; by default 10 per 60 seconds, `RateLimiting:Clock`), counted per employee, never across employees or companies. Nothing was written and the provider wasn't called; wait the `Retry-After` seconds; with fixed windows it is the whole window (60 seconds), so it can overstate the wait |
 | `401`, `403` | Problem | See above |
 
 `200`:
