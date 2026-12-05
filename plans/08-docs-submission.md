@@ -2,7 +2,7 @@
 
 - **Milestone:** 8, "Docs & submission" (`documentation/PROJECT.md`: README, DECISIONS.md with the process decisions rewritten in full format (D-026), the production chapter, the final review)
 - **Branch:** `milestone-8`, from `main` after milestone 7 was merged (`dada214`)
-- **Status:** P1–P5 decided by you (2026-12-06), all as recommended (P1 and P3 asked together). Step 0 done: D-076 to D-080 written. Waiting for your approval of the plan
+- **Status:** P1–P5 decided by you (2026-12-06), all as recommended (P1 and P3 asked together). Step 0 done: D-076 to D-080 written. Plan and D-076 to D-080 approved by you (2026-12-06), with Opus for the close's review and for the final gates; step 1 done
 - **Date:** 2026-12-06
 
 ## Goal
@@ -100,8 +100,8 @@ Decided by you on 2026-12-06 (multiple-choice questions), all as recommended. Ea
 
 | # | What is checked | How | Why this method |
 |---|----------------|-----|-----------------|
-| 0 | Each decision is in full format | **Agent review** of the entries against the plan; your review of the entries | The decisions are graded **Result (2026-12-06): written.** D-076 to D-080, each with every field, checked against this plan; no contradiction with `CLAUDE.md` or `documentation/` (`ARCHITECTURE.md`'s "no form yet" becomes D-079's wording in step 5). Your review of the entries: pending |
-| 1 | No brief entry remains; each rewritten entry has every field and says what the process really does | **Agent search** (no "Recorded briefly" section, every `D-0NN` heading followed by all nine fields) and **agent review** of each entry against `CLAUDE.md`, the skills and the agents | `complete-mvp` check 6 and the brief's DECISIONS requirements |
+| 0 | Each decision is in full format | **Agent review** of the entries against the plan; your review of the entries | The decisions are graded **Result (2026-12-06): written.** D-076 to D-080, each with every field, checked against this plan; no contradiction with `CLAUDE.md` or `documentation/` (`ARCHITECTURE.md`'s "no form yet" becomes D-079's wording in step 5). Your review of the entries: approved (2026-12-06) |
+| 1 | No brief entry remains; each rewritten entry has every field and says what the process really does | **Agent search** (no "Recorded briefly" section, every `D-0NN` heading followed by all nine fields) and **agent review** of each entry against `CLAUDE.md`, the skills and the agents | `complete-mvp` check 6 and the brief's DECISIONS requirements **Result (2026-12-06): passed.** The 18 entries are rewritten in full, in id order (D-002 to D-010 after D-001, D-021 to D-029 after D-020), and the "Recorded briefly" section is gone. A script finds 80 entries, D-001 to D-080 in order, each with all nine fields, after D-001's missing Challenged field was added (correction 1). Each rewrite was checked against what the plans record: two of my own claims were wrong and fixed before the commit (`/devil-advocate` was used once more, on D-017; not every decision has a Challenged line from a close). The `decision-document` skill no longer mentions the removed section |
 | 2 | Every deferred production-chapter item is in the chapter, and every "exists" claim points to real code | **Agent cross-check** of the chapter against the deferred tables of plans 00 to 07, and of each "exists" claim against the file it names | The chapter must be honest in both directions |
 | 3 | Every plan's corrections are represented, and the counts match | **Agent cross-check** against the nine tables; your review of the wording | It is a summary of a graded log |
 | 4 | The README's correction example works as written | **Agent check** of the curl example against `API.md` and the endpoint's validation | P4 keeps the correction as an API, so its example must be right |
@@ -120,8 +120,8 @@ Decided by you on 2026-12-06 (multiple-choice questions), all as recommended. Ea
 
 ## Done criteria
 
-- [ ] P1–P5 are decided (2026-12-06) and recorded in full format, approved by you.
-- [ ] No brief entry remains in `DECISIONS.md`.
+- [x] P1–P5 are decided (2026-12-06) and recorded in full format, approved by you.
+- [x] No brief entry remains in `DECISIONS.md`.
 - [ ] The production chapter covers every item deferred to it, and every "exists" claim is checked against the code.
 - [ ] The notes on Claude Code are written and match the plans.
 - [ ] The README, `PROJECT.md`, `CLAUDE.md` and `AI_DEVELOPMENT_GUIDE.md` match what was built.
@@ -139,3 +139,4 @@ Decided by you on 2026-12-06 (multiple-choice questions), all as recommended. Ea
 
 | # | What Claude got wrong | How it was caught and fixed |
 |---|----------------------|-----------------------------|
+| 1 | D-001, written in milestone 0, had no Challenged field, and no close noticed | Found by step 1's field check. Fixed: the field is added |
