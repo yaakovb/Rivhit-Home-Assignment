@@ -39,7 +39,7 @@ The brief puts the focus on the backend, so the UI stays small: few screens, few
 
 ## Decisions
 
-Proposed and decided on 2026-12-05 (multiple-choice questions), each as recommended. Each is recorded in full format with `/decision-document` in step 0: P1 is D-066, P2 D-067, P3 D-068, P4 D-070 and P5 D-069 (the month endpoint follows the admin screens it serves).
+Proposed and decided on 2026-12-05 (multiple-choice questions), each as recommended. Each is recorded in full format with `/decision-document` in step 0: P1 is D-066, P2 D-067, P3 D-068, P4 D-070 and P5 D-069 (the month endpoint follows the admin screens it serves). P6, added after step 6, is D-071.
 
 **P1. The frontend stack. Decided: option 1, as recommended.**
 1. **Vite + React + TypeScript, few libraries:** React only at runtime (no router, no state or data-fetching library, no component kit), plain CSS, `fetch` behind one small API client.
@@ -72,13 +72,13 @@ Proposed and decided on 2026-12-05 (multiple-choice questions), each as recommen
 
 *Recommendation: option 1.* It proves the frontend rules that touch the brief (no client time, the company's zone, `409` and `503`) in seconds. The backend's integration tests already prove the API end to end; Playwright would need the API, SQL Server and a browser in CI, for little the integration tests don't already prove.
 
-**P6. Reactivating an employee (added after step 6, at your request while trying the UI).** A Reactivate button for a deactivated employee, with `POST /api/admin/employees/{id}/reactivate` behind it: same role and password, `404` for another company's employee, no confirmation. Recorded as D-071. At the same request, the employee's own history shows durations to the second.
-
 **P5. The employee's month: shifts and total time (added with the revised P3). Decided by you, each as recommended.**
 - **Where it's computed:** 1. **a new endpoint,** `GET /api/admin/employees/{id}/shifts?month=YYYY-MM`, returning the month's shifts, the total in seconds, the employee's name and the months to choose from; 2. the UI pages through `GET /api/admin/shifts?employeeId=` and groups by month in the browser. *Decided: 1.* Payroll math and zone bucketing belong on the server, tested against SQL Server; the frontend standards forbid computing them in the browser.
 - **Which month a shift belongs to:** 1. **the month of its clock-in, in the company's zone;** 2. split at local midnight between months. *Decided: 1.* One shift, one month, easy to explain and check; a night shift on the last evening counts fully in that month.
 - **Which months the drop-down offers:** 1. **from the month of the employee's first shift to the current month** (company zone; only the current month if they have none); 2. a new hire date on `Employee` (a migration). *Decided: 1.* No schema change; a deactivated employee keeps their months.
 - **Defaults Claude proposes with it (say if you disagree):** an open shift is listed but not counted in the total (it has no duration yet); the total is the sum of the closed shifts' `durationSeconds` (UTC instants, so DST can't distort it, D-017); the month is a `YYYY-MM` query parameter, defaulting to the current month; a month outside the range or malformed is `400`; another company's employee is `404` (tenant filter); the list isn't paged (one employee's month is a few dozen shifts at most).
+
+**P6. Reactivating an employee (added after step 6, at your request while trying the UI).** A Reactivate button for a deactivated employee, with `POST /api/admin/employees/{id}/reactivate` behind it: same role and password, `404` for another company's employee, no confirmation. Recorded as D-071. At the same request, the employee's own history shows durations to the second.
 
 ## Steps
 
@@ -109,7 +109,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 | 4 | Admin screens show the API's answers and hide nothing that matters | **Unit tests:** an `Employee` sees no admin screen; create shows the `409` message; deactivate shows the last-admin `409`; the employee window shows the API's total and loads the month picked from the drop-down. **Agent test:** the seeded admin sees the overdue list and the employees through the proxy | Hiding a screen isn't authorization; the server's `403` tests (milestone 5) are the real check. **Result (2026-12-05): passed.** `web/src/admin`: `AdminView`, shown only when `GET /api/me` says `CompanyAdmin`; `OverdueList` (each forgotten clock-out with its clock-in in the company's zone, and how to close one through the API, since the correction stays API-only, D-068); `Employees` (the list; create with name, email, role and an initial password, showing the API's `400` and `409` messages; deactivate after a browser confirmation, showing the last-admin `409`); `EmployeeMonthWindow`, opened by clicking a name: the month drop-down holds the API's `months`, a choice loads that month, and the total, the open-shift note and the shifts are the API's (D-069), with times in the company's zone. 12 new unit tests, 48 in all: the overdue list in Zurich time and its empty state; the list; create posts the form as JSON and reloads; the email `409`; deactivate after confirming, nothing sent when not confirmed, the last-admin `409`; the window opens on the current month with the API's total and open-shift note, the drop-down offers exactly the API's months and loads the one picked, and it closes; at the app level an admin sees both admin sections and an `Employee` sees neither and calls no admin endpoint. **Bite check:** with the admin screens shown to every role, the `Employee` test failed. **Agent test:** API and Vite running locally; through the proxy the seeded admin got the overdue list (empty), the two employees and Ben's December month (his one shift, the total, only the current month offered); a malformed month got `400`, and the seeded employee `403` |
 | 4b | Reactivation works only within the company, and the history shows seconds | **Unit tests:** `Employee.Reactivate`; the button shows only for a deactivated employee and sends one request; durations with seconds. **Integration tests:** a reactivated employee logs in and clocks again; another company's employee is `404` and stays deactivated (`TenantIsolation`); an `Employee` gets `403`. **Bite check:** look the employee up without the tenant filter, and the `404` test fails | A new admin endpoint is a new way across tenants. **Result (2026-12-05): passed.** `Employee.Reactivate`, `AdminService.ReactivateEmployeeAsync` (through the tenant filter, idempotent), `POST /api/admin/employees/{id}/reactivate`. 1 unit test and 4 integration tests (the reactivated employee's login fails before and works after, `current` answers, twice is fine; another company's deactivated employee `404` and still refused; the endpoint added to the admin `403`/`401` theories). In the UI, a deactivated employee's row shows Reactivate instead of Deactivate, with no confirmation, and the history shows `8 h 00 min 05 s`; the admin's month keeps hours and minutes. 5 new frontend tests, 53 in all. **Bite check:** with the lookup ignoring the tenant filter, the `404` test failed. The API was running locally (yours), so the .NET build and tests ran into a separate artifacts folder. `API.md`, `ARCHITECTURE.md`, README and D-071 updated with the code. Full suite 255/255 |
 | 5 | The correction form | Not applicable (P3 option 1) | — |
-| 6 | The docs describe what was built | **Agent review** of every changed doc against the code, then `code-review` at the close. **Manual test:** you open the UI and try it | The docs are graded; how the UI looks is your judgment. **Result (2026-12-05): agent review passed; your manual test pending.** Each doc was read against the code: README (status; Node 24 in the prerequisites; "Run the UI" as step 4 of running locally, with the proxy and the in-memory token; a browser walk-through for the employee and the admin in "Try it"; the month endpoint in the admin `curl` list; the frontend tests; the CI `web` job; `web` in the layout), `ARCHITECTURE.md` (status through milestone 6, a new "The UI" section: stack, proxy, client, session, screens, formatter), `TESTING.md` (the frontend tests and how they run, the plan 06 bite checks), `CLAUDE.md` (status, Node 24, the UI's run and test commands) and `API.md` (the month endpoint, written in step 4a). `frontend-standards` needed no change: every rule in it holds as built. `PROJECT.md`'s deliverables checklist is ticked in milestone 8, with the others |
+| 6 | The docs describe what was built | **Agent review** of every changed doc against the code, then `code-review` at the close. **Manual test:** you open the UI and try it | The docs are graded; how the UI looks is your judgment. **Result (2026-12-05): agent review passed; your manual test done** (trying the UI led to P6 and the seconds). Each doc was read against the code: README (status; Node 24 in the prerequisites; "Run the UI" as step 4 of running locally, with the proxy and the in-memory token; a browser walk-through for the employee and the admin in "Try it"; the month endpoint in the admin `curl` list; the frontend tests; the CI `web` job; `web` in the layout), `ARCHITECTURE.md` (status through milestone 6, a new "The UI" section: stack, proxy, client, session, screens, formatter), `TESTING.md` (the frontend tests and how they run, the plan 06 bite checks), `CLAUDE.md` (status, Node 24, the UI's run and test commands) and `API.md` (the month endpoint, written in step 4a). `frontend-standards` needed no change: every rule in it holds as built. `PROJECT.md`'s deliverables checklist is ticked in milestone 8, with the others |
 | 7 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose, and CI green on the last commit | The standard gate |
 
 ## Risks
@@ -123,19 +123,40 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 
 - [x] P1–P5 are decided (2026-12-05; P3 revised and P5 added after your review of the draft).
 - [x] Each agreed proposal, and D-018, is in `DECISIONS.md` in full format, approved by you.
-- [ ] Every item deferred to milestone 6 is done or re-deferred with a reason.
-- [ ] An employee logs in, clocks in and out with one button, and sees their shifts in the company's zone; an admin sees the overdue list and the employees, and each employee's shifts and monthly total (P3, P5).
-- [ ] No client time is sent, and times are shown in the company's zone, proven by tests including a bite check.
-- [ ] The `web/` build and tests run in CI and pass.
-- [ ] The README says how to run and try the UI.
-- [ ] Each verification above has passed, or is recorded as deferred with a reason.
+- [x] Every item deferred to milestone 6 is done or re-deferred with a reason.
+- [x] An employee logs in, clocks in and out with one button, and sees their shifts in the company's zone; an admin sees the overdue list and the employees, and each employee's shifts and monthly total (P3, P5).
+- [x] No client time is sent, and times are shown in the company's zone, proven by tests including a bite check.
+- [x] The `web/` build and tests run in CI and pass.
+- [x] The README says how to run and try the UI.
+- [x] P6 (reactivation, D-071) and seconds in the employee's history are built and tested.
+- [x] Each verification above has passed, or is recorded as deferred with a reason.
 - [ ] `/complete-milestone` passes, and `milestone-6` is merged into `main` after your approval.
+
+## Review fixes (step 7)
+
+`/complete-milestone`, first run (2026-12-05, `code-review` on Opus): no important finding; check 6 failed because the done criteria hadn't been ticked as the steps finished. You chose to fix that and minor findings 1 to 6, defer the nits, and write the Challenged lines as proposed.
+
+| # | Finding | Fix |
+|---|---------|-----|
+| 1, 3 | Reactivation (D-071) lets an employee clock out a stale open shift at the provider's time, and the overdue warning told them to ask the admin while the button still worked; a closed shift can't be corrected | The warning says what clocking out records, and clocking out an overdue shift asks first. D-071's edge cases and DATA.md say so. 3 unit tests (cancel sends nothing, confirm clocks out, a normal shift doesn't ask). **Bite check:** without the guard, the cancel test failed |
+| 2 | The skipped and doubled midnight branches of the month start were never run | The helper moved to `TimeZones.StartOfMonthUtc` (Domain) and is tested with a custom zone that changes its clocks at midnight on the 1st, plus four Zurich months (7 unit tests, `Dst`). **Bite check:** with the first occurrence's offset swapped for the second, the doubled-midnight test failed. For a skipped midnight, the standard offset gives the same instant as the first valid minute, so the test pins the result rather than the loop |
+| 4 | The logout test never sent a request after logging out | It logs in again and checks the login carries no token. **Bite check:** with the token left in the client, it failed |
+| 5 | A `403 Employee deactivated` left the user on screens where every request failed | It ends the session like a `401`, with its own notice; a role's `403` doesn't. 3 unit tests. **Bite check:** without it, 2 tests failed |
+| 6 | DATA.md lacked the month rule | Added to its edge cases |
+| 11 | P6 sat between P4 and P5, and the mapping sentence left out D-071 | P6 moved after P5; the sentence names D-071 |
+
+The nits (7 to 10) are in the table below. Frontend tests 59/59, .NET 262/262 (7 new unit tests).
 
 ## Deferred to later milestones
 
 | Finding | Moves to | What to do there |
 |---------|----------|------------------|
 | The correction form, and with it the DST-ambiguous local hour (P3, plan 05's row) | Milestone 8 | A form that turns a local time in the company's zone into UTC, asking on the fall-back hour and refusing the spring-forward gap, with tests on both Zurich DST nights |
+| Review nit 7: each shift's duration is truncated to whole seconds before the month adds them, so a total can be a few seconds short | Milestone 7 | Sum the exact `ClockOutUtc - ClockInUtc` and truncate once, or document the rounding |
+| Review nit 8: after picking a month, the drop-down shows the old month until the new one loads, and a failed load leaves the old data next to the error | Milestone 7 | Keep the picked month in state and clear or mark the old data while loading |
+| Review nit 9: the month tests compute the current month separately from the server, so a run across a Zurich month boundary can fail | Milestone 7 | Read the current month from the response, or retry once |
+| Review nit 10: a `401` from `/api/me` right after a successful login shows "session ended" for a session that never started | Milestone 7 | Don't end a session from the login screen's own `me` call |
+| D-067 note: any 5xx without a problem body reads as "the server can't be reached" | Milestone 8 (production chapter) | Revisit when a production reverse proxy sits in front of the API |
 | Every item deferred to milestones 7–8 by plans 00 to 05 | As listed there | Unchanged by this plan |
 
 ## Claude corrections

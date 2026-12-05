@@ -163,7 +163,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Every time in the UI goes through one formatter that always passes the company's `timeZone` to `Intl.DateTimeFormat`; the browser's zone is never used, for display or for records. Durations come from the API (`durationSeconds`, from the UTC instants), never from formatted local times.
 - **Edge cases:** On the October DST night, two local times read alike; the formatter shows the zone's name or offset, as the locale writes it (CET or CEST in en-GB, GMT+1 or GMT+2 in en-US), so they can be told apart. A frontend test runs with the process time zone set elsewhere, so a slip back to the browser's zone fails.
 - **Not doing / limitations:** No zone per site or per employee; a company with sites in several zones is a production-chapter item. Turning a local time typed by a person into an instant (a correction form) is deferred with that form (D-068).
-- **Challenged:** Not challenged yet. Brief entry from 2026-12-02, rewritten in full in the milestone 6 plan, step 0.
+- **Challenged:** 2026-12-05, `code-review` at the milestone 6 close (Opus): keep: one formatter, tests in a UTC+14 process that assert it, and the autumn-night test back it.
 
 ## D-019: Clock-out updates the shift row, with an audit trail (not append-only)
 
@@ -742,7 +742,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** `web/` holds a Vite project with strict TypeScript, Oxlint (the linter Vite's template now ships) and Vitest. Screens have no URL of their own; a reload returns to the login anyway (D-060).
 - **Edge cases:** A slow or failed request shows its state on the screen that made it; no request is retried by the client, so a clock action is never sent twice (D-016).
 - **Not doing / limitations:** No deep links, no request caching, no design system. Adding a router later is a contained change.
-- **Challenged:** Not challenged yet. Proposed in the milestone 6 plan (P1) and approved by the user.
+- **Challenged:** 2026-12-05, `code-review` at the milestone 6 close (Opus): keep: small and easy to explain live; the Oxlint drift is recorded.
 
 ## D-067: In development, the Vite dev server proxies `/api` to the API
 
@@ -757,7 +757,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Running the UI locally takes two terminals: `dotnet run` for the API and `npm run dev` for the UI. The UI calls relative `/api/...` paths, so the same code works behind any future reverse proxy.
 - **Edge cases:** If the API isn't running, the proxy answers with an error, which the UI shows as "the server can't be reached" rather than as a login failure.
 - **Not doing / limitations:** How the built UI is hosted in production (a CDN, or the API serving it) is a production-chapter item.
-- **Challenged:** Not challenged yet. Proposed in the milestone 6 plan (P2) and approved by the user.
+- **Challenged:** 2026-12-05, `code-review` at the milestone 6 close (Opus): keep with notes: any 5xx without a problem body reads as "unreachable", right for the dev proxy but to revisit behind a production reverse proxy.
 
 ## D-068: The admin UI shows the overdue list and the employees; corrections stay API-only
 
@@ -772,7 +772,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** `GET /api/admin/shifts` stays in the API without a screen. The overdue screen says that a forgotten clock-out is closed through the API, as the README shows.
 - **Edge cases:** An `Employee` never sees the admin screens, but hiding them isn't the check: the server's `CompanyAdmin` policy is (D-062).
 - **Not doing / limitations:** An admin can't close a forgotten clock-out without `curl`. The form, with the doubled October hour and the missing March hour, is deferred to milestone 8.
-- **Challenged:** Not challenged yet. Proposed in the milestone 6 plan (P3), approved by the user, then revised by the user on 2026-12-05.
+- **Challenged:** 2026-12-05, `code-review` at the milestone 6 close (Opus): keep with notes: state the decision as what was built (overdue list, employees, the month window), since option 1's company-shifts screen was dropped.
 
 ## D-069: An employee's month: shifts and total time, computed on the server in the company's zone
 
@@ -788,7 +788,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** `AdminService` gains the month query: it turns the month's local start and end in the company's zone into UTC instants and selects shifts whose clock-in lies between them. The total is the sum of the closed shifts' durations from their UTC instants (D-017). The month defaults to the current one in the company's zone; the list isn't paged.
 - **Edge cases:** A shift clocked in at 00:30 local on the 1st belongs to the new month even though its UTC instant is in the previous one; a month with a DST change totals the true durations; an open shift is listed but not counted; an employee with no shifts offers only the current month; a deactivated employee keeps their months; another company's employee is `404`; a malformed month, or one outside the range, is `400`.
 - **Not doing / limitations:** A night shift across the month's last midnight counts entirely in the month it started, not split. No hire date, so months before the first shift aren't offered. No overtime or pay rules.
-- **Challenged:** Not challenged yet. Proposed in the milestone 6 plan (P5) after the user's revision of P3, and decided by the user.
+- **Challenged:** 2026-12-05, `code-review` at the milestone 6 close (Opus): keep with notes: test the skipped and doubled midnight (done at the close), put the rule in DATA.md (done), consider summing exact durations before truncating.
 
 ## D-070: Frontend tests with Vitest and React Testing Library, and a `web` job in CI
 
@@ -803,7 +803,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** Tests check that clock requests carry no body or time, a `409` refreshes the state, a `503` asks to try again, times show in the company's zone with the process zone set elsewhere, a `401` returns to login, and an `Employee` sees no admin screen. The CI workflow gets a separate `web` job on Node 24.
 - **Edge cases:** The zone test sets `TZ` to a zone far from Zurich, so a formatter that falls back to the browser's zone fails it.
 - **Not doing / limitations:** No browser-level end-to-end tests and no visual checks; how the UI looks is reviewed by the user by hand.
-- **Challenged:** Not challenged yet. Proposed in the milestone 6 plan (P4) and approved by the user.
+- **Challenged:** 2026-12-05, `code-review` at the milestone 6 close (Opus): keep with notes: the logout test couldn't fail on what its title claims (fixed at the close).
 
 ## D-071: An admin can reactivate a deactivated employee
 
@@ -817,4 +817,4 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** The employee can log in and clock again, with the same role and password. The endpoint is behind `CompanyAdmin` and the tenant filter, like deactivate. Reactivating takes no confirmation in the UI, since it's harmless to undo; deactivating keeps its confirmation.
 - **Edge cases:** Reactivating an active employee is a no-op `200`; another company's employee is `404` and stays deactivated; a deactivated admin can't reactivate themselves (every admin call is refused, D-052), so another active admin must do it, and the last active admin can't be deactivated in the first place (D-062). An open shift left from before the deactivation is still open and flagged when overdue, and the employee can now clock it out themselves, which records it as ending at the provider's current time, possibly days later, with no way to correct it afterwards (D-065). The admin should close it with a correction before reactivating; the UI warns, and asks before clocking out any overdue shift.
 - **Not doing / limitations:** No audit entry for activation changes (the audit trail covers shifts, D-045); who deactivated or reactivated an employee, and when, isn't recorded. No reason field.
-- **Challenged:** Not challenged yet. Requested by the user on 2026-12-05 during milestone 6.
+- **Challenged:** 2026-12-05, `code-review` at the milestone 6 close (Opus): keep with notes: reactivation lets an employee clock out a stale open shift at the provider's time; say so and guard it in the UI (done at the close: the edge case written here and in DATA.md, and a confirmation before clocking out an overdue shift).
