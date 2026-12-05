@@ -18,6 +18,10 @@ export default function EmployeeMonthWindow({ api, employeeId, onClose }: Employ
   const [data, setData] = useState<EmployeeMonth | null>(null)
   const [error, setError] = useState<string | null>(null)
 
+  // The data on screen is for the picked month only: while another loads, or after it failed,
+  // the old month's total and shifts aren't shown next to the new choice.
+  const shown = data && (month === undefined || data.month === month) ? data : null
+
   useEffect(() => {
     let live = true
     api.employeeMonth(employeeId, month).then(
@@ -50,7 +54,7 @@ export default function EmployeeMonthWindow({ api, employeeId, onClose }: Employ
           <>
             <label>
               Month{' '}
-              <select value={data.month} onChange={(e) => setMonth(e.target.value)}>
+              <select value={month ?? data.month} onChange={(e) => setMonth(e.target.value)}>
                 {data.months.map((m) => (
                   <option key={m} value={m}>
                     {m}
@@ -58,16 +62,22 @@ export default function EmployeeMonthWindow({ api, employeeId, onClose }: Employ
                 ))}
               </select>
             </label>
-            <p>
-              Total: <strong data-testid="month-total">{formatDuration(data.totalSeconds)}</strong>
-              {data.openShifts > 0 && (
-                <span className="muted">
-                  {' '}
-                  ({data.openShifts} open {data.openShifts === 1 ? 'shift' : 'shifts'} not counted)
-                </span>
-              )}
-            </p>
-            <ShiftTable shifts={data.shifts} timeZone={data.timeZone} />
+            {shown ? (
+              <>
+                <p>
+                  Total: <strong data-testid="month-total">{formatDuration(shown.totalSeconds)}</strong>
+                  {shown.openShifts > 0 && (
+                    <span className="muted">
+                      {' '}
+                      ({shown.openShifts} open {shown.openShifts === 1 ? 'shift' : 'shifts'} not counted)
+                    </span>
+                  )}
+                </p>
+                <ShiftTable shifts={shown.shifts} timeZone={shown.timeZone} />
+              </>
+            ) : (
+              !error && <p className="muted">Loading…</p>
+            )}
           </>
         )}
       </div>
