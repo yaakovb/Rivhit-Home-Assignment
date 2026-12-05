@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http.Resilience;
 using Microsoft.Extensions.Options;
 using TimeClock.Application.Time;
@@ -17,6 +18,9 @@ public static class TimeSourceServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddTimeSource(this IServiceCollection services, IConfiguration configuration)
     {
+        // The server clock, only to compare with the provider's answer for a log line, never recorded.
+        services.TryAddSingleton(TimeProvider.System);
+
         services.AddOptions<TimeSourceOptions>()
             .Bind(configuration.GetSection(TimeSourceOptions.SectionName))
             .PostConfigure(o =>
@@ -30,6 +34,7 @@ public static class TimeSourceServiceCollectionExtensions
                 o => o.TimeNowBaseUrl is { IsAbsoluteUri: true } url && url.AbsolutePath.EndsWith('/'),
                 "TimeSource:TimeNowBaseUrl must be an absolute URL ending with '/', or the last path segment is dropped.")
             .Validate(o => o.Providers.Distinct(StringComparer.Ordinal).Count() == o.Providers.Count, "TimeSource:Providers names a provider twice.")
+            .Validate(o => o.DriftWarning > TimeSpan.Zero, "TimeSource:DriftWarning must be positive.")
             // The resilience package's own rules, checked at startup instead of on the first call.
             .Validate(
                 o => o.AttemptTimeout > TimeSpan.Zero

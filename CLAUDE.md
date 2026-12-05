@@ -5,7 +5,7 @@
 A multi-tenant time-clock SaaS where employees clock in and out of shifts. Each company manages its own employees, and payroll is calculated from the data we store, so it must be accurate and traceable. The stack is mandatory: **ASP.NET Core, SQL Server and React** (a simple UI; the focus is the backend).
 
 - Brief: [ASSIGNMENT.md](ASSIGNMENT.md). Deadline: **Sunday 2026-12-06 10:00**.
-- Status: milestone 7 (Hardening) is next. Milestones 0–6 are closed and merged: the React UI in `web/` ([plan](plans/06-frontend.md)), with the employee month endpoint and reactivation, and before it the solution, local SQL Server, `/health`, the test harness, CI, `ITimeSource` over time.now, the data model, the clock API, login with JWT, the admin endpoints, the forgotten clock-out correction (D-065) and the Development seed.
+- Status: milestone 7 (Hardening) built, at its close ([plan](plans/07-hardening.md)): a `500` `ProblemDetails` for unexpected errors, Serilog with the tenant and correlation id, rate limits on login and clocking, HTTPS and a CORS allow-list, and the fixes earlier milestones deferred. Milestones 0–6 are closed and merged: the React UI in `web/` ([plan](plans/06-frontend.md)), with the employee month endpoint and reactivation, and before it the solution, local SQL Server, `/health`, the test harness, CI, `ITimeSource` over time.now, the data model, the clock API, login with JWT, the admin endpoints, the forgotten clock-out correction (D-065) and the Development seed.
 
 ## Commands
 

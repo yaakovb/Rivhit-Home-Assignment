@@ -18,6 +18,9 @@ public static class CallerClaims
     public static int EmployeeIdOf(ClaimsPrincipal user) =>
         Read(user, EmployeeId) ?? throw new InvalidOperationException("The caller has no employee claim.");
 
+    /// <summary>The calling employee, or null when the request has no authenticated caller.</summary>
+    public static int? EmployeeIdOrNull(ClaimsPrincipal user) => Read(user, EmployeeId);
+
     private static int? Read(ClaimsPrincipal user, string type) =>
         int.TryParse(user.FindFirstValue(type), out var id) && id > 0 ? id : null;
 }

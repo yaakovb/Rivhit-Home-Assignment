@@ -132,6 +132,32 @@ describe('the clock button', () => {
     expect(posts(sent).map((r) => r.path)).toEqual(['/api/shifts/clock-out'])
   })
 
+  it('asks about a shift that became overdue after the page loaded', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    let reads = 0
+    const { sent, user } = show((r) => {
+      if (r.path !== '/api/shifts/current') return undefined
+      reads++
+      return json(200, reads === 1 ? clockedIn : { ...clockedIn, shift: { ...openShift, isOverdue: true } })
+    })
+    await user.click(await screen.findByRole('button', { name: 'Clock out' }))
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(posts(sent)).toHaveLength(0)
+  })
+
+  it('refreshes instead of clocking out a shift that was closed elsewhere', async () => {
+    let reads = 0
+    const { sent, user } = show((r) => {
+      if (r.path !== '/api/shifts/current') return undefined
+      reads++
+      return json(200, reads === 1 ? clockedIn : notClockedIn)
+    })
+    await user.click(await screen.findByRole('button', { name: 'Clock out' }))
+    expect(await screen.findByRole('button', { name: 'Clock in' })).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('already closed')
+    expect(posts(sent)).toHaveLength(0)
+  })
+
   it('does not ask before clocking out a shift that is not overdue', async () => {
     const confirm = vi.spyOn(window, 'confirm')
     show((r) => {

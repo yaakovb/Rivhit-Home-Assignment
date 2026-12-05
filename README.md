@@ -108,6 +108,18 @@ curl -s $API/api/admin/employees       -H "Authorization: Bearer $TOKEN" -o /dev
 
 A token lasts 8 hours; log in again after that. The integration tests exercise every endpoint over HTTP against a real SQL Server; see [`TESTING.md`](documentation/TESTING.md).
 
+## Logs
+
+The API writes one JSON object per line to the console (Serilog's compact format, D-073). Each request's lines carry `CompanyId`, `EmployeeId` and `CorrelationId`; the correlation id is the `traceId` in every error response, so a reported error leads to its lines. Levels are set in the `Serilog` section of `appsettings.json`. No emails, passwords or tokens are logged.
+
+## Rate limits
+
+Login is limited per email (5 attempts per 60 seconds) with a ceiling per client IP address (100 per 60 seconds), so colleagues behind one office address don't block each other as long as fewer than 100 log in within a minute (the per-address ceiling is a flood guard; raise `RateLimiting:LoginPerAddress` for a larger site); clock-in and clock-out are limited per employee (10 per 60 seconds), D-072. Past the limit the API answers `429` with a `Retry-After` header. The limits are in the `RateLimiting` section of `appsettings.json`.
+
+## HTTPS and CORS
+
+Outside Development and Testing (the integration tests' environment) the API redirects `http` to `https` and sends HSTS (D-074). The redirect needs the https port, which it finds from Kestrel's https binding, or set `ASPNETCORE_HTTPS_PORT`. Browsers may call the API from another origin only if it's listed in `Cors:AllowedOrigins` (for example `Cors__AllowedOrigins__0=https://app.example.com`); the list is empty by default, since the UI goes through the Vite proxy.
+
 ## Housekeeping
 
 Stop the database with `docker compose down`. Add `-v` to delete its data as well.
@@ -128,11 +140,11 @@ The UI's tests (Vitest and React Testing Library, with `fetch` stubbed) run with
 
 ## CI
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request. It builds with warnings as errors and runs all tests, including the integration tests against a real SQL Server. A separate `web` job installs the UI, type-checks, lints, tests and builds it on Node 24.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every push and pull request. It builds with warnings as errors and runs all tests, including the integration tests against a real SQL Server. A separate `web` job installs the UI, type-checks, lints, tests and builds it on Node 24. Each action is pinned to a commit SHA, with its version in a comment, so a moved tag can't change what runs.
 
 ## The time rule
 
-Clock-in and clock-out times come only from the external time API, through `ITimeSource`, for the company's time zone. The provider is [Time.Now](https://time.now) (no key needed), asked once with one retry within a 4-second budget; if it can't give a valid answer, the clock action is rejected, never stamped with the server clock (D-012, D-013, D-037). The code is ready for a second provider, which is deferred to production; the options are compared in [`documentation/TIME_PROVIDERS.md`](documentation/TIME_PROVIDERS.md). Settings are in the `TimeSource` configuration section (provider list, base URL, timeouts), with working defaults.
+Clock-in and clock-out times come only from the external time API, through `ITimeSource`, for the company's time zone. The provider is [Time.Now](https://time.now) (no key needed), asked once with one retry within a 4-second budget; if it can't give a valid answer, the clock action is rejected, never stamped with the server clock (D-012, D-013, D-037). The code is ready for a second provider, which is deferred to production; the options are compared in [`documentation/TIME_PROVIDERS.md`](documentation/TIME_PROVIDERS.md). Settings are in the `TimeSource` configuration section (provider list, base URL, timeouts, the drift that logs a warning), with working defaults.
 
 **The one exception (D-065):** a company admin can close a forgotten open shift at a time they state, with a required reason, at least a minute before now (`POST /api/admin/shifts/{id}/close`). It's recorded with `ClockOutSource = "correction"` and a `Corrected` audit entry, so it's never mistaken for a provider time. Closed shifts and clock-in times are never edited.
 

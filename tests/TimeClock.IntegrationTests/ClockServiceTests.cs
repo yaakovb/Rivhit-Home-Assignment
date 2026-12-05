@@ -292,7 +292,7 @@ public sealed class ClockServiceTests(SqlServerFixture sqlServer) : IAsyncLifeti
 
     [Fact]
     [Trait("Category", "Concurrency")]
-    public async Task A_clock_out_that_loses_the_race_gets_409_even_if_another_device_clocked_in_since()
+    public async Task A_clock_out_that_loses_the_race_gets_409_with_the_shift_another_device_opened_since()
     {
         // Device A loads the open shift; before A saves, device B clocks out and device C clocks in.
         await using var racing = new TestDatabase(sqlServer, "TimeClock_ClockOutRace", services =>
@@ -312,16 +312,22 @@ public sealed class ClockServiceTests(SqlServerFixture sqlServer) : IAsyncLifeti
 
         await Act(s => s.ClockInAsync(tenant.EmployeeId, Ct));
         _time.Advance(TimeSpan.FromHours(8));
+        int? openedByC = null;
         BeforeShiftUpdate.Once = async () =>
         {
             (await Act(s => s.ClockOutAsync(tenant.EmployeeId, Ct))).Outcome.ShouldBe(ClockOutcome.Ok); // B
             _time.Advance(TimeSpan.FromSeconds(1));
-            (await Act(s => s.ClockInAsync(tenant.EmployeeId, Ct))).Outcome.ShouldBe(ClockOutcome.Ok); // C
+            var c = await Act(s => s.ClockInAsync(tenant.EmployeeId, Ct)); // C
+            c.Outcome.ShouldBe(ClockOutcome.Ok);
+            openedByC = c.State!.Shift!.Id;
         };
 
         var a = await Act(s => s.ClockOutAsync(tenant.EmployeeId, Ct));
 
+        // A's shift was closed by B, so A gets 409; its body shows the real state: C's open shift.
         a.Outcome.ShouldBe(ClockOutcome.NotClockedIn);
+        a.State!.IsClockedIn.ShouldBeTrue();
+        a.State.Shift!.Id.ShouldBe(openedByC!.Value);
         BeforeShiftUpdate.Once.ShouldBeNull();
     }
 

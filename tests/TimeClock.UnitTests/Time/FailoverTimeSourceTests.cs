@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using TimeClock.Application.Time;
 using TimeClock.Infrastructure.Time;
 
@@ -21,7 +22,9 @@ public sealed class FailoverTimeSourceTests
     private static ITimeSource Build(
         StubHttpHandler timeNow,
         string[]? providers = null,
-        ITimeProviderClient? extraProvider = null)
+        ITimeProviderClient? extraProvider = null,
+        TimeProvider? serverClock = null,
+        ILoggerProvider? logs = null)
     {
         var settings = new Dictionary<string, string?>
         {
@@ -34,7 +37,18 @@ public sealed class FailoverTimeSourceTests
         }
 
         var services = new ServiceCollection();
-        services.AddLogging();
+        services.AddLogging(logging =>
+        {
+            if (logs is not null)
+            {
+                logging.AddProvider(logs);
+            }
+        });
+        if (serverClock is not null)
+        {
+            services.AddSingleton(serverClock);
+        }
+
         services.AddTimeSource(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
         services.AddHttpClient<TimeNowClient>().ConfigurePrimaryHttpMessageHandler(() => timeNow);
         if (extraProvider is not null)
@@ -254,6 +268,63 @@ public sealed class FailoverTimeSourceTests
 
         await Should.ThrowAsync<OperationCanceledException>(() =>
             Build(StubHttpHandler.Json(TimeNowAnswers.Zurich)).GetCurrentTimeAsync(Zurich, cancelled.Token));
+    }
+
+    [Theory]
+    [InlineData(-30, false)] // a normal skew
+    [InlineData(-121, true)] // the provider is more than 2 minutes behind the server
+    [InlineData(3600, true)] // or an hour ahead, which would block the next clock action (D-051)
+    public async Task A_large_drift_from_the_server_clock_is_logged_and_the_providers_time_is_kept(int providerAheadSeconds, bool warns)
+    {
+        using var logs = new WarningLogs();
+        var server = new FixedServerClock(TimeNowAnswers.ZurichUtc.AddSeconds(-providerAheadSeconds));
+
+        var reading = await Build(StubHttpHandler.Json(TimeNowAnswers.Zurich), serverClock: server, logs: logs)
+            .GetCurrentTimeAsync(Zurich, Ct);
+
+        reading.UtcInstant.ShouldBe(TimeNowAnswers.ZurichUtc); // the provider's time, never the server's
+        var drift = logs.Messages.Where(m => m.Contains("away from the server clock", StringComparison.Ordinal)).ToList();
+        if (warns)
+        {
+            drift.ShouldHaveSingleItem().ShouldContain($"{providerAheadSeconds} s away");
+        }
+        else
+        {
+            drift.ShouldBeEmpty();
+        }
+    }
+
+    private sealed class FixedServerClock(DateTime utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(utcNow);
+    }
+
+    // The rendered warnings and above, from every logger.
+    private sealed class WarningLogs : ILoggerProvider
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<string> Messages { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) => new Logger(Messages);
+
+        public void Dispose()
+        {
+        }
+
+        private sealed class Logger(System.Collections.Concurrent.ConcurrentQueue<string> messages) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull => null;
+
+            public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Warning;
+
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+            {
+                if (IsEnabled(logLevel))
+                {
+                    messages.Enqueue(formatter(state, exception));
+                }
+            }
+        }
     }
 
     private sealed class FixedProvider(string name, DateTime utcInstant) : ITimeProviderClient

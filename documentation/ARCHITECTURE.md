@@ -63,7 +63,7 @@ Built in milestone 4: `ClockService` in Application, which uses the database thr
 **Clock in** (`POST /api/shifts/clock-in`, `201` with the state):
 1. Find the caller in the current company (tenant filter). Unknown → `401`; deactivated → `403` (D-052).
 2. If a shift is already open → `409` with the current state, without asking the provider (D-016). There's no idempotency key.
-3. Ask `ITimeSource` for the time in the company's zone, **before** any transaction, so a slow provider holds no locks. Outage → `503`, nothing written (D-013). A time not after the employee's last clock-out (provider skew) → `503`, nothing written, so shifts never overlap (D-051).
+3. Ask `ITimeSource` for the time in the company's zone, **before** any transaction, so a slow provider holds no locks. Outage → `503`, nothing written (D-013). A time not after the employee's last clock-out (provider skew) → `503`, nothing written, so shifts never overlap (D-051). An answer more than `TimeSource:DriftWarning` (2 minutes) from the server clock logs a warning, since a time far ahead blocks the next clock action; the provider's time is still the one recorded.
 4. In one transaction: insert the shift (the provider's instant and name), then its `ClockIn` audit entry with the provider's raw answer (D-048) and `AtUtc` from the server clock (D-045). Both or neither.
 5. A concurrent clock-in that got past step 2 loses at the **filtered unique index** (`EmployeeId WHERE ClockOutUtc IS NULL`). The service re-reads the open shift and returns `409`, so parallel requests give exactly one `201`.
 
@@ -71,9 +71,9 @@ Built in milestone 4: `ClockService` in Application, which uses the database thr
 1. The same caller checks; no open shift → `409`.
 2. Ask the provider. Outage → `503`. An instant not after the clock-in → `503`, nothing written (D-051); the check constraint is the last guard.
 3. One save: the shift update and its `ClockOut` audit entry (with the state before and after).
-4. A concurrent clock-out loses on the shift's `rowversion` (D-019) and gets `409`.
+4. A concurrent clock-out loses on the shift's `rowversion` (D-019) and gets `409`, whose `state` is read again: it shows a shift another device opened meanwhile, if any.
 
-**Errors** are `ProblemDetails`: `400` invalid paging, `401` no or unknown caller, `403` deactivated, `409` with the current state in `state`, `503` time unavailable. Empty `401`/`403` responses from the auth middleware get a problem body too (`UseStatusCodePages`).
+**Errors** are `ProblemDetails`: `400` invalid paging, `401` no or unknown caller, `403` deactivated, `409` with the current state in `state`, `429` past a rate limit (D-072), `500` an unexpected error, `503` time unavailable. Empty `401`/`403` responses from the auth middleware get a problem body too (`UseStatusCodePages`).
 
 ### Current shift, history and the single button
 - `GET /api/shifts/current` returns `200` with the clock state: `isClockedIn`, the open shift or `null`, and the company's `timeZone` (D-054).
@@ -102,7 +102,11 @@ Built in milestone 4: `ClockService` in Application, which uses the database thr
 - **Times** go through one formatter (`web/src/format.ts`): `Intl.DateTimeFormat` with the company's `timeZone` and its name or offset, in the browser's locale (D-018). Durations are the API's `durationSeconds`, shown to the second in the employee's own history and in hours and minutes in the admin's month.
 
 ### Cross-cutting
-- `ProblemDetails` for errors, structured logging (Serilog), health checks (`/health`: the database, `Unhealthy` when it's down; the time provider since milestone 2, `Degraded` after a failed call, read from the last result without calling it, D-039).
+- `ProblemDetails` for errors; an unexpected exception is a `500` with a `traceId` and no details outside Development.
+- Structured logging with Serilog (D-073): compact JSON on the console, levels from the `Serilog` configuration section. An enricher gives every event written during a request `CompanyId`, `EmployeeId` and `CorrelationId` (the `traceId` problem responses return), including the exception handler's line for a `500`, and one summary event per request has the method, the path without its query string, the status and the time taken. No emails, names, passwords, tokens, headers or bodies are logged. A static logger catches failures before the host is built.
+- Rate limits with ASP.NET Core's built-in limiter (D-072): login per email (checked in the endpoint, since the email is in the body) with a high per-address ceiling, clock-in and clock-out per employee from the token, fixed windows from the `RateLimiting` configuration section (validated at startup). A refused request is a `429` `ProblemDetails` with `Retry-After`: the per-address and clock limits refuse before the endpoint, the per-email limit inside it, before the password is checked. The counters live in the instance's memory.
+- HTTPS and CORS (D-074): outside Development and Testing, `http` is redirected to `https` and HSTS is sent. CORS allows only the exact origins in `Cors:AllowedOrigins`, validated at startup and empty by default, since the UI reaches the API through the Vite proxy or the same origin (D-067). Behind a TLS-terminating proxy, forwarded headers would be needed (production chapter).
+- Health checks (`/health`: the database, `Unhealthy` when it's down; the time provider since milestone 2, `Degraded` after a failed call, read from the last result without calling it, D-039).
 - Configuration via `appsettings` + environment variables; no secrets in the repo.
 
 ## Time handling rules

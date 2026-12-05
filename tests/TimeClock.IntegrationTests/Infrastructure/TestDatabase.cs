@@ -12,12 +12,16 @@ namespace TimeClock.IntegrationTests.Infrastructure;
 /// A migrated database of its own (the app migrates it at startup, D-044), and contexts that act
 /// as one tenant, the way milestone 5's requests will.
 /// </summary>
-public sealed class TestDatabase(SqlServerFixture sqlServer, string name, Action<IServiceCollection>? configureServices = null)
+public sealed class TestDatabase(
+    SqlServerFixture sqlServer,
+    string name,
+    Action<IServiceCollection>? configureServices = null,
+    IReadOnlyDictionary<string, string>? settings = null)
     : IAsyncDisposable
 {
     public static readonly DateTime Monday0700 = new(2026, 12, 7, 6, 0, 0, DateTimeKind.Utc);
 
-    private readonly TimeClockApiFactory _factory = new(sqlServer.ConnectionStringFor(name), configureServices);
+    private readonly TimeClockApiFactory _factory = new(sqlServer.ConnectionStringFor(name), configureServices, settings: settings);
 
     /// <summary>The hosted API, for tests that call it over HTTP.</summary>
     public TimeClockApiFactory Api => _factory;

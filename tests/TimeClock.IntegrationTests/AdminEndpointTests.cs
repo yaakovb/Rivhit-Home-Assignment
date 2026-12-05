@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
+using Serilog.Core;
 using TimeClock.Application.Admin;
 using TimeClock.Application.Time;
 using TimeClock.Domain.Employees;
@@ -33,7 +33,7 @@ public sealed class AdminEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
         {
             services.Replace(ServiceDescriptor.Singleton<ITimeSource>(_time));
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(_serverClock));
-            services.AddSingleton<ILoggerProvider>(_logs);
+            services.AddSingleton<ILogEventSink>(_logs);
         });
         _acme = await _database.AddTenantAsync("Acme" + Guid.NewGuid().ToString("N")[..8], Ct);
     }

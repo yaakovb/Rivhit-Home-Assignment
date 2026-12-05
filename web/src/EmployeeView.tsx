@@ -44,23 +44,32 @@ export default function EmployeeView({ api }: EmployeeViewProps) {
 
   async function clock() {
     if (!state) return
-    // A forgotten clock-out closed now would record the whole time until now, and a closed shift is
-    // never edited (D-065): the admin's correction, with the real end time, is the right fix.
-    if (
-      state.isClockedIn &&
-      state.shift?.isOverdue &&
-      !window.confirm(
-        `This shift has been open since ${formatDateTime(state.shift.clockInUtc, state.timeZone)}. ` +
-          "Clocking out now records it as ending now, and a closed shift can't be corrected. " +
-          'If you forgot to clock out, cancel and ask your admin to close it at the real end time. Clock out anyway?',
-      )
-    )
-      return
-    // The action matches what the button showed; the request carries no time.
-    const action = state.isClockedIn ? api.clockOut : api.clockIn
     setBusy(true)
     setMessage(null)
     try {
+      if (state.isClockedIn) {
+        // Read the shift again: it may have become overdue, or been closed elsewhere, since the page loaded.
+        const latest = await api.current()
+        setState(latest)
+        if (!latest.isClockedIn) {
+          setHistoryVersion((v) => v + 1)
+          setMessage({ kind: 'notice', text: 'The shift was already closed. The state is refreshed.' })
+          return
+        }
+        // A forgotten clock-out closed now would record the whole time until now, and a closed shift is
+        // never edited (D-065): the admin's correction, with the real end time, is the right fix.
+        if (
+          latest.shift?.isOverdue &&
+          !window.confirm(
+            `This shift has been open since ${formatDateTime(latest.shift.clockInUtc, latest.timeZone)}. ` +
+              "Clocking out now records it as ending now, and a closed shift can't be corrected. " +
+              'If you forgot to clock out, cancel and ask your admin to close it at the real end time. Clock out anyway?',
+          )
+        )
+          return
+      }
+      // The action matches what the button showed; the request carries no time.
+      const action = state.isClockedIn ? api.clockOut : api.clockIn
       setState(await action())
       setHistoryVersion((v) => v + 1)
     } catch (e) {

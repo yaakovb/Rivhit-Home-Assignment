@@ -33,7 +33,7 @@ const december = {
 }
 const october = { ...december, month: '2026-10', shifts: [shift(5, '2026-10-24T22:00:00Z', '2026-10-25T05:00:00Z', 25200)], totalSeconds: 25200, openShifts: 0 }
 
-function show(handler: (r: SentRequest) => Response | undefined = () => undefined) {
+function show(handler: (r: SentRequest) => Response | Promise<Response> | undefined = () => undefined) {
   const sent = stubFetch((r) => {
     const answer = handler(r)
     if (answer) return answer
@@ -186,6 +186,41 @@ describe("an employee's month", () => {
 
     expect(await within(window).findByText('7 h 00 min', { selector: 'strong' })).toBeInTheDocument()
     expect(sent.some((r) => r.path === '/api/admin/employees/3/shifts?month=2026-10')).toBe(true)
+  })
+
+  it('shows the picked month at once, and not the old total while it loads', async () => {
+    let answerOctober: (r: Response) => void = () => {}
+    const { user } = show((r) => {
+      if (r.path === '/api/admin/employees/3/shifts') return json(200, december)
+      if (r.path === '/api/admin/employees/3/shifts?month=2026-10') return new Promise<Response>((resolve) => (answerOctober = resolve))
+    })
+    await user.click(await screen.findByRole('button', { name: 'Ben Keller' }))
+    const window = await screen.findByRole('dialog')
+    await within(window).findByTestId('month-total')
+
+    await user.selectOptions(within(window).getByRole('combobox'), '2026-10')
+
+    expect(within(window).getByRole('combobox')).toHaveValue('2026-10')
+    expect(within(window).queryByTestId('month-total')).not.toBeInTheDocument()
+    expect(within(window).getByText('Loading…')).toBeInTheDocument()
+    answerOctober(json(200, october))
+    expect(await within(window).findByTestId('month-total')).toHaveTextContent('7 h 00 min')
+  })
+
+  it("shows a failed month's error without the previous month's numbers", async () => {
+    const { user } = show((r) => {
+      if (r.path === '/api/admin/employees/3/shifts') return json(200, december)
+      if (r.path === '/api/admin/employees/3/shifts?month=2026-11') return problem(400, 'Month out of range', 'No such month.')
+    })
+    await user.click(await screen.findByRole('button', { name: 'Ben Keller' }))
+    const window = await screen.findByRole('dialog')
+    await within(window).findByTestId('month-total')
+
+    await user.selectOptions(within(window).getByRole('combobox'), '2026-11')
+
+    expect(await within(window).findByRole('alert')).toHaveTextContent('No such month.')
+    expect(within(window).queryByTestId('month-total')).not.toBeInTheDocument()
+    expect(within(window).queryByRole('table')).not.toBeInTheDocument()
   })
 
   it('closes', async () => {

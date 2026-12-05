@@ -34,8 +34,9 @@ export const unreachableMessage = "The server can't be reached. Check that the A
 export interface ApiClientOptions {
   // The token lives in memory only, in the session's state (D-060): never in localStorage or sessionStorage.
   getToken: () => string | null
-  // Called when the session is over: the API answered 401 to a request that carried a token, or
-  // 403 "Employee deactivated" (D-052), after which every request of this caller is refused.
+  // Called when the session is over: the API answered 401 to a request that carried the session's
+  // token, or 403 "Employee deactivated" (D-052), after which every request of this caller is refused.
+  // Not for the login screen's own check of a new token: no session has started yet.
   onUnauthorized: (reason: SessionEndReason) => void
 }
 
@@ -45,6 +46,7 @@ export function createApiClient({ getToken, onUnauthorized }: ApiClientOptions) 
   async function request<T>(method: string, path: string, body?: unknown, tokenOverride?: string): Promise<T> {
     const headers: Record<string, string> = { Accept: 'application/json' }
     const token = tokenOverride ?? getToken()
+    const sessionToken = token !== null && tokenOverride === undefined
     if (token) headers.Authorization = `Bearer ${token}`
     if (body !== undefined) headers['Content-Type'] = 'application/json'
 
@@ -68,8 +70,8 @@ export function createApiClient({ getToken, onUnauthorized }: ApiClientOptions) 
       // No problem body: the dev proxy, not the API, answered (D-067).
       throw new ApiError(0, null, unreachableMessage)
     }
-    if (response.status === 401 && token) onUnauthorized('expired')
-    if (response.status === 403 && token && problem?.title === deactivatedTitle) onUnauthorized('deactivated')
+    if (response.status === 401 && sessionToken) onUnauthorized('expired')
+    if (response.status === 403 && sessionToken && problem?.title === deactivatedTitle) onUnauthorized('deactivated')
     throw new ApiError(response.status, problem, messageFor(response.status, problem))
   }
 

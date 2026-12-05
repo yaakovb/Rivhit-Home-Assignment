@@ -8,6 +8,7 @@ The HTTP endpoints, one section each. The clock endpoints were built in mileston
 - **Times:** every instant is UTC, ISO 8601 with `Z` (D-017). Each response carries the company's `timeZone` (IANA), which the UI uses to show local times.
 - **No client times:** no clock endpoint accepts a time. Clock-in and clock-out times come only from the external time provider, for the company's zone (the time rule, D-031). The one exception is the admin's correction of a forgotten clock-out (D-065), below.
 - **The caller:** the shift endpoints act on the calling employee's own data; the admin endpoints act on the caller's company. The employee, the company and the role come from the token, never from the body, route or query string. An id in an admin route or query (`employeeId`) only picks within the caller's company: another company's ids are simply not found.
+- **Transport:** outside Development and Testing (the integration tests' environment), `http` is redirected to `https` (`307`) and responses carry `Strict-Transport-Security` (D-074). Browsers may call the API cross-origin only from the origins in `Cors:AllowedOrigins` (empty by default), with `GET` and `POST` and the `Authorization` and `Content-Type` headers; the token is a header, so there is no credentials mode.
 - **Errors:** `application/problem+json` (`ProblemDetails`, RFC 9457), with `type`, `title`, `status`, usually `detail`, and a `traceId` for the logs.
 
 ## Authentication
@@ -30,6 +31,7 @@ Milestone 4's stand-in headers (`X-Company-Id`, `X-Employee-Id`) are gone and ig
 | `401` | `Unknown caller` | The token's employee isn't an employee of the token's company |
 | `403` | `Employee deactivated` | The employee is deactivated: every shift and admin endpoint is refused, reads included (D-052) |
 | `403` | `Forbidden` | An `Employee` calls an `/api/admin` endpoint; only a `CompanyAdmin` may (the `CompanyAdmin` policy, D-062). The role is read from the token (D-059) |
+| `500` | `An error occurred while processing your request.` | An unexpected error. The problem carries the `traceId` to quote to support, and never the exception's details; the error is logged with that id. In Development the developer exception page shows instead |
 
 ## The shift object
 
@@ -42,7 +44,7 @@ Returned inside the clock state and the history.
 | `clockInSource` | string | Which provider gave it, such as `time.now` |
 | `clockOutUtc` | string (UTC) or `null` | The clock-out instant; `null` while the shift is open |
 | `clockOutSource` | string or `null` | Which provider gave the clock-out |
-| `durationSeconds` | integer or `null` | Clock-out minus clock-in, from the UTC instants, so a DST change can't distort it; `null` while open |
+| `durationSeconds` | integer or `null` | Clock-out minus clock-in, from the UTC instants, so a DST change can't distort it, truncated to whole seconds (the instants keep fractions of a second; D-075); `null` while open |
 | `isOverdue` | boolean | The shift is open and was clocked in more than 12 hours ago (`Shifts:OverdueAfter`, D-014): probably a forgotten clock-out. Computed when read, never stored |
 
 ## The clock state
@@ -74,8 +76,9 @@ The email's case doesn't matter. A password has at least 10 characters (D-063), 
 | Status | Body | When |
 |--------|------|------|
 | `200 OK` | `accessToken`, `tokenType` (`Bearer`), `expiresAtUtc` | The email and password match an active employee |
-| `400 Bad Request` | Validation problem | `email` or `password` is missing |
+| `400 Bad Request` | Validation problem | `email` or `password` is missing, or `email` is longer than 256 characters, which no account can have |
 | `401 Unauthorized` | Problem `Login failed`, detail "The email or password is wrong." | **Every** failure, with the same body: an unknown email, a wrong password, an employee with no password yet, or a deactivated employee (D-063). Timing can still differ for an unknown email (a known limitation) |
+| `429 Too Many Requests` | Problem `Too many requests`, `Retry-After` header | More than the limit of logins for one email (by default 5 per 60 seconds, `RateLimiting:LoginPerEmail`, whatever the address and letter case), or from one client IP address (a ceiling of 100 per 60 seconds, `RateLimiting:LoginPerAddress`), D-072. Every attempt counts, right or wrong, and an unknown email is limited the same way; the password isn't checked. Wait the `Retry-After` seconds; with fixed windows it is the whole window (60 seconds), so it can overstate the wait |
 
 `200`:
 
@@ -115,6 +118,7 @@ Opens a shift for the caller at the time the provider gives now.
 | `201 Created` | Clock state, `Location: /api/shifts/current` | The shift was opened, with its audit entry, in one transaction |
 | `409 Conflict` | Problem `Already clocked in`, with `state` | A shift is already open, for example after a double click or from a second device (D-016). Nothing is written. Among parallel requests exactly one gets `201` |
 | `503 Service Unavailable` | Problem `Time service unavailable` | No time provider gave a valid answer (D-013), **or** the provider's time isn't after the employee's last clock-out, which would overlap the shifts (detail: "…returned a time that isn't after the last recorded one…", D-051). Nothing was written; try again |
+| `429 Too Many Requests` | Problem `Too many requests`, `Retry-After` header | More than the limit of clock-ins and clock-outs by this employee in the window (D-072; by default 10 per 60 seconds, `RateLimiting:Clock`), counted per employee, never across employees or companies. Nothing was written and the provider wasn't called; wait the `Retry-After` seconds; with fixed windows it is the whole window (60 seconds), so it can overstate the wait |
 | `401`, `403` | Problem | See above |
 
 `201`:
@@ -173,8 +177,9 @@ Closes the caller's open shift at the time the provider gives now.
 | Status | Body | When |
 |--------|------|------|
 | `200 OK` | Clock state: `isClockedIn: false`, with the closed shift and its `durationSeconds` | The shift was closed, with its audit entry, in one save |
-| `409 Conflict` | Problem `Not clocked in`, with `state` | There is no open shift, for example after a double click; among parallel requests exactly one gets `200` (D-016) |
+| `409 Conflict` | Problem `Not clocked in`, with `state` | There is no open shift, for example after a double click; among parallel requests exactly one gets `200` (D-016). `state` is the real state after the refusal: if another device clocked in meanwhile, it shows that new open shift |
 | `503 Service Unavailable` | Problem `Time service unavailable` | No provider answered, **or** the provider's time isn't after the clock-in (detail: "…returned a time that isn't after the last recorded one…", D-051). Nothing was written; the shift stays open; try again |
+| `429 Too Many Requests` | Problem `Too many requests`, `Retry-After` header | More than the limit of clock-ins and clock-outs by this employee in the window (D-072; by default 10 per 60 seconds, `RateLimiting:Clock`), counted per employee, never across employees or companies. Nothing was written and the provider wasn't called; wait the `Retry-After` seconds; with fixed windows it is the whole window (60 seconds), so it can overstate the wait |
 | `401`, `403` | Problem | See above |
 
 `200`:
@@ -452,7 +457,7 @@ Reactivates a deactivated employee of the caller's company (D-071): they can log
 One employee's shifts and total time for one month (D-069), for the admin's employee window. Computed on the server in the company's zone:
 
 - A shift belongs to the month of its **clock-in, in the company's zone**. A shift clocked in at 00:30 on 1 November in Zurich is a November shift, though its UTC instant is still in October; a night shift that starts on the last evening counts entirely in that month.
-- `totalSeconds` adds the **closed** shifts' `durationSeconds`, from their UTC instants (D-017), so a month with a DST change totals the real hours. An open shift is listed but not counted (`openShifts` says how many).
+- `totalSeconds` adds the **closed** shifts' `durationSeconds`, from their UTC instants (D-017), so a month with a DST change totals the real hours. It is exactly the sum of the listed rows, each already truncated to whole seconds, so an admin adding up the rows gets the same total (D-075). An open shift is listed but not counted (`openShifts` says how many).
 - `months` offers the months from the employee's first shift to the current month, newest first; only the current month if they have no shift yet. "Current" is the server clock's month in the company's zone: a range check, not a record time. A deactivated employee keeps their months.
 
 **Query parameters:** `month` (optional), `YYYY-MM`. Defaults to the current month. Not paged: one employee's month is a few dozen shifts at most.

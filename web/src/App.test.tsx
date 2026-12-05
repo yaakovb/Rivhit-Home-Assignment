@@ -97,6 +97,17 @@ describe('login', () => {
     expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument()
   })
 
+  it("shows the login's own failed check as a login error, not as an ended session", async () => {
+    stubFetch((r) => {
+      if (r.path === '/api/me') return problem(401, 'Unauthorized', 'The token was refused.')
+      return api(employeeMe)(r)
+    })
+    await logIn()
+    expect(await screen.findByRole('alert')).toHaveTextContent('The token was refused.')
+    expect(screen.queryByText(sessionEndedNotice)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled()
+  })
+
   it('returns to the login when the API answers 401 to a later request', async () => {
     stubFetch((r) => {
       if (r.path === '/api/shifts/current') return problem(401, 'Unauthorized')
