@@ -69,3 +69,31 @@ button.secondary {
 .notice {
   color: #9a6b00;
 }
+
+section.card {
+  margin-bottom: 1.5rem;
+}
+
+button.clock {
+  font-size: 1.25rem;
+  padding: 0.75rem 2rem;
+}
+
+table.shifts {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+table.shifts th,
+table.shifts td {
+  text-align: left;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid #8883;
+}
+
+.pager {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-top: 0.75rem;
+}

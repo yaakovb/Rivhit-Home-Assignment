@@ -27,3 +27,27 @@ export interface ProblemDetails {
   errors?: Record<string, string[]>
   [key: string]: unknown
 }
+
+export interface Shift {
+  id: number
+  clockInUtc: string
+  clockInSource: string
+  clockOutUtc: string | null
+  clockOutSource: string | null
+  durationSeconds: number | null
+  isOverdue: boolean
+}
+
+export interface ClockState {
+  isClockedIn: boolean
+  shift: Shift | null
+  timeZone: string
+}
+
+export interface Page<T> {
+  items: T[]
+  page: number
+  pageSize: number
+  totalCount: number
+  timeZone: string
+}

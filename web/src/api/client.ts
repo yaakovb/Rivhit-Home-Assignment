@@ -1,4 +1,4 @@
-import type { LoginResponse, Me, ProblemDetails } from './types'
+import type { ClockState, LoginResponse, Me, Page, ProblemDetails, Shift } from './types'
 
 // A failed request. `status` is 0 when the API couldn't be reached at all.
 export class ApiError extends Error {
@@ -60,6 +60,12 @@ export function createApiClient({ getToken, onUnauthorized }: ApiClientOptions) 
       request<LoginResponse>('POST', '/api/auth/login', { email, password }),
     // Login passes the new token before the session holds it.
     me: (token?: string) => request<Me>('GET', '/api/me', undefined, token),
+    current: () => request<ClockState>('GET', '/api/shifts/current'),
+    // No body and no time: the server takes the time from the time provider (the time rule).
+    clockIn: () => request<ClockState>('POST', '/api/shifts/clock-in'),
+    clockOut: () => request<ClockState>('POST', '/api/shifts/clock-out'),
+    history: (page: number, pageSize: number) =>
+      request<Page<Shift>>('GET', `/api/shifts?page=${page}&pageSize=${pageSize}`),
     request,
   }
 }

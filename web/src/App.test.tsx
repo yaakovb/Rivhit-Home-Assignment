@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import App from './App'
+import App, { sessionEndedNotice } from './App'
 import { adminMe, employeeMe, json, loginOk, problem, stubFetch, type SentRequest } from './test/http'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -19,6 +19,8 @@ function api(me: object) {
   return (r: SentRequest) => {
     if (r.path === '/api/auth/login') return json(200, loginOk)
     if (r.path === '/api/me') return json(200, me)
+    if (r.path === '/api/shifts/current') return json(200, { isClockedIn: false, shift: null, timeZone: 'Europe/Zurich' })
+    if (r.path.startsWith('/api/shifts?')) return json(200, { items: [], page: 1, pageSize: 10, totalCount: 0, timeZone: 'Europe/Zurich' })
     return problem(404, 'Not Found')
   }
 }
@@ -60,5 +62,16 @@ describe('login', () => {
     expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument()
     expect(screen.queryByText('Ben Keller')).not.toBeInTheDocument()
     expect(sent.every((r) => r.path !== '/api/me' || r.headers.Authorization === 'Bearer token-123')).toBe(true)
+  })
+
+  it('returns to the login when the API answers 401 to a later request', async () => {
+    stubFetch((r) => {
+      if (r.path === '/api/shifts/current') return problem(401, 'Unauthorized')
+      return api(employeeMe)(r)
+    })
+    await logIn()
+    expect(await screen.findByText(sessionEndedNotice)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument()
+    expect(screen.queryByText('Ben Keller')).not.toBeInTheDocument()
   })
 })

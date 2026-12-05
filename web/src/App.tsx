@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { createApiClient } from './api/client'
+import EmployeeView from './EmployeeView'
 import Login from './Login'
 import type { Session } from './session'
 
@@ -63,6 +64,7 @@ export default function App() {
           Log out
         </button>
       </header>
+      <EmployeeView api={api} />
     </main>
   )
 }
