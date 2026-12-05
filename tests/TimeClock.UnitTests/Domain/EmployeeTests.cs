@@ -54,4 +54,16 @@ public sealed class EmployeeTests
 
         employee.IsActive.ShouldBeFalse();
     }
+
+    [Fact]
+    public void A_deactivated_employee_can_be_reactivated()
+    {
+        var employee = new Employee(1, "a@b.ch", "Anna Muster", EmployeeRole.Employee);
+        employee.Deactivate();
+
+        employee.Reactivate();
+
+        employee.IsActive.ShouldBeTrue();
+        employee.Role.ShouldBe(EmployeeRole.Employee);
+    }
 }

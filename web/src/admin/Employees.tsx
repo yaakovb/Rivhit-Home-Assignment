@@ -10,7 +10,8 @@ interface EmployeesProps {
 
 const emptyForm = { email: '', fullName: '', role: 'Employee' as Role, password: '' }
 
-// The company's employees: list, create with an initial password, deactivate (D-062), and a window
+// The company's employees: list, create with an initial password, deactivate (D-062) and reactivate
+// (D-071), and a window
 // with one employee's month (D-069). The server checks every action; hiding nothing here is a check.
 export default function Employees({ api, onChanged }: EmployeesProps) {
   const [employees, setEmployees] = useState<EmployeeSummary[] | null>(null)
@@ -49,6 +50,17 @@ export default function Employees({ api, onChanged }: EmployeesProps) {
       showError(e)
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function reactivate(employee: EmployeeSummary) {
+    setMessage(null)
+    try {
+      await api.reactivate(employee.id)
+      setVersion((v) => v + 1)
+      onChanged()
+    } catch (e) {
+      showError(e)
     }
   }
 
@@ -97,7 +109,7 @@ export default function Employees({ api, onChanged }: EmployeesProps) {
                 <td>{employee.role === 'CompanyAdmin' ? 'Admin' : 'Employee'}</td>
                 <td>{employee.isActive ? 'Active' : 'Deactivated'}</td>
                 <td>
-                  {employee.isActive && (
+                  {employee.isActive ? (
                     <button
                       type="button"
                       className="secondary"
@@ -105,6 +117,15 @@ export default function Employees({ api, onChanged }: EmployeesProps) {
                       onClick={() => void deactivate(employee)}
                     >
                       Deactivate
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className="secondary"
+                      aria-label={`Reactivate ${employee.fullName}`}
+                      onClick={() => void reactivate(employee)}
+                    >
+                      Reactivate
                     </button>
                   )}
                 </td>

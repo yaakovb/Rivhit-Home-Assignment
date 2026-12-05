@@ -804,3 +804,17 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Edge cases:** The zone test sets `TZ` to a zone far from Zurich, so a formatter that falls back to the browser's zone fails it.
 - **Not doing / limitations:** No browser-level end-to-end tests and no visual checks; how the UI looks is reviewed by the user by hand.
 - **Challenged:** Not challenged yet. Proposed in the milestone 6 plan (P4) and approved by the user.
+
+## D-071: An admin can reactivate a deactivated employee
+
+- **Date:** 2026-12-05
+- **Context:** D-062 gave the admin deactivation only, so a mistaken deactivation, or an employee who returns, needed a new account with a new email, splitting their shift history in two. The user asked for a reactivate button while trying the UI.
+- **Options considered:**
+  1. `POST /api/admin/employees/{id}/reactivate`, the mirror of deactivate, with a button in the employee list.
+  2. Keep deactivation final; a returning employee gets a new account.
+- **Decision:** Option 1, the user's request.
+- **Why:** The same person keeps one account and one history, so their months and totals stay together (D-069). It's the smallest change: one domain method, one endpoint, one button.
+- **Consequences:** The employee can log in and clock again, with the same role and password. The endpoint is behind `CompanyAdmin` and the tenant filter, like deactivate. Reactivating takes no confirmation in the UI, since it's harmless to undo; deactivating keeps its confirmation.
+- **Edge cases:** Reactivating an active employee is a no-op `200`; another company's employee is `404` and stays deactivated; a deactivated admin can't reactivate themselves (every admin call is refused, D-052), so another active admin must do it, and the last active admin can't be deactivated in the first place (D-062). An open shift left from before the deactivation is still open and flagged when overdue.
+- **Not doing / limitations:** No audit entry for activation changes (the audit trail covers shifts, D-045); who deactivated or reactivated an employee, and when, isn't recorded. No reason field.
+- **Challenged:** Not challenged yet. Requested by the user on 2026-12-05 during milestone 6.

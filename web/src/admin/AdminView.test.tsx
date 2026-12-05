@@ -126,6 +126,24 @@ describe('employees', () => {
     expect(sent.some((r) => r.method === 'POST')).toBe(false)
   })
 
+  it('reactivates a deactivated employee without asking', async () => {
+    const confirm = vi.spyOn(window, 'confirm')
+    let list = [ada, { ...ben, isActive: false }]
+    const { sent, user } = show((r) => {
+      if (r.path === '/api/admin/employees' && r.method === 'GET') return json(200, list)
+      if (r.path === '/api/admin/employees/3/reactivate') {
+        list = [ada, ben]
+        return json(200, ben)
+      }
+    })
+    const button = await screen.findByRole('button', { name: 'Reactivate Ben Keller' })
+    expect(screen.queryByRole('button', { name: 'Deactivate Ben Keller' })).not.toBeInTheDocument()
+    await user.click(button)
+    expect(await screen.findByRole('button', { name: 'Deactivate Ben Keller' })).toBeInTheDocument()
+    expect(sent.filter((r) => r.method === 'POST').map((r) => r.path)).toEqual(['/api/admin/employees/3/reactivate'])
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
   it("shows the API's 409 for the last active admin", async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     const { user } = show((r) =>

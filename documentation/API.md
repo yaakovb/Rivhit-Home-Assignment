@@ -431,6 +431,22 @@ Deactivates an employee of the caller's company (D-052). Their shifts stay; an o
 
 ---
 
+## `POST /api/admin/employees/{id}/reactivate`
+
+Reactivates a deactivated employee of the caller's company (D-071): they can log in and clock again, with the same role and password. Doing it for an active employee is fine and changes nothing.
+
+**Request:** no body.
+
+**Responses:**
+
+| Status | Body | When |
+|--------|------|------|
+| `200 OK` | The employee object, `isActive: true` | Reactivated, or already active |
+| `404 Not Found` | Problem `Not found` | No such employee in this company, including another company's employee |
+| `401`, `403` | Problem | See above |
+
+---
+
 ## `GET /api/admin/employees/{id}/shifts`
 
 One employee's shifts and total time for one month (D-069), for the admin's employee window. Computed on the server in the company's zone:

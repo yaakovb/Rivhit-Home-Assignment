@@ -74,7 +74,7 @@ The log says `Development seed created the Demo company with an admin and an emp
 **2. In the browser.** With the UI running (step 4 of "Run locally"), open <http://localhost:5173>:
 
 - Log in as `employee@demo.example`. One button reads "Clock in" or "Clock out"; the time comes from time.now, never from the browser. Below it are your shifts, in the company's time zone.
-- Log out and log in as `admin@demo.example`. An admin clocks like anyone else, and also sees the forgotten clock-outs (open for more than 12 hours), the employees (add one with an initial password, deactivate one), and, by clicking a name, that employee's shifts and total time for a month picked from a drop-down.
+- Log out and log in as `admin@demo.example`. An admin clocks like anyone else, and also sees the forgotten clock-outs (open for more than 12 hours), the employees (add one with an initial password, deactivate or reactivate one), and, by clicking a name, that employee's shifts and total time for a month picked from a drop-down.
 
 Closing a forgotten clock-out has no screen yet; it's done through the API, `POST /api/admin/shifts/{id}/close` ([`API.md`](documentation/API.md)).
 

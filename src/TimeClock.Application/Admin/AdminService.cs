@@ -164,6 +164,30 @@ public sealed class AdminService(
     }
 
     /// <summary>
+    /// Reactivates a deactivated employee of the caller's company (D-071): they can log in and clock
+    /// again, with their role and password unchanged. Doing it twice is fine. An open shift left from
+    /// before is still open, and still flagged when overdue.
+    /// </summary>
+    public async Task<AdminResult<EmployeeView>> ReactivateEmployeeAsync(int callerId, int employeeId, CancellationToken cancellationToken)
+    {
+        if (await CheckCallerAsync(callerId, cancellationToken) is { } refusal)
+        {
+            return new(refusal);
+        }
+
+        // Through the tenant filter: another company's employee is not found (404).
+        var employee = await db.Employees.SingleOrDefaultAsync(e => e.Id == employeeId, cancellationToken);
+        if (employee is null)
+        {
+            return new(AdminOutcome.NotFound);
+        }
+
+        employee.Reactivate();
+        await db.SaveChangesAsync(cancellationToken);
+        return new(AdminOutcome.Ok, View(employee));
+    }
+
+    /// <summary>
     /// Closes a forgotten open shift at a time the admin states, with a required reason (D-065):
     /// the one clock-out time that doesn't come from the provider. The shift's source becomes
     /// <c>correction</c>, and a <c>Corrected</c> audit entry keeps the admin, the reason, and the

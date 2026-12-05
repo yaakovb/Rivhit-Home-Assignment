@@ -105,6 +105,10 @@ public static class AdminEndpoints
         admin.MapPost("/employees/{id:int}/deactivate", async (int id, ClaimsPrincipal user, AdminService service, CancellationToken ct) =>
             Respond(await service.DeactivateEmployeeAsync(CallerClaims.EmployeeIdOf(user), id, ct)));
 
+        // Undoes a deactivation (D-071).
+        admin.MapPost("/employees/{id:int}/reactivate", async (int id, ClaimsPrincipal user, AdminService service, CancellationToken ct) =>
+            Respond(await service.ReactivateEmployeeAsync(CallerClaims.EmployeeIdOf(user), id, ct)));
+
         return app;
     }
 

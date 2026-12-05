@@ -48,6 +48,7 @@ public sealed class AdminEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
         { "GET", "/api/admin/employees" },
         { "POST", "/api/admin/employees" },
         { "POST", "/api/admin/employees/1/deactivate" },
+        { "POST", "/api/admin/employees/1/reactivate" },
         { "GET", "/api/admin/employees/1/shifts" },
     };
 
@@ -176,6 +177,44 @@ public sealed class AdminEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
 
         (await anonymous.PostAsJsonAsync("/api/auth/login", new { email = "new.person@acme.ch", password = "a long password" }, Ct))
             .StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task A_reactivated_employee_can_log_in_and_clock_again()
+    {
+        using var admin = _database.As(_acme, EmployeeRole.CompanyAdmin);
+        var ben = await CreateAsync(admin, "ben");
+        (await admin.PostAsync($"/api/admin/employees/{ben.Id}/deactivate", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var anonymous = _database.Api.CreateClient();
+        var login = new { email = ben.Email, password = "a long password" };
+        (await anonymous.PostAsJsonAsync("/api/auth/login", login, Ct)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+
+        var response = await admin.PostAsync($"/api/admin/employees/{ben.Id}/reactivate", null, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.Content.ReadFromJsonAsync<EmployeeView>(Json, Ct))!.ShouldBe(ben with { IsActive = true });
+        (await anonymous.PostAsJsonAsync("/api/auth/login", login, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var benClient = _database.Api.As(_acme.CompanyId, ben.Id);
+        (await benClient.GetAsync("/api/shifts/current", Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // Twice is fine: the employee stays active.
+        (await admin.PostAsync($"/api/admin/employees/{ben.Id}/reactivate", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    [Trait("Category", "TenantIsolation")]
+    public async Task Reactivating_another_companys_employee_is_404_and_changes_nothing()
+    {
+        var other = await _database.AddTenantAsync("Other" + Guid.NewGuid().ToString("N")[..8], Ct);
+        await DeactivateAsync(other.CompanyId, other.EmployeeId);
+        using var admin = _database.As(_acme, EmployeeRole.CompanyAdmin);
+
+        var response = await admin.PostAsync($"/api/admin/employees/{other.EmployeeId}/reactivate", null, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        response.IsProblem().ShouldBeTrue();
+        using var otherClient = _database.As(other);
+        (await otherClient.GetAsync("/api/shifts/current", Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]

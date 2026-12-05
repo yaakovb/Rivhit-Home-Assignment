@@ -81,6 +81,7 @@ export function createApiClient({ getToken, onUnauthorized }: ApiClientOptions) 
     employees: () => request<EmployeeSummary[]>('GET', '/api/admin/employees'),
     createEmployee: (employee: NewEmployee) => request<EmployeeSummary>('POST', '/api/admin/employees', employee),
     deactivate: (id: number) => request<EmployeeSummary>('POST', `/api/admin/employees/${id}/deactivate`),
+    reactivate: (id: number) => request<EmployeeSummary>('POST', `/api/admin/employees/${id}/reactivate`),
     // The month is computed on the server, in the company's zone (D-069); no month means the current one.
     employeeMonth: (id: number, month?: string) =>
       request<EmployeeMonth>(
