@@ -2,12 +2,12 @@
 
 - **Milestone:** 6, "Frontend" (`documentation/PROJECT.md`: a minimal React UI over the API)
 - **Branch:** `milestone-6`, from `main` after milestone 5 was merged (`df82147`)
-- **Status:** P1–P4 decided by you (2026-12-05), all as recommended. Waiting for your approval of the plan; no step starts before it
+- **Status:** P1–P5 decided by you (2026-12-05). P3 revised after your review of the draft (no company-shifts screen; an employee window with monthly totals instead), which added P5. Waiting for your approval of the plan; no step starts before it
 - **Date:** 2026-12-05
 
 ## Goal
 
-A simple React UI over the API, so the product can be used without `curl`. An employee logs in and sees **one button** that reads "Clock in" or "Clock out" from `GET /api/shifts/current` (D-016), and their own shifts, every time shown in the **company's** zone (D-018). A company admin also sees the forgotten clock-outs, the company's shifts and the employees. The backend owns every rule; the UI only shows what the API answers and never sends a time of its own (the time rule).
+A simple React UI over the API, so the product can be used without `curl`. An employee logs in and sees **one button** that reads "Clock in" or "Clock out" from `GET /api/shifts/current` (D-016), and their own shifts, every time shown in the **company's** zone (D-018). A company admin also sees the forgotten clock-outs and the employees, and clicks an employee to open a window with that employee's shifts and total time for a month, picked from a drop-down of the months he has worked (P3, P5). The backend owns every rule; the UI only shows what the API answers and never sends a time of its own (the time rule).
 
 The brief puts the focus on the backend, so the UI stays small: few screens, few libraries, and tests on the behaviour that touches the brief's risks (no client time, `409` refresh, `503` message, the company's zone).
 
@@ -17,7 +17,8 @@ The brief puts the focus on the backend, so the UI stays small: few screens, few
 - A `web/` app (P1) that a reviewer can start next to the API with one command (P2).
 - Login with email and password; the token kept in memory only (D-060); a `401` returns to the login screen.
 - The employee view: the single clock button, the current shift, the history (paged, D-053).
-- The admin view (P3): the overdue list, the company's shifts and the employees (list, create, deactivate). The correction stays API-only.
+- The admin view (P3): the overdue list and the employees (list, create, deactivate); clicking an employee opens a window with his shifts and total time for the chosen month (P5). The correction stays API-only.
+- One new API endpoint for that window (P5): an employee's shifts and total for one month, and the months to choose from, computed in the company's zone on the server.
 - Frontend tests and the `web/` build and tests in CI (P4).
 - Every item deferred to milestone 6 (see "Items deferred to this milestone").
 
@@ -25,7 +26,8 @@ The brief puts the focus on the backend, so the UI stays small: few screens, few
 - HTTPS enforcement, CORS for a deployed origin, rate limiting: milestone 7 (already deferred there).
 - Production hosting of the UI (a CDN, or the API serving the built files): production chapter, milestone 8.
 - End-to-end browser tests (Playwright), visual polish, accessibility audits, translations.
-- New API endpoints. If the UI needs one, it's a decision for you, not a silent change.
+- Other new API endpoints. The one above is your decision (P5); any other would be a decision for you too, not a silent change.
+- A screen with the company's shifts: you judged it of no value (P3 revised). `GET /api/admin/shifts` stays in the API.
 
 ## Items deferred to this milestone
 
@@ -55,7 +57,7 @@ Proposed and decided on 2026-12-05 (multiple-choice questions), each as recommen
 
 *Recommendation: option 1.* No backend change, and CORS stays where milestone 7 already planned it, with the strict allow-list `security-standards` asks for. Option 3 is the production-like shape; it belongs to the hosting question in the production chapter.
 
-**P3. The admin screens. Decided: option 1, as recommended.**
+**P3. The admin screens. Decided: option 1, then revised by you after the draft:** no company-shifts screen ("it doesn't have any value"); instead the overdue list, the employees, and a window per employee with his shifts and total time for a month chosen from a drop-down (P5). The correction stays API-only.
 1. **The overdue list, the company's shifts and the employees (list, create, deactivate); the correction stays API-only** (documented with `curl`).
 2. Option 1 plus the correction form: the admin enters the end of the shift as a local time in the company's zone, and the UI converts it to UTC, asking which one is meant on the DST fall-back hour and refusing a time that doesn't exist on the spring-forward night.
 3. Only the overdue list and the employees.
@@ -70,6 +72,12 @@ Proposed and decided on 2026-12-05 (multiple-choice questions), each as recommen
 
 *Recommendation: option 1.* It proves the frontend rules that touch the brief (no client time, the company's zone, `409` and `503`) in seconds. The backend's integration tests already prove the API end to end; Playwright would need the API, SQL Server and a browser in CI, too much for the time left.
 
+**P5. The employee's month: shifts and total time (added with the revised P3). Decided by you, each as recommended.**
+- **Where it's computed:** 1. **a new endpoint,** `GET /api/admin/employees/{id}/shifts?month=YYYY-MM`, returning the month's shifts, the total in seconds, the employee's name and the months to choose from; 2. the UI pages through `GET /api/admin/shifts?employeeId=` and groups by month in the browser. *Decided: 1.* Payroll math and zone bucketing belong on the server, tested against SQL Server; the frontend standards forbid computing them in the browser.
+- **Which month a shift belongs to:** 1. **the month of its clock-in, in the company's zone;** 2. split at local midnight between months. *Decided: 1.* One shift, one month, easy to explain and check; a night shift on the last evening counts fully in that month.
+- **Which months the drop-down offers:** 1. **from the month of the employee's first shift to the current month** (company zone; only the current month if he has none); 2. a new hire date on `Employee` (a migration). *Decided: 1.* No schema change; a deactivated employee keeps his months.
+- **Defaults Claude proposes with it (say if you disagree):** an open shift is listed but not counted in the total (it has no duration yet); the total is the sum of the closed shifts' `durationSeconds` (UTC instants, so DST can't distort it, D-017); the month is a `YYYY-MM` query parameter, defaulting to the current month; a month outside the range or malformed is `400`; another company's employee is `404` (tenant filter); the list isn't paged (one employee's month is a few dozen shifts at most).
+
 ## Steps
 
 | # | Step | What |
@@ -78,7 +86,8 @@ Proposed and decided on 2026-12-05 (multiple-choice questions), each as recommen
 | 1 | Scaffold `web/` | Vite + React + TypeScript (P1), the dev proxy (P2), Vitest (P4), strict TypeScript, ESLint; the CI `web` job; `.gitignore` for `node_modules` and `dist` |
 | 2 | API client and login | A typed client over `fetch` (JSON, `ProblemDetails`), the token in memory (D-060), the login screen, `GET /api/me` for the role and the zone, `401` back to login, logout |
 | 3 | The employee view | The single clock button from `current` (D-016), `409` refresh, `503` message; the history with paging; times in the company's zone with `Intl.DateTimeFormat` (D-018), durations from the API's `durationSeconds` |
-| 4 | The admin view | P3's screens: overdue, company shifts (paged, by employee), employees (list, create with the initial password, deactivate, the `409` messages) |
+| 4a | The month endpoint | `GET /api/admin/employees/{id}/shifts?month=` in `AdminService` (P5): months and bucketing in the company's zone, total of closed shifts; `API.md` with it |
+| 4 | The admin view | P3's screens: overdue, employees (list, create with the initial password, deactivate, the `409` messages), and the employee window with the month drop-down and the total (P5) |
 | 5 | The correction form | **Not in this milestone** (P3 option 1); the overdue screen says the correction is made through the API, as the README shows |
 | 6 | Docs | README (run the UI, try it in the browser), `ARCHITECTURE.md` (the UI as built), `TESTING.md` (the frontend tests), `frontend-standards` if a rule changed, `CLAUDE.md` (status, commands) |
 | 7 | Close | `/complete-milestone`, including `code-review` on the model you choose, and CI green on the last commit |
@@ -93,14 +102,15 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 | 1 | `web/` builds and tests run, locally and in CI | **Agent test:** `npm ci`, `npm run typecheck`, `npm test`, `npm run build` locally; the CI `web` job green on the push | The scaffold is only useful if every later step can be checked |
 | 2 | Login works and the token never leaves memory | **Unit tests (Vitest):** login stores the token in memory and sends it as `Authorization: Bearer`; a `401` returns to login; a search finds no `localStorage` or `sessionStorage` in `web/src`. **Agent test:** through the dev proxy, the seeded admin and employee log in | D-060 and the security rules are checked by code, not by looking |
 | 3 | The clock button follows the rules | **Unit tests:** clock-in and clock-out requests carry no body and no time (a search also finds no `Date.now()` or `new Date()` sent to the API); `409` refreshes the state; `503` shows "try again"; times show in the company's zone with the process `TZ` set elsewhere. **Bite check:** format with the browser's zone, and the zone test fails | The brief's hard constraint and D-018 are the UI's only real risks |
-| 4 | Admin screens show the API's answers and hide nothing that matters | **Unit tests:** an `Employee` sees no admin screen; create shows the `409` message; deactivate shows the last-admin `409`. **Agent test:** the seeded admin sees the overdue list and the employees through the proxy | Hiding a screen isn't authorization; the server's `403` tests (milestone 5) are the real check |
+| 4a | The month endpoint counts the right shifts in the right month | **Integration tests (real SQL Server):** a shift clocked in at 00:30 local on the 1st counts in the new month although its UTC instant is still in the previous month, and one clocked in at 23:30 local on the last day counts in the old month; a month with a DST change totals the true UTC durations; an open shift is listed but not in the total; the months run from the first shift's month to now; another company's employee is `404` (`TenantIsolation`); an `Employee` caller is `403`; a bad `month` is `400`. **Bite check:** bucket by the UTC month instead of the company's, and the midnight test fails | Month bucketing in a zone is exactly where payroll goes wrong silently |
+| 4 | Admin screens show the API's answers and hide nothing that matters | **Unit tests:** an `Employee` sees no admin screen; create shows the `409` message; deactivate shows the last-admin `409`; the employee window shows the API's total and loads the month picked from the drop-down. **Agent test:** the seeded admin sees the overdue list and the employees through the proxy | Hiding a screen isn't authorization; the server's `403` tests (milestone 5) are the real check |
 | 5 | The correction form | Not applicable (P3 option 1) | — |
 | 6 | The docs describe what was built | **Agent review** of every changed doc against the code, then `code-review` at the close. **Manual test:** you open the UI and try it | The docs are graded; how the UI looks is your judgment |
 | 7 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose, and CI green on the last commit | The standard gate |
 
 ## Risks
 
-- **Time.** The deadline is tomorrow 10:00, with milestone 7 (hardening) and milestone 8 (docs and submission) still to come. *Mitigation:* the smallest options in P1–P4; the admin screens are cut first if needed (back to the overdue list only), then the paging UI.
+- **Time.** The deadline is tomorrow 10:00, with milestone 7 (hardening) and milestone 8 (docs and submission) still to come. *Mitigation:* the smallest options in P1–P5; if time runs short, the employee window's drop-down falls back to the current month only, then the history's paging UI.
 - **Showing times in the wrong zone.** `new Date(...).toLocaleString()` silently uses the browser's zone. *Mitigation:* one formatting helper that always passes the company's `timeZone`; a test run with `TZ` set to another zone; the bite check in step 3.
 - **A client time sneaking into a request.** *Mitigation:* the clock calls send no body; a test asserts it; a search for `Date.now()` and `new Date()` in request code; `code-review` checks it.
 - **CI gets slower or flaky.** *Mitigation:* the `web` job is separate from the .NET job and only installs, type-checks, tests and builds; `npm ci` with the lockfile committed.
@@ -108,10 +118,10 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 
 ## Done criteria
 
-- [x] P1–P4 are decided (2026-12-05).
+- [x] P1–P5 are decided (2026-12-05; P3 revised and P5 added after your review of the draft).
 - [ ] Each agreed proposal, and D-018, is in `DECISIONS.md` in full format, approved by you.
 - [ ] Every item deferred to milestone 6 is done or re-deferred with a reason.
-- [ ] An employee logs in, clocks in and out with one button, and sees their shifts in the company's zone; an admin sees the screens P3 decides.
+- [ ] An employee logs in, clocks in and out with one button, and sees their shifts in the company's zone; an admin sees the overdue list and the employees, and each employee's shifts and monthly total (P3, P5).
 - [ ] No client time is sent, and times are shown in the company's zone, proven by tests including a bite check.
 - [ ] The `web/` build and tests run in CI and pass.
 - [ ] The README says how to run and try the UI.
