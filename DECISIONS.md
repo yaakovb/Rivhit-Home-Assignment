@@ -739,7 +739,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
   4. Next.js.
 - **Decision:** Option 1 (the user's choice, as recommended).
 - **Why:** `ARCHITECTURE.md` already names Vite. TypeScript catches mistakes in the API's shapes at build time for little cost. A handful of screens don't need a router or a cache: a view switch by role and `useState` are easy to read. Next.js brings server rendering the app doesn't use.
-- **Consequences:** `web/` holds a Vite project with strict TypeScript, ESLint and Vitest. Screens have no URL of their own; a reload returns to the login anyway (D-060).
+- **Consequences:** `web/` holds a Vite project with strict TypeScript, Oxlint (the linter Vite's template now ships) and Vitest. Screens have no URL of their own; a reload returns to the login anyway (D-060).
 - **Edge cases:** A slow or failed request shows its state on the screen that made it; no request is retried by the client, so a clock action is never sent twice (D-016).
 - **Not doing / limitations:** No deep links, no request caching, no design system. Adding a router later is a contained change.
 - **Challenged:** Not challenged yet. Proposed in the milestone 6 plan (P1) and approved by the user.

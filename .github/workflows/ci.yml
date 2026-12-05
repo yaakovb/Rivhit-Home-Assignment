@@ -38,3 +38,36 @@ jobs:
       # Docker is preinstalled on GitHub's Ubuntu runners.
       - name: Test
         run: dotnet test --solution TimeClock.slnx --configuration Release --no-build
+
+  # The React UI (D-066, D-070): separate from the .NET job, so each fails on its own.
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # The same Node major version as locally (package.json "engines").
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
