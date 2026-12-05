@@ -381,7 +381,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
   3. Query filters only.
 - **Decision:** Option 3, the user's choice.
 - **Why:** It avoids scope creep in milestone 3 with about two days left for milestones 3–8. Reads, and updates or deletes through a filtered query, are already isolated; a stronger solution can be added in a later version of the product, after the MVP.
-- **Consequences:** `TenantIsolation` tests cover reads and filtered updates and deletes. `IgnoreQueryFilters()` and raw SQL aren't used in `src/`, with one exception since milestone 5: the login lookup by email (D-058), which runs before the tenant is known. Code review checks that it stays the only one (D-031's approach).
+- **Consequences:** `TenantIsolation` tests cover reads and filtered updates and deletes. `IgnoreQueryFilters()` and raw SQL aren't used in `src/`, with two exceptions since milestone 5, both before any tenant is known: the login lookup by email (D-058) and the Development seed's check whether any company exists (D-061). Code review checks that they stay the only two (D-031's approach).
 - **Edge cases:** An insert carrying another company's `CompanyId` isn't blocked by anything but the code that sets it from `ITenantContext`.
 - **Not doing / limitations:** The write layer (option 1 or 2) is deferred to a later version after the MVP, and listed in the production chapter. So are composite foreign keys (`(CompanyId, EmployeeId)` → `Employee`, and the same for `ShiftId`): today the schema accepts a shift for company A that points at company B's employee, or an audit entry pointing at B's shift. That fix needs a migration.
 - **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Entry completed: composite foreign keys are deferred too, and they need a schema change. 2026-12-05, milestone 5 plan (P2): one named exception added for the login lookup (D-058).
@@ -605,7 +605,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
   3. Look up the email across companies and ask the user to pick one.
 - **Decision:** Option 2, the user's choice (Claude recommended option 1).
 - **Why:** Logging in with only email and password is simpler for employees, and a person working for two customer companies is rare for a time clock.
-- **Consequences:** The unique index moves from `(CompanyId, Email)` to `Email`. The login service has the only `IgnoreQueryFilters()` in `src/`: one lookup by email, named in `backend-standards` and D-043, counted by a search, and checked by `code-review`.
+- **Consequences:** The unique index moves from `(CompanyId, Email)` to `Email`. The login service has one of the two `IgnoreQueryFilters()` calls in `src/` (the other is the Development seed's, D-061): one lookup by email, named in `backend-standards` and D-043, counted by a search, and checked by `code-review`.
 - **Edge cases:** Creating an employee with an email already used in another company fails (`409`), which tells that admin the email exists somewhere. The migration fails if a database already holds the same email twice; local and CI databases hold none.
 - **Not doing / limitations:** One person can't belong to two companies; a person-to-company membership table would lift it (production chapter). The filter rule now has one exception.
 - **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P2) and decided by the user.
@@ -650,7 +650,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
   3. A SQL script in the README.
 - **Decision:** Option 1.
 - **Why:** The README's local try becomes two commands, and the seed never runs outside Development. Option 2 is a second auth path to secure; option 3 needs hand-hashed passwords.
-- **Consequences:** On an empty database in Development, the seed creates the demo data. The password comes from `DevSeed:Password` (user-secrets); without it the seed is skipped with a log line. Replaces D-056.
+- **Consequences:** On an empty database in Development, the seed creates the demo data. The password comes from `DevSeed:Password` (user-secrets); without it the seed is skipped with a log line. Replaces D-056. With no tenant set the filters hide every company, so "is the database empty" needs `IgnoreQueryFilters()`: the user chose, on 2026-12-05, to allow it as a second named exception (Development only, an existence check that reads no row) over learning "already seeded" from the demo admin's login, which would have seeded a database holding other companies. `backend-standards` and D-043 name both exceptions.
 - **Edge cases:** A database that already has a company isn't seeded again. A test proves Production and Testing create nothing.
 - **Not doing / limitations:** Onboarding a real customer company is a platform-operator task, listed in the production chapter.
 - **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P5) and approved by the user.

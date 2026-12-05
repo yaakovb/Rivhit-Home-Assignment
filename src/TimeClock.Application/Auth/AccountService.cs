@@ -27,7 +27,7 @@ public sealed class AccountService(ITimeClockDbContext db, IPasswordHasher<Emplo
         ArgumentNullException.ThrowIfNull(email);
         ArgumentNullException.ThrowIfNull(password);
 
-        // THE ONE ALLOWED IgnoreQueryFilters() in src/ (D-058, backend-standards): login runs before
+        // ONE OF THE TWO ALLOWED IgnoreQueryFilters() in src/ (D-058, backend-standards): login runs before
         // the tenant is known, and email is unique across all companies, so this finds at most one
         // employee. The tenant then comes from that employee, through the token.
         var normalized = email.Trim().ToLowerInvariant();

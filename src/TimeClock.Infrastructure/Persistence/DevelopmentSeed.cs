@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Identity;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using TimeClock.Application.Auth;
 using TimeClock.Domain.Companies;
 using TimeClock.Domain.Employees;
 
@@ -15,7 +13,7 @@ namespace TimeClock.Infrastructure.Persistence;
 /// it, nothing is seeded.
 /// </summary>
 public sealed partial class DevelopmentSeed(
-    TimeClockDbContext db, AccountService accounts, IPasswordHasher<Employee> hasher, TimeProvider clock, ILogger<DevelopmentSeed> logger)
+    TimeClockDbContext db, IPasswordHasher<Employee> hasher, TimeProvider clock, ILogger<DevelopmentSeed> logger)
 {
     public const string PasswordSetting = "DevSeed:Password";
     public const string CompanyName = "Demo";
@@ -23,7 +21,7 @@ public sealed partial class DevelopmentSeed(
     public const string AdminEmail = "admin@demo.example";
     public const string EmployeeEmail = "employee@demo.example";
 
-    /// <summary>Seeds the demo data, or does nothing if there's no valid password or it's already there.</summary>
+    /// <summary>Seeds the demo data into an empty database; does nothing without a valid password or if any company exists (D-061).</summary>
     /// <returns>Whether the demo data was created now.</returns>
     public async Task<bool> RunAsync(string? password, CancellationToken cancellationToken)
     {
@@ -33,39 +31,26 @@ public sealed partial class DevelopmentSeed(
             return false;
         }
 
-        // With no tenant set, the query filters hide every company (D-043), and the one allowed
-        // IgnoreQueryFilters() is the login's (D-058). So "already seeded" is learned through the
-        // login itself: the usual case on every later start, and quiet.
-        if (await accounts.LoginAsync(AdminEmail, password!, cancellationToken) is not null)
+        // THE SECOND ALLOWED IgnoreQueryFilters() in src/ (D-061, backend-standards): with no tenant
+        // set, the filters hide every company, so only this can tell an empty database. It reads
+        // no row, only whether one exists, and Program calls it in Development only.
+        if (await db.Companies.IgnoreQueryFilters().AnyAsync(cancellationToken))
         {
             LogAlreadySeeded();
             return false;
         }
 
-        // Otherwise insert, in one transaction. If the demo users exist with another password
-        // (DevSeed:Password changed after seeding), the unique email index refuses them and the
-        // transaction rolls back; EF logs that failure, and the old password stays.
+        // The company and its two users together, or nothing.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        try
-        {
-            var company = new Company(CompanyName, TimeZone, clock.GetUtcNow().UtcDateTime);
-            db.Companies.Add(company);
-            await db.SaveChangesAsync(cancellationToken);
+        var company = new Company(CompanyName, TimeZone, clock.GetUtcNow().UtcDateTime);
+        db.Companies.Add(company);
+        await db.SaveChangesAsync(cancellationToken);
 
-            db.Employees.Add(WithPassword(new Employee(company.Id, AdminEmail, "Ada Admin", EmployeeRole.CompanyAdmin), password!));
-            db.Employees.Add(WithPassword(new Employee(company.Id, EmployeeEmail, "Ben Keller", EmployeeRole.Employee), password!));
-            await db.SaveChangesAsync(cancellationToken);
+        db.Employees.Add(WithPassword(new Employee(company.Id, AdminEmail, "Ada Admin", EmployeeRole.CompanyAdmin), password!));
+        db.Employees.Add(WithPassword(new Employee(company.Id, EmployeeEmail, "Ben Keller", EmployeeRole.Employee), password!));
+        await db.SaveChangesAsync(cancellationToken);
 
-            await transaction.CommitAsync(cancellationToken);
-        }
-        catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 })
-        {
-            await transaction.RollbackAsync(cancellationToken);
-            db.ChangeTracker.Clear();
-            LogAlreadySeeded();
-            return false;
-        }
-
+        await transaction.CommitAsync(cancellationToken);
         LogSeeded(CompanyName);
         return true;
     }
@@ -79,7 +64,7 @@ public sealed partial class DevelopmentSeed(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Development seed skipped: {Setting} isn't set or is shorter than {MinLength} characters")]
     private partial void LogSkippedNoPassword(string setting, int minLength);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Development seed skipped: the demo users already exist")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Development seed skipped: the database already has a company")]
     private partial void LogAlreadySeeded();
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Development seed created the {Company} company with an admin and an employee")]

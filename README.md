@@ -58,7 +58,7 @@ dotnet user-secrets set "DevSeed:Password" "<at least 10 characters>" --project 
 dotnet run --project src/TimeClock.Api --launch-profile http
 ```
 
-The log says `Development seed created the Demo company with an admin and an employee`; on later starts it finds them and adds nothing. Outside Development the seed never runs.
+The log says `Development seed created the Demo company with an admin and an employee`. It seeds only a database with no company, so later starts add nothing. Outside Development the seed never runs.
 
 **2. Clock in and out as the employee.** In a second terminal (bash; the `sed` picks the token out of the JSON):
 

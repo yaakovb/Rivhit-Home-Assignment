@@ -34,7 +34,7 @@ Conventions for all ASP.NET Core and SQL Server code. If a task would break one 
 ## Data
 
 - Every schema change goes through an EF Core migration. Never edit the database by hand. The app applies migrations at startup (D-044).
-- Never use `IgnoreQueryFilters()` or raw SQL on tenant-owned tables in `src/`: the global query filters are the tenant isolation (D-043), and code review checks this. **The one exception** is the login lookup of an employee by email, which runs before the tenant is known (D-058). No other use is allowed; a search must find exactly one.
+- Never use `IgnoreQueryFilters()` or raw SQL on tenant-owned tables in `src/`: the global query filters are the tenant isolation (D-043), and code review checks this. **There are exactly two exceptions,** both before any tenant is known: the login lookup of an employee by email (D-058, `AccountService.LoginAsync`), and the Development seed's check whether any company exists (D-061, `DevelopmentSeed.RunAsync`, Development only, reads no row). No other use is allowed; a search must find exactly these two.
 - Primary keys are `int` identity (D-049). Every `DateTime` is read back as UTC by a converter (D-017).
 - Enforce invariants in the database, not only in code. For example, the filtered unique index allows only one open shift per employee (see `documentation/DATA.md`).
 

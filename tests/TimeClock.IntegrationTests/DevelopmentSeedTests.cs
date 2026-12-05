@@ -75,6 +75,17 @@ public sealed class DevelopmentSeedTests(SqlServerFixture sqlServer)
             .StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
+    [Fact]
+    public async Task A_database_that_already_has_a_company_is_not_seeded()
+    {
+        await using var database = new TestDatabase(sqlServer, "TimeClock_Seed_Existing");
+        await database.AddTenantAsync("Acme", Ct);
+
+        (await RunSeedAsync(database.Api, Password)).ShouldBeFalse();
+
+        (await CountAsync(database.Api)).ShouldBe((1, 1));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
