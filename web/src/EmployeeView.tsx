@@ -44,6 +44,18 @@ export default function EmployeeView({ api }: EmployeeViewProps) {
 
   async function clock() {
     if (!state) return
+    // A forgotten clock-out closed now would record the whole time until now, and a closed shift is
+    // never edited (D-065): the admin's correction, with the real end time, is the right fix.
+    if (
+      state.isClockedIn &&
+      state.shift?.isOverdue &&
+      !window.confirm(
+        `This shift has been open since ${formatDateTime(state.shift.clockInUtc, state.timeZone)}. ` +
+          "Clocking out now records it as ending now, and a closed shift can't be corrected. " +
+          'If you forgot to clock out, cancel and ask your admin to close it at the real end time. Clock out anyway?',
+      )
+    )
+      return
     // The action matches what the button showed; the request carries no time.
     const action = state.isClockedIn ? api.clockOut : api.clockIn
     setBusy(true)
@@ -85,7 +97,11 @@ export default function EmployeeView({ api }: EmployeeViewProps) {
               ? `Clocked in since ${formatDateTime(state.shift.clockInUtc, state.timeZone)}.`
               : 'Not clocked in.'}
             {state.shift?.isOverdue && (
-              <span className="error"> This shift has been open for more than 12 hours: ask your admin to close it.</span>
+              <span className="error">
+                {' '}
+                This shift has been open for more than 12 hours. If you forgot to clock out, ask your admin to close it at
+                the real end time: clocking out now records the whole time until now.
+              </span>
             )}
           </p>
           <button type="button" className="clock" disabled={busy} onClick={() => void clock()}>

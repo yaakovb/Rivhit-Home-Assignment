@@ -110,6 +110,39 @@ describe('the clock button', () => {
     expect(posts(sent)).toHaveLength(1)
   })
 
+  it('asks before clocking out an overdue shift, and sends nothing when cancelled', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const { sent, user } = show((r) =>
+      r.path === '/api/shifts/current' ? json(200, { ...clockedIn, shift: { ...openShift, isOverdue: true } }) : undefined,
+    )
+    await user.click(await screen.findByRole('button', { name: 'Clock out' }))
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(confirm.mock.calls[0]?.[0]).toMatch(/can't be corrected/)
+    expect(posts(sent)).toHaveLength(0)
+  })
+
+  it('clocks out an overdue shift when confirmed', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { sent, user } = show((r) => {
+      if (r.path === '/api/shifts/current') return json(200, { ...clockedIn, shift: { ...openShift, isOverdue: true } })
+      if (r.path === '/api/shifts/clock-out') return json(200, { isClockedIn: false, shift: closedShift, timeZone: zone })
+    })
+    await user.click(await screen.findByRole('button', { name: 'Clock out' }))
+    expect(await screen.findByRole('button', { name: 'Clock in' })).toBeInTheDocument()
+    expect(posts(sent).map((r) => r.path)).toEqual(['/api/shifts/clock-out'])
+  })
+
+  it('does not ask before clocking out a shift that is not overdue', async () => {
+    const confirm = vi.spyOn(window, 'confirm')
+    show((r) => {
+      if (r.path === '/api/shifts/current') return json(200, clockedIn)
+      if (r.path === '/api/shifts/clock-out') return json(200, { isClockedIn: false, shift: closedShift, timeZone: zone })
+    })
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Clock out' }))
+    expect(await screen.findByRole('button', { name: 'Clock in' })).toBeInTheDocument()
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
   it('warns about a shift open for more than 12 hours', async () => {
     show((r) =>
       r.path === '/api/shifts/current'
