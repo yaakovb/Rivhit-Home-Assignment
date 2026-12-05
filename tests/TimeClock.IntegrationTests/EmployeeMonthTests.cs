@@ -35,8 +35,9 @@ public sealed class EmployeeMonthTests(SqlServerFixture sqlServer) : IAsyncLifet
     // An open shift, started on 1 December 08:00 in Zurich.
     private static readonly DateTime DecemberOpen = Utc(2026, 12, 1, 7, 0);
 
-    // The server clock stays at the real time: the bearer handler checks token times against it,
-    // so "the current month" is the real one, computed here the way the server does.
+    // The server clock stays at the real time: the bearer handler checks token times against it.
+    // It's fixed when the class starts, and "the current month" is read from it, the clock the
+    // server reads, so a run across a Zurich month boundary can't disagree with the server.
     private readonly ServerClock _serverClock = new();
     private TestDatabase _database = null!;
     private TestDatabase.Tenant _acme = null!;
@@ -44,7 +45,9 @@ public sealed class EmployeeMonthTests(SqlServerFixture sqlServer) : IAsyncLifet
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
-    private static string CurrentMonth => Month(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Zurich));
+    private DateTime ServerNowInZurich => TimeZoneInfo.ConvertTimeFromUtc(_serverClock.Now, Zurich);
+
+    private string CurrentMonth => Month(ServerNowInZurich);
 
     public async ValueTask InitializeAsync()
     {
@@ -168,7 +171,7 @@ public sealed class EmployeeMonthTests(SqlServerFixture sqlServer) : IAsyncLifet
     public async Task A_month_outside_the_employees_months_gets_400()
     {
         using var admin = _database.As(_acme, EmployeeRole.CompanyAdmin);
-        var nextMonth = Month(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Zurich).AddMonths(1));
+        var nextMonth = Month(ServerNowInZurich.AddMonths(1));
 
         foreach (var month in new[] { "2026-09", nextMonth })
         {
@@ -221,9 +224,9 @@ public sealed class EmployeeMonthTests(SqlServerFixture sqlServer) : IAsyncLifet
 
     private static string Month(DateTime local) => $"{local.Year:D4}-{local.Month:D2}";
 
-    private static int MonthsSinceOctober2026()
+    private int MonthsSinceOctober2026()
     {
-        var now = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, Zurich);
+        var now = ServerNowInZurich;
         return ((now.Year - 2026) * 12) + now.Month - 10 + 1;
     }
 }
