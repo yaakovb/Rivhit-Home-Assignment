@@ -113,6 +113,8 @@ To run one category: `dotnet test --filter-trait "Category=Concurrency"`. The st
 
 Clock-in and clock-out times come only from the external time API, through `ITimeSource`, for the company's time zone. The provider is [Time.Now](https://time.now) (no key needed), asked once with one retry within a 4-second budget; if it can't give a valid answer, the clock action is rejected, never stamped with the server clock (D-012, D-013, D-037). The code is ready for a second provider, which is deferred to production; the options are compared in [`documentation/TIME_PROVIDERS.md`](documentation/TIME_PROVIDERS.md). Settings are in the `TimeSource` configuration section (provider list, base URL, timeouts), with working defaults.
 
+**The one exception (D-065):** a company admin can close a forgotten open shift at a time they state, with a required reason, at least a minute before now (`POST /api/admin/shifts/{id}/close`). It's recorded with `ClockOutSource = "correction"` and a `Corrected` audit entry, so it's never mistaken for a provider time. Closed shifts and clock-in times are never edited.
+
 The rule is about the record's time only. Everything else (logs, health, token expiry, audit timestamps) uses the server clock as usual. The rule is checked by code review (D-031), not by tooling. See [`CLAUDE.md`](CLAUDE.md) and decision D-031 in [`DECISIONS.md`](DECISIONS.md).
 
 ## Repository layout

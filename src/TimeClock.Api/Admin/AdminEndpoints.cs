@@ -81,7 +81,7 @@ public static class AdminEndpoints
             var result = await service.CreateEmployeeAsync(
                 CallerClaims.EmployeeIdOf(user), email!, request.FullName!, request.Role!.Value, request.Password!, ct);
             return result.Outcome == AdminOutcome.Ok
-                ? Results.Created($"/api/admin/employees/{result.Value!.Id}", result.Value)
+                ? Results.Created((string?)null, result.Value)
                 : Problem(result.Outcome);
         });
 

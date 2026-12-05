@@ -369,6 +369,7 @@ Closes a forgotten open shift at the time the admin states (D-015, D-065): the o
 |--------|------|------|
 | `200 OK` | The admin shift object, closed, with `clockOutSource: "correction"` | Closed |
 | `400 Bad Request` | Validation problem with `errors` per field | `clockOutUtc` missing or not UTC (no `Z`, or an offset); `reason` missing, blank or too long |
+| `400 Bad Request` | Problem `Bad Request`, no `errors` | `clockOutUtc` isn't a date at all (the framework refuses the body before the endpoint runs) |
 | `400 Bad Request` | Problem `Invalid clock-out time` | The time isn't after the clock-in, or isn't at least a minute before now (by the server clock; the margin keeps the employee's next clock-in from overlapping it, D-051) |
 | `404 Not Found` | Problem `Not found` | No such shift in this company, including another company's shift |
 | `409 Conflict` | Problem `Shift already closed` | The shift is closed, by the employee or an earlier correction. A closed shift is never edited |
@@ -405,8 +406,9 @@ Creates an employee in the caller's company with an initial password, which the 
 
 | Status | Body | When |
 |--------|------|------|
-| `201 Created` | The employee object, `Location: /api/admin/employees/{id}` | Created; they can log in at once |
-| `400 Bad Request` | Validation problem with `errors` per field | `email` missing, too long, or not one `@` with text on both sides and no spaces (surrounding spaces are trimmed); `fullName` missing or over 200 characters; `role` missing or unknown; `password` under 10 characters (D-063) |
+| `201 Created` | The employee object (no `Location`: there is no endpoint for one employee) | Created; they can log in at once |
+| `400 Bad Request` | Validation problem with `errors` per field | `email` missing, too long, or not one `@` with text on both sides and no spaces (surrounding spaces are trimmed); `fullName` missing or over 200 characters; `role` missing; `password` under 10 characters (D-063) |
+| `400 Bad Request` | Problem `Bad Request`, no `errors` | `role` isn't `Employee` or `CompanyAdmin` (the framework refuses the body before the endpoint runs) |
 | `409 Conflict` | Problem `Email in use` | An employee already has this email, in this or **another** company (D-058). The problem doesn't say which company |
 | `401`, `403` | Problem | See above |
 

@@ -161,7 +161,7 @@ public sealed class AdminEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         var created = (await response.Content.ReadFromJsonAsync<EmployeeView>(Json, Ct))!;
-        response.Headers.Location!.ToString().ShouldBe($"/api/admin/employees/{created.Id}");
+        response.Headers.Location.ShouldBeNull(); // no endpoint serves one employee
         created.ShouldBe(new EmployeeView(created.Id, "new.person@acme.ch", "New Person", EmployeeRole.Employee, true, true));
         (await response.Content.ReadAsStringAsync(Ct)).ShouldNotContain("hash", Case.Insensitive);
 
