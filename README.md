@@ -163,7 +163,7 @@ The rule is about the record's time only. Everything else (logs, health, token e
 | `web` | The React UI (Vite, TypeScript): login, the clock button and history, the admin screens, and their tests |
 | `tests/TimeClock.UnitTests` | Unit tests (xUnit v3, Shouldly) |
 | `tests/TimeClock.IntegrationTests` | Integration tests against a real SQL Server (Testcontainers) |
-| `documentation/` | [Architecture](documentation/ARCHITECTURE.md), [API](documentation/API.md), [data model](documentation/DATA.md), [testing](documentation/TESTING.md), [time providers](documentation/TIME_PROVIDERS.md), [project plan](documentation/PROJECT.md), [production chapter](documentation/PRODUCTION.md), [AI development guide](documentation/AI_DEVELOPMENT_GUIDE.md) |
+| `documentation/` | [Architecture](documentation/ARCHITECTURE.md), [API](documentation/API.md), [data model](documentation/DATA.md), [testing](documentation/TESTING.md), [time providers](documentation/TIME_PROVIDERS.md), [project plan](documentation/PROJECT.md), [production chapter](documentation/PRODUCTION.md), [AI development guide](documentation/AI_DEVELOPMENT_GUIDE.md), [notes on working with Claude Code](documentation/CLAUDE_CODE_NOTES.md) |
 | `DECISIONS.md` | Every decision, with alternatives and limitations |
 | `plans/` | One plan per milestone, each with its Claude corrections |
 | `CLAUDE.md`, `.claude/` | How Claude Code works on this repo: rules, skills, agents |
