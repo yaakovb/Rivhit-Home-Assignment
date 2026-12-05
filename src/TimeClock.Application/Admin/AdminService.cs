@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using TimeClock.Application.Auth;
 using TimeClock.Application.Persistence;
 using TimeClock.Application.Shifts;
 using TimeClock.Domain.Employees;
@@ -14,7 +15,7 @@ namespace TimeClock.Application.Admin;
 /// company's employees and shifts are simply not found.
 /// </summary>
 public sealed class AdminService(
-    ITimeClockDbContext db, IPasswordHasher<Employee> hasher, TimeProvider clock, IOptions<ShiftOptions> options)
+    ITimeClockDbContext db, AccountService accounts, IPasswordHasher<Employee> hasher, TimeProvider clock, IOptions<ShiftOptions> options)
 {
     /// <summary>The longest correction reason; the audit JSON has no limit of its own.</summary>
     public const int CorrectionReasonMaxLength = 500;
@@ -98,6 +99,13 @@ public sealed class AdminService(
             return new(refusal);
         }
 
+        // The address is checked across every company first (D-058), so the usual "taken" case writes
+        // nothing and logs nothing; the answer doesn't say which company has it.
+        if (await accounts.IsEmailInUseAsync(email, cancellationToken))
+        {
+            return new(AdminOutcome.EmailInUse);
+        }
+
         var companyId = await db.Companies.AsNoTracking().Select(c => c.Id).SingleAsync(cancellationToken);
         var employee = new Employee(companyId, email, fullName, role);
         employee.SetPasswordHash(hasher.HashPassword(employee, password));
@@ -108,17 +116,24 @@ public sealed class AdminService(
         }
         catch (DbUpdateException)
         {
-            // The only constraint an insert in the caller's own company can break is the unique email,
-            // which spans every company (D-058); the filter hides the other company's row, so the
-            // index is how we learn the address is taken.
+            // Only "email in use" if the address is now taken: another create won the race between our
+            // check and the insert (the unique index decides). Any other failure is not ours to rename.
             db.ChangeTracker.Clear();
-            return new(AdminOutcome.EmailInUse);
+            if (await accounts.IsEmailInUseAsync(email, cancellationToken))
+            {
+                return new(AdminOutcome.EmailInUse);
+            }
+
+            throw;
         }
 
         return new(AdminOutcome.Ok, View(employee));
     }
 
-    /// <summary>Deactivates an employee of the caller's company; doing it twice is fine. An admin may deactivate themselves (D-062).</summary>
+    /// <summary>
+    /// Deactivates an employee of the caller's company; doing it twice is fine. An admin may deactivate
+    /// themselves, but not the company's last active admin, which would leave nobody to manage it (D-062).
+    /// </summary>
     public async Task<AdminResult<EmployeeView>> DeactivateEmployeeAsync(int callerId, int employeeId, CancellationToken cancellationToken)
     {
         if (await CheckCallerAsync(callerId, cancellationToken) is { } refusal)
@@ -130,6 +145,12 @@ public sealed class AdminService(
         if (employee is null)
         {
             return new(AdminOutcome.NotFound);
+        }
+
+        if (employee is { IsActive: true, Role: EmployeeRole.CompanyAdmin }
+            && !await db.Employees.AnyAsync(e => e.Id != employee.Id && e.IsActive && e.Role == EmployeeRole.CompanyAdmin, cancellationToken))
+        {
+            return new(AdminOutcome.LastActiveAdmin);
         }
 
         employee.Deactivate();

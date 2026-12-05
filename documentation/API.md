@@ -406,7 +406,7 @@ Creates an employee in the caller's company with an initial password, which the 
 | Status | Body | When |
 |--------|------|------|
 | `201 Created` | The employee object, `Location: /api/admin/employees/{id}` | Created; they can log in at once |
-| `400 Bad Request` | Validation problem with `errors` per field | `email` missing, too long or without `@`; `fullName` missing or over 200 characters; `role` missing or unknown; `password` under 10 characters (D-063) |
+| `400 Bad Request` | Validation problem with `errors` per field | `email` missing, too long, or not one `@` with text on both sides and no spaces (surrounding spaces are trimmed); `fullName` missing or over 200 characters; `role` missing or unknown; `password` under 10 characters (D-063) |
 | `409 Conflict` | Problem `Email in use` | An employee already has this email, in this or **another** company (D-058). The problem doesn't say which company |
 | `401`, `403` | Problem | See above |
 
@@ -414,7 +414,7 @@ Creates an employee in the caller's company with an initial password, which the 
 
 ## `POST /api/admin/employees/{id}/deactivate`
 
-Deactivates an employee of the caller's company (D-052). Their shifts stay; an open shift stays open for a correction. Doing it twice is fine. An admin may deactivate themselves (D-062), and is refused from then on.
+Deactivates an employee of the caller's company (D-052). Their shifts stay; an open shift stays open for a correction. Doing it twice is fine. An admin may deactivate themselves (D-062), and is refused from then on, but the company's last active admin can't be deactivated.
 
 **Request:** no body.
 
@@ -423,6 +423,7 @@ Deactivates an employee of the caller's company (D-052). Their shifts stay; an o
 | Status | Body | When |
 |--------|------|------|
 | `200 OK` | The employee object, `isActive: false` | Deactivated |
+| `409 Conflict` | Problem `Last active admin` | The employee is the company's only active `CompanyAdmin`; create another admin first (D-062) |
 | `404 Not Found` | Problem `Not found` | No such employee in this company, including another company's employee |
 | `401`, `403` | Problem | See above |
 

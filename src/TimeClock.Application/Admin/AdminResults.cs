@@ -21,6 +21,9 @@ public enum AdminOutcome
     /// <summary>The email is already used, in this or another company (409, D-058).</summary>
     EmailInUse,
 
+    /// <summary>The employee is the company's last active admin; deactivating them would lock the company out (409, D-062).</summary>
+    LastActiveAdmin,
+
     /// <summary>The shift is already closed; a closed shift is never edited (409, D-065).</summary>
     ShiftAlreadyClosed,
 

@@ -27,12 +27,7 @@ public sealed class AccountService(ITimeClockDbContext db, IPasswordHasher<Emplo
         ArgumentNullException.ThrowIfNull(email);
         ArgumentNullException.ThrowIfNull(password);
 
-        // ONE OF THE TWO ALLOWED IgnoreQueryFilters() in src/ (D-058, backend-standards): login runs before
-        // the tenant is known, and email is unique across all companies, so this finds at most one
-        // employee. The tenant then comes from that employee, through the token.
-        var normalized = email.Trim().ToLowerInvariant();
-        var employee = await db.Employees.IgnoreQueryFilters().AsNoTracking()
-            .SingleOrDefaultAsync(e => e.Email == normalized, cancellationToken);
+        var employee = await AnyCompanyByEmail(email).SingleOrDefaultAsync(cancellationToken);
 
         if (employee?.PasswordHash is null)
         {
@@ -46,6 +41,27 @@ public sealed class AccountService(ITimeClockDbContext db, IPasswordHasher<Emplo
         }
 
         return new LoginIdentity(employee.Id, employee.CompanyId, employee.Role);
+    }
+
+    /// <summary>
+    /// Whether any employee, in any company, has this email (D-058). The admin's create checks it
+    /// before inserting, so a taken address is a plain answer, not a failed insert whose database
+    /// error, logged by EF, would hold another company's employee's email.
+    /// </summary>
+    public Task<bool> IsEmailInUseAsync(string email, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(email);
+        return AnyCompanyByEmail(email).AnyAsync(cancellationToken);
+    }
+
+    // ONE OF THE TWO ALLOWED IgnoreQueryFilters() in src/ (D-058, backend-standards): the lookup of an
+    // employee by email, before the tenant is known. Email is unique across all companies, so it
+    // finds at most one. Login takes the tenant from that employee, through the token; the admin's
+    // create only learns whether the address is taken.
+    private IQueryable<Employee> AnyCompanyByEmail(string email)
+    {
+        var normalized = email.Trim().ToLowerInvariant();
+        return db.Employees.IgnoreQueryFilters().AsNoTracking().Where(e => e.Email == normalized);
     }
 
     /// <summary>The caller, in the current tenant. A deactivated employee gets <c>Deactivated</c>, like on the shift endpoints (D-052).</summary>

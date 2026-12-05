@@ -605,7 +605,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
   3. Look up the email across companies and ask the user to pick one.
 - **Decision:** Option 2, the user's choice (Claude recommended option 1).
 - **Why:** Logging in with only email and password is simpler for employees, and a person working for two customer companies is rare for a time clock.
-- **Consequences:** The unique index moves from `(CompanyId, Email)` to `Email`. The login service has one of the two `IgnoreQueryFilters()` calls in `src/` (the other is the Development seed's, D-061): one lookup by email, named in `backend-standards` and D-043, counted by a search, and checked by `code-review`.
+- **Consequences:** The unique index moves from `(CompanyId, Email)` to `Email`. The login service has one of the two `IgnoreQueryFilters()` calls in `src/` (the other is the Development seed's, D-061): one lookup by email, also used by the admin's create to learn whether an address is taken (D-062), named in `backend-standards` and D-043, counted by a search, and checked by `code-review`.
 - **Edge cases:** Creating an employee with an email already used in another company fails (`409`), which tells that admin the email exists somewhere. The migration fails if a database already holds the same email twice; local and CI databases hold none.
 - **Not doing / limitations:** One person can't belong to two companies; a person-to-company membership table would lift it (production chapter). The filter rule now has one exception.
 - **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P2) and decided by the user.
@@ -667,8 +667,8 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Decision:** All four, the user's choice (Claude recommended 1–3).
 - **Why:** Together they're the admin role as the architecture describes it, and the correction closes the payroll gap D-015 and D-052 left open.
 - **Consequences:** An `/api/admin` group behind the `CompanyAdmin` policy, tenant-isolated by the same query filters. An `Employee` gets `403` on each.
-- **Edge cases:** Creating an email that exists in any company gets `409` (D-058). An admin may deactivate themselves; no special rule (the user's choice, 2026-12-05).
-- **Not doing / limitations:** No role changes, reactivation or editing an employee's name or email. A company whose last admin deactivates themselves has no active admin, and nothing in the API can restore one (production chapter). If time runs short, employee management is cut first, then the correction (back to milestone 8).
+- **Edge cases:** Creating an email that exists in any company gets `409` (D-058); it's checked before the insert through the login's email lookup, so a taken address never becomes a logged database error. An admin may deactivate themselves (the user's choice, 2026-12-05), but the company's last active admin can't be deactivated, by anyone (`409`; the user's choice at the milestone 5 close, 2026-12-05, after the review found the lock-out).
+- **Not doing / limitations:** No role changes, reactivation or editing an employee's name or email. Two admins deactivating each other at the same moment can both pass the last-admin check (no lock), leaving none; restoring an admin is a platform-operator task (production chapter). If time runs short, employee management is cut first, then the correction (back to milestone 8).
 - **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P6) and decided by the user.
 
 ## D-063: Passwords of at least 10 characters, one answer for every failed login

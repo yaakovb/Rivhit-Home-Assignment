@@ -2,7 +2,7 @@
 
 - **Milestone:** 5, "Auth" (`documentation/PROJECT.md`: login, roles (CompanyAdmin / Employee), tenant from token)
 - **Branch:** `milestone-5`, from `main` after milestone 4 was merged (`8ff6437`)
-- **Status:** P1–P9 decided (P1–P8 on 2026-12-04, P9 on 2026-12-05). **Plan approved by you (2026-12-05).** Step 0 done (2026-12-05, in a cloud session), your review of the decision entries pending; steps 1–7 next, on your machine
+- **Status:** P1–P9 decided (P1–P8 on 2026-12-04, P9 on 2026-12-05). **Plan approved by you (2026-12-05).** Steps 0–6 done (2026-12-05; step 0 in a cloud session, the rest on your machine), the decision entries approved by you. Step 7: the first `/complete-milestone` failed on two review findings, fixed with the review's cheap minor findings (see "Review fixes" below); the close is re-run
 - **Date:** 2026-12-04
 
 ## Goal
@@ -81,7 +81,7 @@ P1–P8 decided on 2026-12-04 (multiple-choice questions). P9 was added after yo
 *Recommendation: option 1*, as the frontend rule already says. The UI is a single page, so a reload is rare, and the cost is one login. If it gets annoying in milestone 6, option 2 is a one-line change and a new decision.
 
 **P5. How the first company and users are created (D-056). Decided: option 1, as recommended.**
-1. **A Development-only seed at startup:** if the database is empty, create a demo company (`Europe/Zurich`, code `demo`) with one `CompanyAdmin` and one `Employee`. Their password comes from configuration (`DevSeed:Password`, user-secrets), never from the repo; without it the seed is skipped with a log line. The admin then creates employees through the API (P6).
+1. **A Development-only seed at startup:** if the database is empty, create a demo company (`Demo`, `Europe/Zurich`; the company code went with P2's option 1) with one `CompanyAdmin` and one `Employee`. Their password comes from configuration (`DevSeed:Password`, user-secrets), never from the repo; without it the seed is skipped with a log line. The admin then creates employees through the API (P6).
 2. A one-off setup endpoint protected by a setup key, which creates a company and its first admin.
 3. A SQL script in the README.
 
@@ -96,7 +96,7 @@ P1–P8 decided on 2026-12-04 (multiple-choice questions). P9 was added after yo
 *Recommendation: 1, 2 and 3.* They're what `ARCHITECTURE.md` gives the admin role ("manages employees, views all shifts"), and D-014 promised the overdue list here. Option 4 stays in milestone 8 (D-015): it's the biggest of the four, and the time is better spent on auth first.
 
 **P7. Password rules and failed logins. Decided: option 1, as recommended.**
-1. **Minimum length 10, no other complexity rules; every failed login gets the same `401`** ("company, email or password is wrong"), whether the company, the email or the password was wrong, or the employee is deactivated. No lockout now; login is rate-limited in milestone 7.
+1. **Minimum length 10, no other complexity rules; every failed login gets the same `401`** ("The email or password is wrong.", after P2 dropped the company code), whether the email or the password was wrong, or the employee is deactivated. No lockout now; login is rate-limited in milestone 7.
 2. The same, plus a lockout after 5 failures.
 
 *Recommendation: option 1.* Length matters more than complexity rules (current NIST guidance), and one generic answer doesn't reveal which companies or emails exist. A per-account lockout lets anyone lock a known employee out, so rate limiting (milestone 7) is the better defence.
@@ -158,6 +158,21 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 - **A pinned image disappears.** Microsoft removed `2022-CU28-ubuntu-22.04` from its registry during this milestone (correction 6). *Mitigation:* pinned to `2022-CU27-GDR2-ubuntu-22.04`; CI is checked after every push, so a vanished tag shows within minutes; the image is named in two places only (`docker-compose.yml`, `SqlServerFixture.Image`).
 - **Moving the HTTP tests to tokens.** The endpoint tests send the stand-in headers. *Mitigation:* they build their requests through one helper (`ApiClient`), and only `ShiftEndpointContractTests` and `StandInProductionTests` touch the headers directly, so the change is in a few places; the full suite (157 tests) must pass before step 3's commit.
 
+## Review fixes (step 7)
+
+The first `/complete-milestone` (2026-12-05, `code-review` on Opus) failed with 2 important and 5 minor findings and 2 nits. You chose to fix the important ones and the cheap minor ones, and to change D-062:
+
+| # | Finding | Fix | Verified by |
+|---|---------|-----|-------------|
+| 1 | The README's "Try it" `sed` held a control byte instead of ``, and the `-w` format a line break, so the token was garbage (correction 7) | Fixed the bytes, put the line continuations back; a search of every tracked text file finds no other control byte | **Agent test (2026-12-05): passed.** A clean clone run in Development with environment variables against a throwaway `TimeClock_TryIt` database (dropped afterwards; your `TimeClock` database untouched): the seed ran, and the README's step 2 and 3 blocks, extracted from the file by a script with only the placeholder password filled in, answered `201`, `200`, `409`, `200`, `200`, `200` ×3 and `403`, as their comments say |
+| 2 | D-013, D-031, `DATA.md` and `PROJECT.md` still said corrections were out of scope | D-013 and D-031 name the D-065 exception; `DATA.md`'s edge cases and `PROJECT.md`'s answered questions and status line updated | Agent review; a search finds no "correction out of scope" left |
+| 3, 4 | A taken email reached the logs (EF logs the failed insert with the address), and any failed insert was called "email in use" | The create checks the address first through `AccountService.IsEmailInUseAsync`, which shares login's one lookup by email (no new `IgnoreQueryFilters()`); a failed insert is "email in use" only if a re-check finds the address taken, otherwise it's rethrown | Integration test: a taken email never reaches the logs (all levels captured). **Bite check:** without the pre-check, it failed |
+| 5 | The correction's race with a clock-out had no test | Two `Concurrency` tests stage each side winning (an interceptor runs the other side just before the save) | Both pass. **Bite check:** without the correction's concurrency catch, the first failed |
+| 6, 8 | The plan's status line and the P5 and P7 option texts were stale | Updated | Agent review |
+| 7 | Serilog promised, not built | Deferred to milestone 7 (table below) | — |
+| 9 | The email check accepted `a b@c` and checked the length before trimming | Trimmed first; exactly one `@` with text on both sides and no whitespace | Integration tests: three new invalid cases |
+| D-062 | The last admin could lock the company out | **Changed by you:** the company's last active admin can't be deactivated (`409 Last active admin`); self-deactivation stays allowed while another admin is active | Integration tests: the last admin refused and still active, self-deactivation with another admin. **Bite check:** without the check, the test failed |
+
 ## Done criteria
 
 - [x] P1–P9 are decided (2026-12-04 and 2026-12-05).
@@ -179,7 +194,10 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 | Rate limiting on login (P7) | Milestone 7, Hardening | Add login to the rate-limiting work already deferred there |
 | One person in two companies (P2: email unique everywhere) | Milestone 8, production chapter | A known limitation; a person-to-company membership table would lift it |
 | Login timing reveals whether an email has an account (D-063) | Milestone 8, production chapter | Equal-time answers (a dummy hash); rate limiting in milestone 7 slows it meanwhile |
-| A company whose last admin deactivates themselves has no active admin (D-062) | Milestone 8, production chapter | A platform-operator path to restore an admin |
+| Two admins deactivating each other at once can leave a company with no active admin (D-062: the last-admin check takes no lock) | Milestone 8, production chapter | A platform-operator path to restore an admin |
+| Structured logging is promised but not built: `ARCHITECTURE.md` and `backend-standards` name Serilog, the tenant id and a correlation id, and no project references Serilog (review finding 7, predates milestone 5) | Milestone 7, Hardening | Add Serilog with the tenant and correlation ids, or change the docs to what is built |
+| An admin can correct their own open shift; a stated clock-out has no upper bound after the clock-in; the UI must resolve the DST-ambiguous local hour to UTC (review notes on D-065) | Milestone 6 (the UI hour) and milestone 8, production chapter (the rest) | The UI sends UTC and asks on the fall-back hour; the rest are known limitations |
+| Login timing reveals whether an email has an account (review note on D-063, kept by you) | Milestone 7 rate limiting, milestone 8 production chapter | As the row above for D-063 |
 | Every item deferred to milestones 6–8 by plans 00 to 04 | As listed there | Unchanged by this plan |
 
 ## Claude corrections
@@ -192,3 +210,5 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 | 4 | Step 4b: the first correction tests moved the server clock a day past the real time, so the tokens they issued weren't valid yet for the bearer handler (which checks the real clock), and then clocked in the seeded employee before their seeded shift, which D-051 refuses; every test failed in setup | The failures showed `401`, then a null state. The tests now keep the server clock at the real time, put the forgotten clock-in a day earlier, and use a new employee with no earlier shift |
 | 5 | Step 5: the first seed learned "already seeded" only from the duplicate email, so every later Development start logged EF's duplicate-key error with a stack trace, which a reviewer following the README would read as a crash | Seen in the clean-clone agent test's second start. The seed then first checked whether the demo admin could log in, so a normal restart was quiet. You later chose a second `IgnoreQueryFilters()` exception instead, an empty-database check, which is quiet too and follows D-061 as written |
 | 6 | Pushed steps 2 to 5 without checking CI, which was red from step 2 on: Microsoft had removed the pinned image `2022-CU28-ubuntu-22.04` (tag and digest) from its registry, so CI couldn't pull it, while local runs used the cached copy. A fresh clone's `docker compose up` would have failed the same way | Caught when checking CI in step 6. You chose `2022-CU27-GDR2-ubuntu-22.04`, the newest 2022 build still published (what `2022-latest` now points to), for `docker-compose.yml` and the test fixture together; the full suite passed on it (225/225). CI is now checked after every push |
+| 7 | Step 5: the README's "try it" was written through a Python string in which `` became the control byte 0x01 and `
+` a line break, so the committed `sed` commands broke the token. The clean-clone test typed the commands by hand instead of taking them from the file, so it didn't catch it, and the step's result wrongly said they were "copied as written" | Found by `code-review` at the close (finding 1). The bytes were fixed, every tracked text file was searched for control bytes, and the test was re-run with the commands extracted from the committed README |

@@ -52,7 +52,8 @@ public static class AdminEndpoints
         admin.MapPost("/employees", async (CreateEmployeeRequest request, ClaimsPrincipal user, AdminService service, CancellationToken ct) =>
         {
             var errors = new Dictionary<string, string[]>();
-            if (string.IsNullOrWhiteSpace(request.Email) || request.Email.Length > Employee.EmailMaxLength || !request.Email.Contains('@', StringComparison.Ordinal))
+            var email = request.Email?.Trim();
+            if (string.IsNullOrEmpty(email) || email.Length > Employee.EmailMaxLength || !IsPlausibleEmail(email))
             {
                 errors["email"] = ["email must be a valid address."];
             }
@@ -78,7 +79,7 @@ public static class AdminEndpoints
             }
 
             var result = await service.CreateEmployeeAsync(
-                CallerClaims.EmployeeIdOf(user), request.Email!, request.FullName!, request.Role!.Value, request.Password!, ct);
+                CallerClaims.EmployeeIdOf(user), email!, request.FullName!, request.Role!.Value, request.Password!, ct);
             return result.Outcome == AdminOutcome.Ok
                 ? Results.Created($"/api/admin/employees/{result.Value!.Id}", result.Value)
                 : Problem(result.Outcome);
@@ -88,6 +89,14 @@ public static class AdminEndpoints
             Respond(await service.DeactivateEmployeeAsync(CallerClaims.EmployeeIdOf(user), id, ct)));
 
         return app;
+    }
+
+    // One "@" with something on each side and no whitespace. Deliverability isn't checked: the admin
+    // hands the address and the initial password over in person.
+    private static bool IsPlausibleEmail(string email)
+    {
+        var at = email.IndexOf('@', StringComparison.Ordinal);
+        return at > 0 && at == email.LastIndexOf('@') && at < email.Length - 1 && !email.Any(char.IsWhiteSpace);
     }
 
     private static IResult Respond<T>(AdminResult<T> result) =>
@@ -101,6 +110,7 @@ public static class AdminEndpoints
             AdminOutcome.CallerDeactivated => (StatusCodes.Status403Forbidden, "Employee deactivated", "A deactivated employee can't use the time clock."),
             AdminOutcome.NotFound => (StatusCodes.Status404NotFound, "Not found", "There is no such item in this company."),
             AdminOutcome.EmailInUse => (StatusCodes.Status409Conflict, "Email in use", "This email is already used by an employee."),
+            AdminOutcome.LastActiveAdmin => (StatusCodes.Status409Conflict, "Last active admin", "The company's last active admin can't be deactivated; create another admin first."),
             AdminOutcome.ShiftAlreadyClosed => (StatusCodes.Status409Conflict, "Shift already closed", "Only an open shift can be closed; a closed shift is never edited."),
             AdminOutcome.InvalidClockOut => (StatusCodes.Status400BadRequest, "Invalid clock-out time", "The clock-out time must be after the clock-in and not in the future."),
             _ => throw new InvalidOperationException($"No problem mapping for {outcome}."),

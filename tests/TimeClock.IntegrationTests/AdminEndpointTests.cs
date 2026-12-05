@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using TimeClock.Application.Admin;
 using TimeClock.Application.Time;
 using TimeClock.Domain.Employees;
@@ -20,6 +21,7 @@ public sealed class AdminEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
 
     private readonly FakeTimeSource _time = new();
     private readonly ServerClock _serverClock = new();
+    private readonly CapturedLogs _logs = new();
     private TestDatabase _database = null!;
     private TestDatabase.Tenant _acme = null!;
 
@@ -31,6 +33,7 @@ public sealed class AdminEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
         {
             services.Replace(ServiceDescriptor.Singleton<ITimeSource>(_time));
             services.Replace(ServiceDescriptor.Singleton<TimeProvider>(_serverClock));
+            services.AddSingleton<ILoggerProvider>(_logs);
         });
         _acme = await _database.AddTenantAsync("Acme" + Guid.NewGuid().ToString("N")[..8], Ct);
     }
@@ -190,6 +193,9 @@ public sealed class AdminEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
 
     [Theory]
     [InlineData("""{ "email": "no-at-sign", "fullName": "A", "role": "Employee", "password": "a long password" }""", "email")]
+    [InlineData("""{ "email": "a b@c.ch", "fullName": "A", "role": "Employee", "password": "a long password" }""", "email")]
+    [InlineData("""{ "email": "a@b@c.ch", "fullName": "A", "role": "Employee", "password": "a long password" }""", "email")]
+    [InlineData("""{ "email": "@c.ch", "fullName": "A", "role": "Employee", "password": "a long password" }""", "email")]
     [InlineData("""{ "email": "a@b.ch", "fullName": " ", "role": "Employee", "password": "a long password" }""", "fullName")]
     [InlineData("""{ "email": "a@b.ch", "fullName": "A", "password": "a long password" }""", "role")]
     [InlineData("""{ "email": "a@b.ch", "fullName": "A", "role": "Employee", "password": "short" }""", "password")]
@@ -205,13 +211,50 @@ public sealed class AdminEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
     }
 
     [Fact]
-    public async Task An_admin_can_deactivate_themselves_and_is_then_refused()
+    public async Task An_admin_can_deactivate_themselves_while_another_admin_is_active_and_is_then_refused()
     {
+        using var seedAdmin = _database.As(_acme, EmployeeRole.CompanyAdmin);
+        var ada = await CreateAsync(seedAdmin, "ada", EmployeeRole.CompanyAdmin);
+        await CreateAsync(seedAdmin, "bea", EmployeeRole.CompanyAdmin);
+        using var adaClient = _database.Api.As(_acme.CompanyId, ada.Id, EmployeeRole.CompanyAdmin);
+
+        (await adaClient.PostAsync($"/api/admin/employees/{ada.Id}/deactivate", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        (await adaClient.GetAsync("/api/admin/employees", Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task The_last_active_admin_cannot_be_deactivated()
+    {
+        using var seedAdmin = _database.As(_acme, EmployeeRole.CompanyAdmin);
+        var ada = await CreateAsync(seedAdmin, "ada", EmployeeRole.CompanyAdmin);
+        var bea = await CreateAsync(seedAdmin, "bea", EmployeeRole.CompanyAdmin);
+        using var adaClient = _database.Api.As(_acme.CompanyId, ada.Id, EmployeeRole.CompanyAdmin);
+        (await adaClient.PostAsync($"/api/admin/employees/{bea.Id}/deactivate", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // Ada is now the only active admin (the seeded employee is an Employee in the database).
+        var response = await adaClient.PostAsync($"/api/admin/employees/{ada.Id}/deactivate", null, Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        response.IsProblem().ShouldBeTrue();
+        var employees = (await adaClient.GetFromJsonAsync<List<EmployeeView>>("/api/admin/employees", Json, Ct))!;
+        employees.Single(e => e.Id == ada.Id).IsActive.ShouldBeTrue();
+        // An employee who isn't an admin can still be deactivated.
+        (await adaClient.PostAsync($"/api/admin/employees/{_acme.EmployeeId}/deactivate", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    [Trait("Category", "TenantIsolation")]
+    public async Task A_taken_email_never_reaches_the_logs()
+    {
+        var other = await _database.AddTenantAsync("Other" + Guid.NewGuid().ToString("N")[..8], Ct);
+        var takenEmail = await _database.EmailOfAsync(other, Ct);
         using var admin = _database.As(_acme, EmployeeRole.CompanyAdmin);
 
-        (await admin.PostAsync($"/api/admin/employees/{_acme.EmployeeId}/deactivate", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await admin.PostAsJsonAsync("/api/admin/employees",
+            new { email = takenEmail, fullName = "Copy", role = "Employee", password = "a long password" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
 
-        (await admin.GetAsync("/api/admin/employees", Ct)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        _logs.Messages.ShouldNotContain(m => m.Contains(takenEmail, StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -221,10 +264,10 @@ public sealed class AdminEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
         (await admin.GetAsync("/api/admin/shifts?page=0&pageSize=101", Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
-    private static async Task<EmployeeView> CreateAsync(HttpClient admin, string name)
+    private static async Task<EmployeeView> CreateAsync(HttpClient admin, string name, EmployeeRole role = EmployeeRole.Employee)
     {
         var response = await admin.PostAsJsonAsync("/api/admin/employees",
-            new { email = $"{name}@{Guid.NewGuid():N}.ch", fullName = $"{name} person", role = "Employee", password = "a long password" }, Ct);
+            new { email = $"{name}@{Guid.NewGuid():N}.ch", fullName = $"{name} person", role = role.ToString(), password = "a long password" }, Ct);
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         return (await response.Content.ReadFromJsonAsync<EmployeeView>(Json, Ct))!;
     }
