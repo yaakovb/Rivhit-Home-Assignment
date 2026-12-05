@@ -15,7 +15,7 @@ public static class AuthEndpoints
 
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/api/auth/login", async (LoginRequest request, AccountService accounts, TokenService tokens, CancellationToken ct) =>
+        app.MapPost("/api/auth/login", async (LoginRequest request, HttpContext http, LoginAttempts attempts, AccountService accounts, TokenService tokens, CancellationToken ct) =>
         {
             var errors = new Dictionary<string, string[]>();
             if (string.IsNullOrWhiteSpace(request.Email))
@@ -31,6 +31,14 @@ public static class AuthEndpoints
             if (errors.Count > 0)
             {
                 return Results.ValidationProblem(errors);
+            }
+
+            // Per email, before the password is checked: guessing one account's password is slow,
+            // and colleagues behind the same office address aren't affected (D-072).
+            using var attempt = attempts.Attempt(request.Email!);
+            if (!attempt.IsAcquired)
+            {
+                return RateLimits.TooManyRequests(http, attempt);
             }
 
             var identity = await accounts.LoginAsync(request.Email!, request.Password!, ct);

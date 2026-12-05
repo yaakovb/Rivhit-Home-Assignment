@@ -819,20 +819,21 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Not doing / limitations:** No audit entry for activation changes (the audit trail covers shifts, D-045); who deactivated or reactivated an employee, and when, isn't recorded. No reason field.
 - **Challenged:** 2026-12-05, `code-review` at the milestone 6 close (Opus): keep with notes: reactivation lets an employee clock out a stale open shift at the provider's time; say so and guard it in the UI (done at the close: the edge case written here and in DATA.md, and a confirmation before clocking out an overdue shift).
 
-## D-072: Rate limiting with the built-in limiter: login per IP address, the clock endpoints per employee
+## D-072: Rate limiting with the built-in limiter: login per email with a per-address ceiling, the clock endpoints per employee
 
-- **Date:** 2026-12-05
+- **Date:** 2026-12-05, login partition changed 2026-12-06
 - **Context:** `security-standards` asks for rate-limited clock endpoints, and D-063 counts on login being limited, since it has no lockout and its timing can reveal which emails have accounts. Nothing was limited through milestone 6.
 - **Options considered:**
   1. ASP.NET Core's built-in rate limiter: login per client IP address, the clock endpoints per employee from the token; `429` as a `ProblemDetails` with `Retry-After`; limits in configuration.
   2. Only login, per IP address.
   3. None in the app; a gateway or reverse proxy does it.
-- **Decision:** Option 1 (the user's choice, as recommended).
-- **Why:** It covers both places the standards and D-063 name, with no package. Partitioning the clock endpoints by the token's employee can't be dodged by changing address, and one employee's limit never blocks another's or another company's.
-- **Consequences:** Two named policies on the route groups (login, clock), fixed windows, limits under `RateLimiting` in configuration so tests can set them low and the other tests high. A refused request writes nothing. The limiter's windows use the server clock, which the time rule allows: it isn't a record time.
-- **Edge cases:** Behind a proxy, every client shares the proxy's address unless forwarded headers are configured, so the login limit would be shared (production chapter). A double click on the clock stays a `409` (D-016), well under the limit. Reads (`current`, history) aren't limited.
+  4. (At the close's review) as option 1, but login per email, with a high per-address ceiling against floods.
+- **Decision:** Option 1, with login changed to option 4 at the milestone 7 close (both the user's choice, as recommended).
+- **Why:** It covers both places the standards and D-063 name, with no package. Partitioning the clock endpoints by the token's employee can't be dodged by changing address, and one employee's limit never blocks another's or another company's. The review showed that login per address alone breaks that promise: a whole office shares one address, every page reload is a new login (D-060), and 10 logins a minute would delay clock-ins, a payroll error. Per email is what slows guessing one account's password.
+- **Consequences:** The clock policy sits on clock-in and clock-out only, the reads aren't limited; the per-address policy sits on the login endpoint; the per-email limit is checked in the login endpoint before the password, since a policy can't read the body. Fixed windows, limits under `RateLimiting` (`LoginPerAddress` 100, `LoginPerEmail` 5, `Clock` 10 per 60 seconds), validated at startup, so tests can set them low and the other tests high. A refused request checks and writes nothing. The windows use the server clock, which the time rule allows: they aren't record times.
+- **Edge cases:** Behind a proxy, every client shares the proxy's address unless forwarded headers are configured, so the per-address ceiling would be shared (production chapter). The email is keyed trimmed and in lower case, like the stored one, so case can't dodge it; an unknown email is limited the same way, so the answer reveals nothing. Someone guessing at one email can delay that one person's logins for a minute. A double click on the clock stays a `409` (D-016), well under the limit.
 - **Not doing / limitations:** The counters live in one instance's memory, so several instances each allow the limit (production chapter: a shared store or the gateway). No account lockout, no limit on the admin endpoints.
-- **Challenged:** Not challenged yet. Proposed in the milestone 7 plan (P1) and approved by the user.
+- **Challenged:** 2026-12-06, change: partition login per email, not per IP only (shared office addresses). Done the same day.
 
 ## D-073: Structured logging with Serilog, enriched with the tenant, the employee and the correlation id
 
@@ -846,7 +847,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** A bootstrap logger logs failures before the host is built; events are written as compact JSON to the console; after authentication a middleware pushes the company id, the employee id and the trace id (the same `traceId` every problem returns) into the `LogContext`. The request summary logs the method, the path without its query string, the status and the elapsed time, never headers. Tests read the events through a captured sink, so they check what production writes.
 - **Edge cases:** A request with no token has no tenant: its events carry only the trace id. An exception's message could hold personal data, so messages we write never include emails, names or tokens, and a test scans the events for them.
 - **Not doing / limitations:** Console only; shipping logs to a store, retention and alerting are production-chapter items.
-- **Challenged:** Not challenged yet. Proposed in the milestone 7 plan (P2) and decided by the user.
+- **Challenged:** 2026-12-06, keep with notes: enrich the 500 error line.
 
 ## D-074: HTTPS redirection and HSTS outside Development and Testing; CORS from a configured allow-list
 
@@ -861,7 +862,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** An `http` request in Production is redirected to `https`, and responses carry `Strict-Transport-Security`. A browser on an origin in the list may call the API with the `Authorization` header; any other origin gets no CORS headers. No credentials mode, since the token is a header, not a cookie.
 - **Edge cases:** Behind a proxy that terminates TLS, the app sees `http` and would redirect forever unless the forwarded headers are configured (production chapter). An empty allow-list means no cross-origin browser calls at all, which is right while the UI goes through the proxy or the same origin.
 - **Not doing / limitations:** No forwarded-headers setup, no certificate handling: both depend on the hosting, a production-chapter question.
-- **Challenged:** Not challenged yet. Proposed in the milestone 7 plan (P3) and approved by the user.
+- **Challenged:** 2026-12-06, keep with notes: TLS proxy, forwarded headers and /health over http in the production chapter.
 
 ## D-075: Durations are whole seconds, truncated, and a month's total is the sum of its rows
 
@@ -876,4 +877,4 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** `API.md` states the truncation and that `totalSeconds` is the sum of the listed closed shifts' `durationSeconds`. The code already does this; nothing changes but the docs.
 - **Edge cases:** A shift shorter than a second shows `0`. A month of many shifts can total a few seconds below the exact sum of its instants.
 - **Not doing / limitations:** No rounding rules for pay (to the minute, to the quarter hour): those belong to a payroll export, not the time clock.
-- **Challenged:** Not challenged yet. Proposed in the milestone 7 plan (P4) and approved by the user.
+- **Challenged:** 2026-12-06, keep.

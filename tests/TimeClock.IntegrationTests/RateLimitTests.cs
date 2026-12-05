@@ -13,8 +13,8 @@ using TimeClock.IntegrationTests.Infrastructure;
 namespace TimeClock.IntegrationTests;
 
 /// <summary>
-/// Rate limits (D-072): login per client IP address, clock-in and clock-out per employee. A refused
-/// request answers 429 as a ProblemDetails with Retry-After, and never reaches the endpoint.
+/// Rate limits (D-072): login per email with a per-address ceiling, clock-in and clock-out per
+/// employee. A refused request answers 429 as a ProblemDetails with Retry-After, and changes nothing.
 /// </summary>
 [Trait("Category", "RateLimit")]
 public sealed class RateLimitTests(SqlServerFixture sqlServer) : IAsyncLifetime
@@ -41,31 +41,49 @@ public sealed class RateLimitTests(SqlServerFixture sqlServer) : IAsyncLifetime
             },
             new Dictionary<string, string>
             {
-                ["RateLimiting:Login:PermitLimit"] = "2",
+                ["RateLimiting:LoginPerAddress:PermitLimit"] = "3",
+                ["RateLimiting:LoginPerEmail:PermitLimit"] = "2",
                 ["RateLimiting:Clock:PermitLimit"] = "2",
             });
         _acme = await _database.AddTenantAsync("Acme" + Guid.NewGuid().ToString("N")[..8], Ct);
         _globex = await _database.AddTenantAsync("Globex" + Guid.NewGuid().ToString("N")[..8], Ct);
         await _database.SetPasswordAsync(_acme, Password, Ct);
+        await _database.SetPasswordAsync(_globex, Password, Ct);
     }
 
     public ValueTask DisposeAsync() => _database.DisposeAsync();
 
     [Fact]
-    public async Task Logins_are_limited_per_client_address()
+    public async Task Logins_are_limited_per_email_whatever_the_address()
     {
-        var email = await _database.EmailOfAsync(_acme, Ct);
+        var acme = await _database.EmailOfAsync(_acme, Ct);
+        var globex = await _database.EmailOfAsync(_globex, Ct);
         using var client = _database.Api.CreateClient();
 
-        (await Login(client, "10.0.0.1", email, "wrong password 123")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await Login(client, "10.0.0.1", email, "wrong password 123")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await Login(client, "10.0.0.1", acme, "wrong password 123")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        (await Login(client, "10.0.0.2", acme, "wrong password 123")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
 
-        // The third attempt from that address is refused, even with the right password.
-        var refused = await Login(client, "10.0.0.1", email, Password);
-        await ShouldBeTooManyRequests(refused);
+        // The third attempt for that email is refused from any address, even with the right
+        // password, and in any letter case.
+        await ShouldBeTooManyRequests(await Login(client, "10.0.0.3", " " + acme.ToUpperInvariant(), Password));
 
-        // Another address still gets in.
-        (await Login(client, "10.0.0.2", email, Password)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        // A colleague behind the same office address still logs in.
+        (await Login(client, "10.0.0.1", globex, Password)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Logins_from_one_address_have_a_ceiling_across_emails()
+    {
+        var acme = await _database.EmailOfAsync(_acme, Ct);
+        using var client = _database.Api.CreateClient();
+
+        for (var i = 0; i < 3; i++)
+        {
+            (await Login(client, "10.0.0.9", $"nobody{i}@example.com", "wrong password 123")).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        }
+
+        await ShouldBeTooManyRequests(await Login(client, "10.0.0.9", acme, Password));
+        (await Login(client, "10.0.0.8", acme, Password)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -94,7 +112,8 @@ public sealed class RateLimitTests(SqlServerFixture sqlServer) : IAsyncLifetime
 
     [Theory]
     [InlineData("RateLimiting:Clock:PermitLimit", "0")]
-    [InlineData("RateLimiting:Login:WindowSeconds", "0")]
+    [InlineData("RateLimiting:LoginPerAddress:WindowSeconds", "0")]
+    [InlineData("RateLimiting:LoginPerEmail:PermitLimit", "0")]
     public async Task A_limit_that_is_not_positive_stops_the_app_at_startup(string key, string value)
     {
         await using var api = new TimeClockApiFactory(

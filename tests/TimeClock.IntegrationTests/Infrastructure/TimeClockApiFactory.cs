@@ -35,7 +35,8 @@ public sealed class TimeClockApiFactory(
         builder.UseSetting("Jwt:SigningKey", SigningKey);
 
         // Limits high enough that no other test is throttled; the RateLimit tests set their own (D-072).
-        builder.UseSetting("RateLimiting:Login:PermitLimit", "100000");
+        builder.UseSetting("RateLimiting:LoginPerAddress:PermitLimit", "100000");
+        builder.UseSetting("RateLimiting:LoginPerEmail:PermitLimit", "100000");
         builder.UseSetting("RateLimiting:Clock:PermitLimit", "100000");
 
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())

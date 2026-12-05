@@ -78,7 +78,7 @@ The email's case doesn't matter. A password has at least 10 characters (D-063), 
 | `200 OK` | `accessToken`, `tokenType` (`Bearer`), `expiresAtUtc` | The email and password match an active employee |
 | `400 Bad Request` | Validation problem | `email` or `password` is missing |
 | `401 Unauthorized` | Problem `Login failed`, detail "The email or password is wrong." | **Every** failure, with the same body: an unknown email, a wrong password, an employee with no password yet, or a deactivated employee (D-063). Timing can still differ for an unknown email (a known limitation) |
-| `429 Too Many Requests` | Problem `Too many requests`, `Retry-After` header | More than the limit of logins from one client IP address in the window (D-072; by default 10 per 60 seconds, `RateLimiting:Login`). Every attempt counts, right or wrong; the check doesn't run. Wait the `Retry-After` seconds |
+| `429 Too Many Requests` | Problem `Too many requests`, `Retry-After` header | More than the limit of logins for one email (by default 5 per 60 seconds, `RateLimiting:LoginPerEmail`, whatever the address and letter case), or from one client IP address (a ceiling of 100 per 60 seconds, `RateLimiting:LoginPerAddress`), D-072. Every attempt counts, right or wrong, and an unknown email is limited the same way; the password isn't checked. Wait the `Retry-After` seconds |
 
 `200`:
 
