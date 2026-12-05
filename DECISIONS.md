@@ -833,7 +833,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** The clock policy sits on clock-in and clock-out only, the reads aren't limited; the per-address policy sits on the login endpoint; the per-email limit is checked in the login endpoint before the password, since a policy can't read the body. Fixed windows, limits under `RateLimiting` (`LoginPerAddress` 100, `LoginPerEmail` 5, `Clock` 10 per 60 seconds), validated at startup, so tests can set them low and the other tests high. The per-address ceiling is a flood guard sized for an office: a site where more than 100 people log in within a minute behind one address needs it raised. A refused request checks and writes nothing. The windows use the server clock, which the time rule allows: they aren't record times.
 - **Edge cases:** Behind a proxy, every client shares the proxy's address unless forwarded headers are configured, so the per-address ceiling would be shared (production chapter). The email is keyed trimmed and in lower case, like the stored one, so case can't dodge it; an unknown email is limited the same way, so the answer reveals nothing. Someone guessing at one email can delay that one person's logins for a minute. A double click on the clock stays a `409` (D-016), well under the limit.
 - **Not doing / limitations:** The counters live in one instance's memory, so several instances each allow the limit (production chapter: a shared store or the gateway). No account lockout, no limit on the admin endpoints.
-- **Challenged:** 2026-12-06, change: partition login per email, not per IP only (shared office addresses). Done the same day.
+- **Challenged:** 2026-12-06, change: partition login per email, not per IP only (shared office addresses). Done the same day. 2026-12-06 re-run, keep with notes: strict limit per (email, address), looser per email; ceiling is a flood guard.
 
 ## D-073: Structured logging with Serilog, enriched with the tenant, the employee and the correlation id
 
@@ -847,7 +847,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** A bootstrap logger logs failures before the host is built; events are written as compact JSON to the console; an enricher adds the company id, the employee id and the trace id (the same `traceId` every problem returns) to every event written during a request, including the exception handler's line for a `500` (changed from a log-context middleware at the close's review, which found that line without the ids). The request summary logs the method, the path without its query string, the status and the elapsed time, never headers. Tests read the events through a captured sink, so they check what production writes.
 - **Edge cases:** A request with no token has no tenant: its events carry only the trace id. An exception's message could hold personal data, so messages we write never include emails, names or tokens, and a test scans the events for them.
 - **Not doing / limitations:** Console only; shipping logs to a store, retention and alerting are production-chapter items.
-- **Challenged:** 2026-12-06, keep with notes: enrich the 500 error line.
+- **Challenged:** 2026-12-06, keep with notes: enrich the 500 error line. 2026-12-06 re-run, keep.
 
 ## D-074: HTTPS redirection and HSTS outside Development and Testing; CORS from a configured allow-list
 
@@ -862,7 +862,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** An `http` request in Production is redirected to `https`, and responses carry `Strict-Transport-Security`. A browser on an origin in the list may call the API with the `Authorization` header; any other origin gets no CORS headers. No credentials mode, since the token is a header, not a cookie.
 - **Edge cases:** Behind a proxy that terminates TLS, the app sees `http` and would redirect forever unless the forwarded headers are configured (production chapter). An empty allow-list means no cross-origin browser calls at all, which is right while the UI goes through the proxy or the same origin.
 - **Not doing / limitations:** No forwarded-headers setup, no certificate handling: both depend on the hosting, a production-chapter question.
-- **Challenged:** 2026-12-06, keep with notes: TLS proxy, forwarded headers and /health over http in the production chapter.
+- **Challenged:** 2026-12-06, keep with notes: TLS proxy, forwarded headers and /health over http in the production chapter. 2026-12-06 re-run, keep with notes: same as before.
 
 ## D-075: Durations are whole seconds, truncated, and a month's total is the sum of its rows
 
@@ -877,4 +877,4 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** `API.md` states the truncation and that `totalSeconds` is the sum of the listed closed shifts' `durationSeconds`. The code already does this; nothing changes but the docs.
 - **Edge cases:** A shift shorter than a second shows `0`. A month of many shifts can total a few seconds below the exact sum of its instants.
 - **Not doing / limitations:** No rounding rules for pay (to the minute, to the quarter hour): those belong to a payroll export, not the time clock.
-- **Challenged:** 2026-12-06, keep.
+- **Challenged:** 2026-12-06, keep. 2026-12-06 re-run, keep.
