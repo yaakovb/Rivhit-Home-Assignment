@@ -2,7 +2,7 @@
 
 - **Milestone:** 5, "Auth" (`documentation/PROJECT.md`: login, roles (CompanyAdmin / Employee), tenant from token)
 - **Branch:** `milestone-5`, from `main` after milestone 4 was merged (`8ff6437`)
-- **Status:** P1–P8 decided (2026-12-04). P9, added because P6 now includes the correction API, waits for your answer. Then step 0
+- **Status:** P1–P9 decided (P1–P8 on 2026-12-04, P9 on 2026-12-05). Next: step 0, recording the decisions, after your go-ahead
 - **Date:** 2026-12-04
 
 ## Goal
@@ -47,7 +47,7 @@ The clock endpoints don't change: they already read the `company_id` and `employ
 
 ## Decisions
 
-P1–P8 decided on 2026-12-04 (multiple-choice questions). P9 was added after your P6 answer and is still a **(proposal)**. Each agreed one is recorded in full format with `/decision-document` in step 0.
+P1–P8 decided on 2026-12-04 (multiple-choice questions). P9 was added after your P6 answer and decided on 2026-12-05. Each agreed one is recorded in full format with `/decision-document` in step 0.
 
 **P1. How users and passwords are stored. Decided: option 1, as recommended.**
 1. **Our own:** a password hash column on `Employee`, hashed with ASP.NET Core's `PasswordHasher<T>` (PBKDF2), and our own login endpoint that issues a JWT. No Identity tables.
@@ -107,7 +107,7 @@ P1–P8 decided on 2026-12-04 (multiple-choice questions). P9 was added after yo
 
 *Recommendation: option 1.* It closes D-050's remaining risk (a host deployed as Development), and tests then use the same path as production. The test helper is a few lines; existing tests change only how they build their client.
 
-**P9. How a correction fits the time rule (proposal; follows from P6 option 4).** The time rule says a clock-in or clock-out time comes only from `ITimeSource`. A correction closes a forgotten clock-out at a time the admin states, which is not a clock reading.
+**P9. How a correction fits the time rule (follows from P6 option 4). Decided: option 1, as recommended.** The time rule says a clock-in or clock-out time comes only from `ITimeSource`. A correction closes a forgotten clock-out at a time the admin states, which is not a clock reading.
 1. **An audited admin statement, not a clock reading:** `POST /api/admin/shifts/{id}/close` with `clockOutUtc` and a required `reason`. The shift is closed with `ClockOutSource = "correction"`, and a `Corrected` audit entry stores the admin, the reason, and the before and after values. The time must be after the clock-in and not in the future (checked against the server clock: a check, not a record time). Only open shifts can be closed this way; a closed shift is never edited. The time rule in `CLAUDE.md` and `backend-standards` gets one sentence naming this exception.
 2. The same, but the admin can also edit a closed shift's times.
 3. No admin-stated time: a correction closes the shift at the provider's current time, flagged as corrected.
@@ -159,8 +159,8 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 
 ## Done criteria
 
-- [x] P1–P8 are decided (2026-12-04).
-- [ ] P9 is decided, and each agreed proposal is in `DECISIONS.md` in full format, approved by you.
+- [x] P1–P9 are decided (2026-12-04 and 2026-12-05).
+- [ ] Each agreed proposal is in `DECISIONS.md` in full format, approved by you.
 - [ ] Every item deferred to milestone 5 is done or re-deferred with a reason.
 - [ ] Login issues a JWT; every endpoint requires one; the tenant comes only from it; the stand-in scheme is gone.
 - [ ] Roles are enforced on the server, and the admin endpoints are tenant-isolated, proven by tests including bite checks.
