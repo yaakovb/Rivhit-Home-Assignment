@@ -107,19 +107,19 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Not doing / limitations:** No notification (email or push); the admin has to look. A per-company threshold is a production-chapter item.
 - **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep; a computed, never-stored flag is right.
 
-## D-015: Correcting a forgotten clock-out is out of scope for now
+## D-015: Forgotten clock-outs are corrected by an admin, built in milestone 5
 
-- **Date:** 2026-12-02 (rewritten in full on 2026-12-04, milestone 4)
-- **Context:** A forgotten clock-out leaves a wrong or open shift. Fixing it needs an admin action with an audit entry, and the admin role only arrives in milestone 5.
+- **Date:** 2026-12-02 (rewritten in full on 2026-12-04, milestone 4; decision changed on 2026-12-04, milestone 5 plan P6)
+- **Context:** A forgotten clock-out leaves a wrong or open shift. Fixing it needs an admin action with an audit entry, and the admin role arrives in milestone 5. Milestone 4 kept it out of scope (option 1 below); at milestone 4's close `code-review` recommended committing to it, because with D-052 some shifts could never be closed.
 - **Options considered:**
-  1. Out of scope for now: the shift stays open and flagged (D-014); revisit when closing the MVP.
+  1. Out of scope: the shift stays open and flagged (D-014); revisit when closing the MVP.
   2. A minimal admin endpoint to close a shift at a given time, with a `Corrected` audit entry, built with roles in milestone 5.
-- **Decision:** Option 1, the user's choice: revisit it when closing the MVP (milestone 8), and if there's time, build a correction API with an admin suite.
-- **Why:** It depends on roles that don't exist yet, and the clock flow itself comes first. The flag makes the problem visible meanwhile.
-- **Consequences:** An employee with a forgotten open shift gets `409` on the next clock-in until that shift is closed by a clock-out, which closes it with the wrong (late) time. The audit trail and the `isOverdue` flag show which shifts are affected.
-- **Edge cases:** A deactivated employee can't clock out (D-052), so their open shift stays open and flagged until a correction exists.
-- **Not doing / limitations:** Known payroll-accuracy limitation until a correction API exists: an overdue shift's length is wrong and must be fixed outside the system.
-- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep with notes, commit to the correction API in milestone 5; with D-052 it leaves shifts that can't be closed. The user kept it as is (known limitation).
+- **Decision:** Option 2, the user's choice in the milestone 5 plan (P6). How the stated time fits the time rule is D-065.
+- **Why:** Payroll is calculated from these shifts, and an open or late-closed shift is a wrong paycheck. The admin role exists in milestone 5, so the endpoint costs little more than the other admin endpoints.
+- **Consequences:** `POST /api/admin/shifts/{id}/close` closes an open shift of the admin's company at a stated time with a required reason, and writes a `Corrected` audit entry. The `isOverdue` flag (D-014) shows the admin which shifts need it.
+- **Edge cases:** A deactivated employee's open shift (D-052) can now be closed by the admin. Until the admin closes it, an employee with a forgotten open shift still gets `409` on the next clock-in, and clocking out closes it with a late time.
+- **Not doing / limitations:** Only open shifts can be corrected; a closed shift's times are never edited (D-065). If time runs short in milestone 5, this endpoint is cut back to milestone 8 and option 1's limitation returns.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep with notes, commit to the correction API in milestone 5; with D-052 it leaves shifts that can't be closed. The user kept it as is then, and chose the correction API in the milestone 5 plan.
 
 ## D-016: One button in the UI, two endpoints, and `409` on a double click
 
@@ -381,10 +381,10 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
   3. Query filters only.
 - **Decision:** Option 3, the user's choice.
 - **Why:** It avoids scope creep in milestone 3 with about two days left for milestones 3–8. Reads, and updates or deletes through a filtered query, are already isolated; a stronger solution can be added in a later version of the product, after the MVP.
-- **Consequences:** `TenantIsolation` tests cover reads and filtered updates and deletes. `IgnoreQueryFilters()` and raw SQL aren't used in `src/`; code review checks that (D-031's approach).
+- **Consequences:** `TenantIsolation` tests cover reads and filtered updates and deletes. `IgnoreQueryFilters()` and raw SQL aren't used in `src/`, with one exception since milestone 5: the login lookup by email (D-058), which runs before the tenant is known. Code review checks that it stays the only one (D-031's approach).
 - **Edge cases:** An insert carrying another company's `CompanyId` isn't blocked by anything but the code that sets it from `ITenantContext`.
 - **Not doing / limitations:** The write layer (option 1 or 2) is deferred to a later version after the MVP, and listed in the production chapter. So are composite foreign keys (`(CompanyId, EmployeeId)` → `Employee`, and the same for `ShiftId`): today the schema accepts a shift for company A that points at company B's employee, or an audit entry pointing at B's shift. That fix needs a migration.
-- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Entry completed: composite foreign keys are deferred too, and they need a schema change.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 3 close: keep. Entry completed: composite foreign keys are deferred too, and they need a schema change. 2026-12-05, milestone 5 plan (P2): one named exception added for the login lookup (D-058).
 
 ## D-044: The app applies migrations at startup in every environment
 
@@ -487,7 +487,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** The `/api/shifts` group requires an authenticated caller (D-033). Tests and local runs send both headers. The endpoints read the employee from the claims, so milestone 5 replaces only the scheme.
 - **Edge cases:** Missing, malformed or non-positive ids get `401`, and so does an employee id that isn't in the named company (the shift service finds no such employee through the tenant filter). Outside Development and Testing the scheme isn't registered: a placeholder scheme authenticates nobody, so every shift request gets `401`, and a test proves the headers are ignored in Production.
 - **Not doing / limitations:** A header that names any employee would be a hole in production; that's why it's never registered there, and milestone 5 removes it.
-- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep; the remaining risk is a host deployed with `ASPNETCORE_ENVIRONMENT=Development`, removed with the scheme in milestone 5.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep; the remaining risk is a host deployed with `ASPNETCORE_ENVIRONMENT=Development`, removed with the scheme in milestone 5. **Replaced** in milestone 5 by D-064: the scheme is removed from every environment.
 
 ## D-051: A provider time that isn't after the last recorded one gets `503`
 
@@ -514,9 +514,9 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Decision:** Option 2, the user's choice, which the user extended to reading too: a deactivated employee always gets `403`.
 - **Why:** A deactivated employee shouldn't act in the system at all; the open shift is the admin's to resolve.
 - **Consequences:** Every `/api/shifts` endpoint (clock-in, clock-out, `current`, the history) returns `403` for a deactivated employee: they are deactivated, so they don't use the system. An open shift stays open and is flagged as overdue after 12 hours (D-014).
-- **Edge cases:** Until a correction API exists (D-015), such a shift can't be closed in the system; the flag makes it visible.
+- **Edge cases:** Such a shift is closed by the admin's correction (D-015, D-065, from milestone 5). Before milestone 5 it couldn't be closed in the system; the flag made it visible.
 - **Not doing / limitations:** No automatic close on deactivation.
-- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep with notes, or allow clock-out; an open shift of a deactivated employee can't be closed in the system. The user kept it as is; it stays a known limitation with D-015.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep with notes, or allow clock-out; an open shift of a deactivated employee can't be closed in the system. The user kept it as is; it stays a known limitation with D-015. 2026-12-05: the limitation is lifted by the correction API (D-015, D-065) in milestone 5.
 
 ## D-053: The shift history is paged
 
@@ -577,5 +577,139 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** The README says so and links the flow and the tests. Milestone 5 decides how the first company and users are created.
 - **Edge cases:** None.
 - **Not doing / limitations:** A reviewer can't call the endpoints with `curl` between milestones 4 and 5.
-- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep; `grade-me` may flag it until milestone 5.
+- **Challenged:** 2026-12-04, code-review (Opus) at the milestone 4 close: keep; `grade-me` may flag it until milestone 5. **Replaced** in milestone 5 by D-061: a Development-only seed and the README's local try.
 
+## D-057: Our own password hash and JWT, without ASP.NET Core Identity
+
+- **Date:** 2026-12-04
+- **Context:** Milestone 5 adds login. `ARCHITECTURE.md` proposed ASP.NET Core Identity with JWT, and plan 00 asked how `Employee` would link to an Identity user.
+- **Options considered:**
+  1. A password hash column on `Employee`, hashed with `PasswordHasher<T>` (PBKDF2), and our own login endpoint issuing a JWT.
+  2. ASP.NET Core Identity's tables, linked to `Employee`, plus our own JWT.
+  3. Identity's built-in API endpoints (`MapIdentityApi`), which issue Identity's own bearer tokens.
+  4. An external identity provider (Entra ID, Auth0).
+- **Decision:** Option 1.
+- **Why:** It uses Identity's password hasher, the security-sensitive part, without its store. Identity's user names are unique across the database and add about seven unused tables. Option 1 is one column and one service, easy to explain and change live. Option 4 needs an outside service and can't run from a clean clone.
+- **Consequences:** `Employee` holds `PasswordHash`. A token service signs JWTs with the `company_id`, `employee_id` and role claims. There's no Identity migration.
+- **Edge cases:** An employee created without a password can't log in until one is set (the admin sets it on creation, D-062).
+- **Not doing / limitations:** No lockout, password reset, security stamps or two-factor login, which Identity would bring. With option 4, they are production-chapter items.
+- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P1) and approved by the user.
+
+## D-058: Email is unique across all companies; login is email and password
+
+- **Date:** 2026-12-04
+- **Context:** Login must find the employee before the tenant is known. `Employees` is filtered by company, `IgnoreQueryFilters()` was banned (D-043), and email was unique per company only (plans 00 and 03).
+- **Options considered:**
+  1. Login names the company with a code, then finds the employee through the normal filtered query.
+  2. Email unique across all companies; login looks the employee up by email through one reviewed exception to the filter rule.
+  3. Look up the email across companies and ask the user to pick one.
+- **Decision:** Option 2, the user's choice (Claude recommended option 1).
+- **Why:** Logging in with only email and password is simpler for employees, and a person working for two customer companies is rare for a time clock.
+- **Consequences:** The unique index moves from `(CompanyId, Email)` to `Email`. The login service has the only `IgnoreQueryFilters()` in `src/`: one lookup by email, named in `backend-standards` and D-043, counted by a search, and checked by `code-review`.
+- **Edge cases:** Creating an employee with an email already used in another company fails (`409`), which tells that admin the email exists somewhere. The migration fails if a database already holds the same email twice; local and CI databases hold none.
+- **Not doing / limitations:** One person can't belong to two companies; a person-to-company membership table would lift it (production chapter). The filter rule now has one exception.
+- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P2) and decided by the user.
+
+## D-059: One JWT valid about 8 hours, no refresh token
+
+- **Date:** 2026-12-04
+- **Context:** The token's lifetime and how it's renewed decide how long a stolen token is useful and how often users log in.
+- **Options considered:**
+  1. One access token, signed with HS256, valid for a setting (default 8 hours); log in again when it expires.
+  2. A 15-minute access token plus a rotated refresh token stored in the database.
+  3. Cookie authentication.
+- **Decision:** Option 1.
+- **Why:** The smallest safe option. Deactivation already takes effect at once, because every shift request checks `IsActive` (D-052). Option 2 is the production answer; option 3 needs CSRF protection.
+- **Consequences:** The signing key comes only from user-secrets or an environment variable, must be at least 32 bytes, and the app refuses to start without it. Expiry is checked against the server clock (allowed: not a record time).
+- **Edge cases:** A role carried in the token stays valid until the token expires. Whether the admin endpoints also re-check the role in the database is open, to decide in step 4. Today no endpoint changes roles (D-062), so a role can't change mid-token.
+- **Not doing / limitations:** No revocation, refresh tokens, key vault or key rotation (production chapter).
+- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P3) and approved by the user.
+
+## D-060: The browser keeps the token in memory only
+
+- **Date:** 2026-12-04
+- **Context:** The UI in milestone 6 must hold the token somewhere; `frontend-standards` left the choice to milestone 5.
+- **Options considered:**
+  1. In memory only.
+  2. `sessionStorage`.
+  3. An HttpOnly cookie (needs cookie authentication).
+- **Decision:** Option 1.
+- **Why:** No script on the page can read it from storage, and it's what the frontend rule already said.
+- **Consequences:** Reloading the page means logging in again. `frontend-standards` states it as a rule.
+- **Edge cases:** Two tabs each need their own login.
+- **Not doing / limitations:** If reloads become annoying in milestone 6, moving to `sessionStorage` is a small change and a new decision.
+- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P4) and approved by the user.
+
+## D-061: A Development-only seed creates the first company and users
+
+- **Date:** 2026-12-04
+- **Context:** The local database starts empty, and D-056 left the API impossible to try by hand until milestone 5 decided how the first company and users are created.
+- **Options considered:**
+  1. A Development-only seed at startup: a demo company (`Europe/Zurich`) with one `CompanyAdmin` and one `Employee`, password from configuration.
+  2. A one-off setup endpoint protected by a setup key.
+  3. A SQL script in the README.
+- **Decision:** Option 1.
+- **Why:** The README's local try becomes two commands, and the seed never runs outside Development. Option 2 is a second auth path to secure; option 3 needs hand-hashed passwords.
+- **Consequences:** On an empty database in Development, the seed creates the demo data. The password comes from `DevSeed:Password` (user-secrets); without it the seed is skipped with a log line. Replaces D-056.
+- **Edge cases:** A database that already has a company isn't seeded again. A test proves Production and Testing create nothing.
+- **Not doing / limitations:** Onboarding a real customer company is a platform-operator task, listed in the production chapter.
+- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P5) and approved by the user.
+
+## D-062: The admin endpoints: shifts, overdue shifts, employees and corrections
+
+- **Date:** 2026-12-04
+- **Context:** `ARCHITECTURE.md` gives `CompanyAdmin` "manages employees, views all shifts", and D-014 promised a list of forgotten clock-outs in milestone 5.
+- **Options considered:**
+  1. The company's shifts (`GET /api/admin/shifts`, paged, optional `employeeId`).
+  2. Forgotten clock-outs (`GET /api/admin/shifts/overdue`).
+  3. Employees: create with an initial password, list, deactivate.
+  4. The forgotten clock-out correction (D-015).
+- **Decision:** All four, the user's choice (Claude recommended 1–3).
+- **Why:** Together they're the admin role as the architecture describes it, and the correction closes the payroll gap D-015 and D-052 left open.
+- **Consequences:** An `/api/admin` group behind the `CompanyAdmin` policy, tenant-isolated by the same query filters. An `Employee` gets `403` on each.
+- **Edge cases:** Creating an email that exists in any company gets `409` (D-058). Whether an admin may deactivate themselves (the last admin would lock the company out) is open, to decide in step 4.
+- **Not doing / limitations:** No role changes, reactivation or editing an employee's name or email. If time runs short, employee management is cut first, then the correction (back to milestone 8).
+- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P6) and decided by the user.
+
+## D-063: Passwords of at least 10 characters, one answer for every failed login
+
+- **Date:** 2026-12-04
+- **Context:** Login needs password rules and a policy for failures.
+- **Options considered:**
+  1. Minimum length 10, no complexity rules; every failed login gets the same `401`; no lockout, login rate-limited in milestone 7.
+  2. The same, plus a lockout after 5 failures.
+- **Decision:** Option 1.
+- **Why:** Length matters more than complexity rules (current NIST guidance). One answer doesn't reveal which emails exist or who is deactivated. A per-account lockout lets anyone lock a known employee out.
+- **Consequences:** A wrong password, an unknown email and a deactivated employee all get the same `401` body.
+- **Edge cases:** An unknown email answers faster than a wrong password unless it also hashes a dummy password; whether to do that is open, to decide in step 2.
+- **Not doing / limitations:** No lockout or rate limit in milestone 5; until milestone 7, password guessing is limited only by the hash's cost.
+- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P7) and approved by the user.
+
+## D-064: The stand-in headers are removed; tests use real tokens
+
+- **Date:** 2026-12-04
+- **Context:** Milestone 4's stand-in scheme (D-050) let headers name the caller in Development and Testing, with the risk of a host deployed as Development.
+- **Options considered:**
+  1. Remove it everywhere; tests mint real tokens with the same token service and a test key.
+  2. Keep it for the Testing environment only.
+- **Decision:** Option 1.
+- **Why:** It closes D-050's remaining risk, and tests run through the same authentication path as production.
+- **Consequences:** `StandInAuthenticationHandler` and `NoLoginYetAuthenticationHandler` are deleted; JWT bearer runs in every environment. The tests' `ApiClient` gets a token instead of sending headers. Replaces D-050.
+- **Edge cases:** The old headers are ignored in every environment, proven by a test.
+- **Not doing / limitations:** None beyond D-059's.
+- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P8) and approved by the user.
+
+## D-065: A correction is an audited admin statement, the one exception to the time rule
+
+- **Date:** 2026-12-05
+- **Context:** The time rule says clock-in and clock-out times come only from `ITimeSource`. The correction (D-015) closes a forgotten clock-out at a time only a person knows.
+- **Options considered:**
+  1. An audited admin statement: the admin gives `clockOutUtc` and a required reason; only open shifts; the time must be after the clock-in and not in the future.
+  2. The same, plus editing a closed shift's times.
+  3. No stated time: close at the provider's current time, flagged as corrected.
+- **Decision:** Option 1.
+- **Why:** Payroll needs the real end of the shift. The audit entry makes it traceable, and the source column tells a corrected time from a provider time. Option 2 is a wider power to misuse; option 3 records a time everyone knows is wrong.
+- **Consequences:** The shift gets `ClockOutSource = "correction"` and a `Corrected` audit entry with the admin, the reason, and the before and after values. `CLAUDE.md` and `backend-standards` name this as the one exception to the time rule.
+- **Edge cases:** "Not in the future" is checked against the server clock, a check and not a record time. Another company's shift gets `404` through the tenant filter.
+- **Not doing / limitations:** A closed shift is never edited, so a clock-out made late by the employee (instead of the admin) stays late. Clock-in times can't be corrected.
+- **Challenged:** Not challenged yet. Proposed in the milestone 5 plan (P9) and approved by the user.

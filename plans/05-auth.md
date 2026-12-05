@@ -2,7 +2,7 @@
 
 - **Milestone:** 5, "Auth" (`documentation/PROJECT.md`: login, roles (CompanyAdmin / Employee), tenant from token)
 - **Branch:** `milestone-5`, from `main` after milestone 4 was merged (`8ff6437`)
-- **Status:** P1–P9 decided (P1–P8 on 2026-12-04, P9 on 2026-12-05). Next: step 0, recording the decisions, after your go-ahead
+- **Status:** P1–P9 decided (P1–P8 on 2026-12-04, P9 on 2026-12-05). Step 0 done (2026-12-05, in a cloud session), waiting for your review of the entries; steps 1–7 next, on your machine
 - **Date:** 2026-12-04
 
 ## Goal
@@ -47,7 +47,7 @@ The clock endpoints don't change: they already read the `company_id` and `employ
 
 ## Decisions
 
-P1–P8 decided on 2026-12-04 (multiple-choice questions). P9 was added after your P6 answer and decided on 2026-12-05. Each agreed one is recorded in full format with `/decision-document` in step 0.
+P1–P8 decided on 2026-12-04 (multiple-choice questions). P9 was added after your P6 answer and decided on 2026-12-05. Each agreed one is recorded in full format with `/decision-document` in step 0. **Recorded (step 0):** P1 is D-057, P2 D-058, P3 D-059, P4 D-060, P5 D-061, P6 D-062 (and D-015 rewritten), P7 D-063, P8 D-064, P9 D-065. Amended: D-043 (the login exception), D-050 and D-056 (replaced), D-052 (limitation lifted). Three edge cases are left open for the step that builds them: re-checking the role in the database (step 4), an admin deactivating themselves (step 4), and a dummy hash for unknown emails (step 2).
 
 **P1. How users and passwords are stored. Decided: option 1, as recommended.**
 1. **Our own:** a password hash column on `Employee`, hashed with ASP.NET Core's `PasswordHasher<T>` (PBKDF2), and our own login endpoint that issues a JWT. No Identity tables.
@@ -138,7 +138,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 
 | # | What is checked | How | Why this method |
 |---|-----------------|-----|-----------------|
-| 0 | Every agreed decision is in full format | **Agent test:** the nine fields, in order, for each entry. **Manual review:** you approve the entries | Decisions are yours |
+| 0 | Every agreed decision is in full format | **Agent test:** the nine fields, in order, for each entry. **Manual review:** you approve the entries | Decisions are yours. **Result (2026-12-05): agent test passed.** A script checked the nine fields, in order, in D-057 to D-065 and in the amended D-015, D-043, D-050, D-052 and D-056. **Your review of the entries: pending** |
 | 1 | The new column and the email rule hold in the database | **Unit tests:** the password length. **Integration tests:** the migration applies to an empty database and to one with milestone 4's data; the same email in a second company now fails with SQL error 2601. **Agent test:** a search finds exactly one `IgnoreQueryFilters()` in `src/`, in the login lookup | Uniqueness only exists in a real database |
 | 2 | Login issues a correct token and reveals nothing | **Unit tests:** the token's claims, issuer, audience and expiry (with a fake `TimeProvider`); a missing or short key stops startup. **Integration tests (`Auth`):** a right login gets a token with the employee's own company; a wrong password, an unknown email and a deactivated employee all get the same `401` body; `GET /api/me` returns the caller | The claims are the tenant boundary, so they must be exact |
 | 3 | Only a valid token gets in, and the stand-in is gone | **Integration tests (`Auth`):** no token, an expired token, a token signed with another key and a tampered `company_id` all get `401`; the old `X-Company-Id` headers are ignored in every environment. **Agent test:** a search finds no `StandIn` or `NoLoginYet` left in `src/`. **Bite check:** disable signature validation, and the tampered-token test fails. All earlier tests pass on tokens; `StandInProductionTests` becomes the "headers ignored everywhere" test | A forged `company_id` is the attack that matters most |
@@ -160,7 +160,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 ## Done criteria
 
 - [x] P1–P9 are decided (2026-12-04 and 2026-12-05).
-- [ ] Each agreed proposal is in `DECISIONS.md` in full format, approved by you.
+- [ ] Each agreed proposal is in `DECISIONS.md` in full format (done), approved by you (pending).
 - [ ] Every item deferred to milestone 5 is done or re-deferred with a reason.
 - [ ] Login issues a JWT; every endpoint requires one; the tenant comes only from it; the stand-in scheme is gone.
 - [ ] Roles are enforced on the server, and the admin endpoints are tenant-isolated, proven by tests including bite checks.
