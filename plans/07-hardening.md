@@ -1,0 +1,140 @@
+# Plan Milestone 07: Hardening
+
+- **Milestone:** 7, "Hardening" (`documentation/PROJECT.md`: edge-case tests, logging, error handling with ProblemDetails)
+- **Branch:** `milestone-7`, from `main` after milestone 6 was merged (`f1a3282`)
+- **Status:** Draft. P1–P4 proposed below, waiting for your decisions; no step starts before you approve the plan
+- **Date:** 2026-12-05
+
+## Goal
+
+Close the gaps between what the standards promise and what the API does, before the MVP is called done. `security-standards` asks for rate-limited clock endpoints, a strict CORS allow-list and HTTPS; `backend-standards` and `ARCHITECTURE.md` promise structured logs with the tenant and a correlation id; every error should be a `ProblemDetails`, including an unexpected one. Then work through the items earlier milestones deferred here, each with a test that can fail.
+
+## Scope
+
+**In scope**
+- An unexpected exception answers `500` as a `ProblemDetails` with a `traceId`, never a stack trace or an empty body, and is logged once.
+- Structured logs with the tenant id and a correlation id on every request's lines, and no personal data or tokens (P2).
+- Rate limiting on login and on the clock endpoints, answering `429` as a `ProblemDetails` with `Retry-After` (P1).
+- HTTPS and CORS as `security-standards` requires (P3).
+- How durations and month totals round (P4).
+- Every item deferred to milestone 7 (see "Items deferred to this milestone").
+
+**Out of scope**
+- The production chapter and the final docs pass: milestone 8.
+- Account lockout, token revocation, equal-time login answers: production chapter (milestone 8).
+- A second time provider: production chapter (D-012).
+- The correction form: milestone 8, if at all (D-068).
+- Performance tests (D-001).
+
+## Items deferred to this milestone
+
+| Item | Source | Where in this plan |
+|------|--------|--------------------|
+| Rate limiting on the clock endpoints (`security-standards`) and on login (P7) | Plans 04, 05 | P1, step 3 |
+| Structured logging promised but not built (Serilog, tenant id, correlation id) | Plan 05 (review finding 7) | P2, step 2 |
+| HTTPS isn't enforced, and CORS isn't set up | Plan 04 (close re-run #2) | P3, step 4 |
+| `durationSeconds` is truncated to whole seconds; the month total adds truncated values | Plan 04 (re-run #4), plan 06 (nit 7) | P4, step 5 |
+| After losing a clock-out race, the `409` body says "not clocked in" even when another device opened a new shift meanwhile | Plan 04 (re-run #3) | Step 5 |
+| A provider time far ahead blocks the employee's next clock-ins with `503` (D-051): optionally log a warning on a large drift | Plan 04 (re-run #1) | Step 5 |
+| Pin GitHub Actions by commit SHA | Plan 01 (review #10) | Step 5 |
+| The month-start loop in `TimeZones.StartOfMonthUtc` doesn't change the result | Plan 06 (second run, nit 1) | Step 5 |
+| The overdue question uses the `isOverdue` read at load | Plan 06 (second run, nit 4) | Step 5 |
+| The month drop-down shows the old month while the new one loads | Plan 06 (nit 8) | Step 5 |
+| The month tests compute the current month apart from the server | Plan 06 (nit 9) | Step 5 |
+| A `401` from the login screen's own `me` call shows "session ended" | Plan 06 (nit 10) | Step 5 |
+| The race tests' `BeforeShiftUpdate.Once` hooks are static | Plan 05 (second review, finding 10) | **Re-deferred** to the production chapter (milestone 8): xUnit runs a class's tests one at a time and nothing enables parallelism inside a class, so the hook is safe; recorded as a known limitation of the test harness |
+| Login timing reveals whether an email has an account (D-063) | Plan 05 | Rate limiting (P1) slows it here; equal-time answers stay in the production chapter (milestone 8) |
+
+## Decisions
+
+To be decided by you (multiple-choice questions). Each is recorded with `/decision-document` in step 0.
+
+**P1. Rate limiting.**
+1. **ASP.NET Core's built-in rate limiter:** login limited per client IP address (for example 10 attempts a minute), the clock endpoints per employee from the token (for example 20 a minute); over the limit, `429` as a `ProblemDetails` with `Retry-After`. Limits in configuration, so tests can set them low.
+2. Only login, per IP address.
+3. None in the app; leave it to a reverse proxy or gateway (production chapter).
+
+*Recommendation: option 1.* `security-standards` names the clock endpoints, and D-063 counts on login being limited. The built-in limiter needs no package, and per-employee partitioning on the clock endpoints can't be dodged by changing IP address. The limiter's windows use the server clock, which the time rule allows (it isn't a record time).
+*What we give up:* one instance's memory holds the counters, so several instances would each allow the limit (production chapter: a shared store or the gateway).
+
+**P2. Structured logging.**
+1. **The built-in `ILogger` with the JSON console formatter,** and a middleware that opens a logging scope with the tenant id, the employee id and the correlation id (the request's trace id, also returned as `traceId` in every problem) for each request. The docs change from "Serilog" to what is built.
+2. Serilog (`Serilog.AspNetCore`), with its request logging and enrichers for the same three values, as the docs say today.
+
+*Recommendation: option 1.* It gives the same structured lines with no new dependency, and the existing `CapturedLogs` test provider can check the scope's values. Serilog is a fine choice too, but its main extras (sinks, request summaries) matter once logs are shipped somewhere, which is a production-chapter question.
+*What we give up:* Serilog's sinks and its one-line request summary.
+
+**P3. HTTPS and CORS.**
+1. **HTTPS redirection and HSTS outside Development and Testing; CORS from a configured allow-list** (`Cors:AllowedOrigins`, empty by default, since the UI goes through the proxy, D-067), never `AllowAnyOrigin`; no credentials, since the token is a header, not a cookie.
+2. CORS as in option 1; HTTPS left to the host or reverse proxy that terminates TLS, documented for the production chapter.
+3. Neither until production.
+
+*Recommendation: option 1.* It meets `security-standards` in the code, and a test can prove both in the Production environment. Behind a TLS-terminating proxy, production also needs the forwarded headers configured; that's noted for the production chapter.
+*What we give up:* nothing for local use: Development keeps plain `http://localhost:5168`.
+
+**P4. How durations and the month total round.**
+1. **Keep `durationSeconds` as whole seconds, truncated, and the month total as the sum of the shown durations,** so an admin can add up the rows and get the total. Document both in `API.md`.
+2. Keep `durationSeconds` truncated, but compute the month total from the exact instants and truncate once: up to a second per shift more, but the rows no longer add up to the total.
+3. Send durations in milliseconds.
+
+*Recommendation: option 1.* Payroll needs a total anyone can check against the rows; the difference is under a second per shift. Option 3 changes the API's contract for no gain in a time clock.
+*What we give up:* a month total can be up to a second per shift below the exact sum.
+
+## Steps
+
+| # | Step | What |
+|---|------|------|
+| 0 | Record the decisions | Full-format entries for P1–P4 with `/decision-document` |
+| 1 | Unexpected errors | `UseExceptionHandler` with `ProblemDetails`: `500`, a `traceId`, no exception details outside Development; logged once |
+| 2 | Logging (P2) | The request scope with tenant, employee and correlation id; JSON console output; no emails, names or tokens in any log line |
+| 3 | Rate limiting (P1) | Login and the clock endpoints, `429` with `Retry-After`, limits in configuration |
+| 4 | HTTPS and CORS (P3) | Redirection and HSTS outside Development and Testing; the CORS allow-list |
+| 5 | Deferred fixes | The `409` race body re-reads the open shift; P4's rounding documented; a warning log on a large provider drift; Actions pinned by SHA; the month-start loop removed; the overdue question re-reads `current`; the month drop-down keeps the picked month; the month tests read the server's current month; the login screen's `me` call doesn't end a session |
+| 6 | Docs | README (rate limits, CORS setting), `API.md` (`429`, `500`, rounding), `ARCHITECTURE.md` (cross-cutting as built), `backend-standards` (logging as built), `TESTING.md`, `CLAUDE.md` |
+| 7 | Close | `/complete-milestone`, including `code-review` on the model you choose, and CI green on the last commit |
+
+## Verification
+
+Performance tests are out of scope (D-001). Every check is run by an agent; you review only your own judgments (the decisions, the agent model, the merge). Tests that guard a rule get a bite check: the code is broken once on purpose, and the test must fail.
+
+| # | What is checked | How | Why this method |
+|---|-----------------|-----|-----------------|
+| 0 | Every agreed decision is in full format | **Agent test:** the nine fields, in order, for each entry. **Manual review:** you approve the entries | Decisions are yours |
+| 1 | An unexpected error is a clean `500` | **Integration test:** an endpoint made to throw (a test-only service replaced to fail) answers `500` `application/problem+json` with a `traceId` and no exception text, in Production; the exception is logged once. **Bite check:** remove the handler, and the test fails | An empty or detailed 500 leaks internals or breaks the UI's error handling |
+| 2 | Logs carry the tenant and correlation id, and no personal data | **Integration tests (`CapturedLogs`):** a clock-in's log lines carry the scope's company id, employee id and the same trace id the response returns; a failed login's lines contain neither the email nor the password; no line contains a token. **Bite check:** drop the scope, and the test fails | Logs are only useful for a payroll dispute if a line can be tied to a tenant and a request |
+| 3 | Limits hold, per partition | **Integration tests (new `RateLimit` category):** with low limits, the next login from one address gets `429` with `Retry-After` and a `ProblemDetails`, while another address still gets in; the next clock request of one employee gets `429` while another employee's succeeds; a `429` writes nothing. **Bite check:** remove the policy from the clock group, and the test fails | A limit that also blocks other tenants or employees would be an outage, not a protection |
+| 4 | HTTPS and CORS as configured | **Integration tests:** in Production, an `http` request is redirected to `https` and an `https` response carries HSTS; Development and Testing aren't redirected; a preflight from an allowed origin gets the CORS headers and one from another origin doesn't. **Bite check:** allow any origin, and the denied-origin test fails | `security-standards` requires both, and they're easy to break silently |
+| 5 | Each deferred fix | **Integration tests:** the lost clock-out race's `409` carries the new open shift; a provider time far from the server clock logs a warning and is still stored as given (the time rule); the month tests read the current month from the response. **Unit tests (Vitest):** the overdue question after `current` says overdue; the drop-down keeps the picked month while loading; a `401` from the login's `me` shows the login error, not "session ended". **Agent test:** each Actions `uses:` is a 40-character SHA with its tag in a comment, and CI is green | Each was a review finding; each test must fail without its fix |
+| 6 | The docs describe what was built | **Agent review** of every changed doc against the code, then `code-review` at the close | The docs are graded |
+| 7 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose, and CI green on the last commit | The standard gate |
+
+## Risks
+
+- **Rate limits that trip the tests or the UI.** The integration tests make many requests per employee. *Mitigation:* limits come from configuration; the test factory sets them high except in the rate-limit tests, which set them low.
+- **HTTPS redirection breaking the tests or the local run.** *Mitigation:* only outside Development and Testing, and a test proves both sides.
+- **Logging personal data by accident** (an email in an exception message, a token in a header dump). *Mitigation:* no request-header logging; a test scans the captured lines for the email, the password and the token.
+- **A provider-drift warning mistaken for a fallback to the server clock.** *Mitigation:* the server clock is only compared, never stored; the test asserts the provider's time is what's recorded, and `code-review` checks it.
+
+## Done criteria
+
+- [ ] P1–P4 are decided and recorded in full format, approved by you.
+- [ ] Every item deferred to milestone 7 is done or re-deferred with a reason.
+- [ ] An unexpected error is a `500` `ProblemDetails` with a `traceId`, in every environment but Development.
+- [ ] Log lines carry the tenant and correlation id, and no personal data or tokens, proven by tests.
+- [ ] Login and the clock endpoints are rate-limited per partition, proven by tests.
+- [ ] HTTPS and CORS behave as P3 decides, proven by tests.
+- [ ] Each verification above has passed, or is recorded as deferred with a reason.
+- [ ] `/complete-milestone` passes, and `milestone-7` is merged into `main` after your approval.
+
+## Deferred to later milestones
+
+| Finding | Moves to | What to do there |
+|---------|----------|------------------|
+| The race tests' static `BeforeShiftUpdate.Once` hooks | Milestone 8, production chapter (known limitation) | Make the hook per test database if parallelism inside a class is ever enabled |
+| Equal-time login answers (D-063) | Milestone 8, production chapter | A dummy hash for unknown emails |
+| Every item deferred to milestone 8 by plans 00 to 06 | As listed there | Unchanged by this plan |
+
+## Claude corrections
+
+| # | What Claude got wrong | How it was caught and fixed |
+|---|----------------------|-----------------------------|
