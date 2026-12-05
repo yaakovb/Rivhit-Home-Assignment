@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using TimeClock.Api.Admin;
 using TimeClock.Api.Auth;
 using TimeClock.Api.Health;
 using TimeClock.Api.Shifts;
@@ -46,7 +47,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(Policies.Add);
 
 var app = builder.Build();
 
@@ -73,5 +74,6 @@ app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapAuthEndpoints();
 app.MapShiftEndpoints();
+app.MapAdminEndpoints();
 
 app.Run();

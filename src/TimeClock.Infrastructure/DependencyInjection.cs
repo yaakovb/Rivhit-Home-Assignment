@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using TimeClock.Application.Admin;
 using TimeClock.Application.Auth;
 using TimeClock.Application.Persistence;
 using TimeClock.Application.Shifts;
@@ -45,6 +46,7 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddScoped<ClockService>();
         services.AddScoped<AccountService>();
+        services.AddScoped<AdminService>();
         services.AddLoginTokens(configuration);
 
         services.AddTimeSource(configuration);

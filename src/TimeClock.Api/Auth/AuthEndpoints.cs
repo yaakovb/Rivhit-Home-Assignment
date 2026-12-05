@@ -47,7 +47,7 @@ public static class AuthEndpoints
         {
             var result = await accounts.GetMeAsync(CallerClaims.EmployeeIdOf(user), ct);
             return result.Outcome == ClockOutcome.Ok ? Results.Ok(result.Account) : Problems.For(result.Outcome);
-        }).RequireAuthorization().WithTags("Auth");
+        }).RequireAuthorization(Policies.Employee).WithTags("Auth");
 
         return app;
     }

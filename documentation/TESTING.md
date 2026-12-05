@@ -8,7 +8,7 @@ How the code is tested, and the test categories the brief's risks require. This 
 - **Integration tests** (`tests/TimeClock.IntegrationTests`): the real API hosted in memory (`WebApplicationFactory`, environment `Testing`) against a **real SQL Server** started by Testcontainers (D-032), with the image pinned to the same cumulative update as `docker-compose.yml`. One container per run; each test class creates its own database, which the app migrates at startup (D-044). The filtered unique index, the check constraint, `rowversion`, transactions and the tenant query filters only exist in a real SQL Server, so an in-memory provider would prove little (D-055).
 - **The time provider is never called** (D-040). Unit tests replay recorded time.now answers through a stub HTTP handler. Integration tests replace `ITimeSource` with `FakeTimeSource`, whose time the test sets and moves, or which fails like an outage.
 - **Callers** send real tokens, issued by the app's own token service with a signing key generated for each test run (D-064); `LoginTests` goes through `POST /api/auth/login` end to end, and `TokenTests` proves that expired, wrongly signed and tampered tokens and milestone 4's old headers are refused.
-- **Tests that must be able to fail were checked to fail.** For the atomic save, the races and the Production check, the code under test was broken on purpose once, and the test failed (recorded in plan 04).
+- **Tests that must be able to fail were checked to fail.** For the atomic save, the races and the Production check (plan 04), and for signature validation and the admin role gate (plan 05), the code under test was broken on purpose once, and the test failed.
 - **Performance tests are out of scope** (D-001).
 
 ## Running
@@ -40,6 +40,7 @@ The brief's risks. Each must have at least one test, marked with `[Trait("Catego
 | `Health` | `/health`: healthy, unhealthy when the database is lost after startup, no start without a database |
 | `Schema` | The database's own invariants: one open shift per employee, clock-out after clock-in, email unique per company, `rowversion`, UTC reads |
 | `Clock` | The clock service's rules against SQL Server: audit entries, deactivated employees (D-052), paging (D-053), atomic shift and audit save |
-| `Endpoints` | The HTTP contract: a caller is required, each refusal is a `ProblemDetails` with its status, the end-to-end flow |
+| `Endpoints` | The HTTP contract: a caller is required, each refusal is a `ProblemDetails` with its status, the end-to-end flow, the admin endpoints |
+| `Auth` | Login and tokens (D-057 to D-059, D-063, D-064): the token's claims and expiry, the same `401` for every failed login, expired, wrongly signed and tampered tokens refused, no start without a key, an `Employee` refused on every admin endpoint |
 
 Some tests carry two categories, such as an endpoint test that is also `TimeSourceFailure`.

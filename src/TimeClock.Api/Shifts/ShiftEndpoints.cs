@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using TimeClock.Api.Auth;
 using TimeClock.Application.Auth;
 using TimeClock.Application.Shifts;
 
@@ -10,12 +11,10 @@ namespace TimeClock.Api.Shifts;
 /// </summary>
 public static class ShiftEndpoints
 {
-    public const int DefaultPageSize = 50;
-
     public static IEndpointRouteBuilder MapShiftEndpoints(this IEndpointRouteBuilder app)
     {
         // Auth sits on the group, so every shift endpoint requires a caller (D-033).
-        var shifts = app.MapGroup("/api/shifts").RequireAuthorization().WithTags("Shifts");
+        var shifts = app.MapGroup("/api/shifts").RequireAuthorization(Policies.Employee).WithTags("Shifts");
 
         shifts.MapPost("/clock-in", async (ClaimsPrincipal user, ClockService service, CancellationToken ct) =>
         {
@@ -31,22 +30,11 @@ public static class ShiftEndpoints
         shifts.MapGet("/current", async (ClaimsPrincipal user, ClockService service, CancellationToken ct) =>
             Respond(await service.GetCurrentAsync(CallerClaims.EmployeeIdOf(user), ct)));
 
-        shifts.MapGet("/", async (ClaimsPrincipal user, ClockService service, CancellationToken ct, int page = 1, int pageSize = DefaultPageSize) =>
+        shifts.MapGet("/", async (ClaimsPrincipal user, ClockService service, CancellationToken ct, int page = 1, int pageSize = Paging.DefaultPageSize) =>
         {
-            var errors = new Dictionary<string, string[]>();
-            if (page is < 1 or > ClockService.MaxPage)
+            if (Paging.Validate(page, pageSize) is { } invalid)
             {
-                errors["page"] = [$"page must be between 1 and {ClockService.MaxPage}."];
-            }
-
-            if (pageSize is < 1 or > ClockService.MaxPageSize)
-            {
-                errors["pageSize"] = [$"pageSize must be between 1 and {ClockService.MaxPageSize}."];
-            }
-
-            if (errors.Count > 0)
-            {
-                return Results.ValidationProblem(errors);
+                return invalid;
             }
 
             var result = await service.GetHistoryAsync(CallerClaims.EmployeeIdOf(user), page, pageSize, ct);
