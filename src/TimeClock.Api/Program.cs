@@ -6,6 +6,7 @@ using TimeClock.Api.Admin;
 using TimeClock.Api.Auth;
 using TimeClock.Api.Health;
 using TimeClock.Api.RateLimiting;
+using TimeClock.Api.Security;
 using TimeClock.Api.Logging;
 using TimeClock.Api.Shifts;
 using TimeClock.Application.Time;
@@ -74,6 +75,9 @@ try
     // Login per IP address, clock-in and clock-out per employee; 429 with Retry-After (D-072).
     builder.Services.AddTimeClockRateLimiting(builder.Configuration);
 
+    // Browsers may call the API only from the origins in Cors:AllowedOrigins, empty by default (D-074).
+    builder.Services.AddTimeClockCors(builder.Configuration);
+
     var app = builder.Build();
 
     // Check the token settings before touching the database: no signing key, no start (D-059).
@@ -109,8 +113,18 @@ try
         app.UseExceptionHandler();
     }
 
+    // HTTPS only, outside Development and Testing (D-074): http is redirected, and HSTS tells the
+    // browser to stay on https. The redirect needs the https port, found from Kestrel's https binding
+    // or set with ASPNETCORE_HTTPS_PORT.
+    if (WebSecurity.EnforcesHttps(app.Environment))
+    {
+        app.UseHsts();
+        app.UseHttpsRedirection();
+    }
+
     // Empty 401 and 403 responses from the auth middleware get a ProblemDetails body too.
     app.UseStatusCodePages();
+    app.UseCors();
     app.UseAuthentication();
     app.UseTenantFromCaller();
     app.UseCallerLogContext();

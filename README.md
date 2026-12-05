@@ -116,6 +116,10 @@ The API writes one JSON object per line to the console (Serilog's compact format
 
 Login is limited per client IP address and clock-in and clock-out per employee, by default 10 requests per 60 seconds each (D-072). Past the limit the API answers `429` with a `Retry-After` header. The limits are in the `RateLimiting` section of `appsettings.json`.
 
+## HTTPS and CORS
+
+Outside Development the API redirects `http` to `https` and sends HSTS (D-074). The redirect needs the https port, which it finds from Kestrel's https binding, or set `ASPNETCORE_HTTPS_PORT`. Browsers may call the API from another origin only if it's listed in `Cors:AllowedOrigins` (for example `Cors__AllowedOrigins__0=https://app.example.com`); the list is empty by default, since the UI goes through the Vite proxy.
+
 ## Housekeeping
 
 Stop the database with `docker compose down`. Add `-v` to delete its data as well.
