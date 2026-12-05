@@ -29,7 +29,7 @@ Milestone 4's stand-in headers (`X-Company-Id`, `X-Employee-Id`) are gone and ig
 | `401` | `Unauthorized` | No valid token |
 | `401` | `Unknown caller` | The token's employee isn't an employee of the token's company |
 | `403` | `Employee deactivated` | The employee is deactivated: every shift and admin endpoint is refused, reads included (D-052) |
-| `403` | `Forbidden` (no body) | An `Employee` calls an `/api/admin` endpoint; only a `CompanyAdmin` may (the `CompanyAdmin` policy, D-062). The role is read from the token (D-059) |
+| `403` | `Forbidden` | An `Employee` calls an `/api/admin` endpoint; only a `CompanyAdmin` may (the `CompanyAdmin` policy, D-062). The role is read from the token (D-059) |
 
 ## The shift object
 
@@ -369,7 +369,7 @@ Closes a forgotten open shift at the time the admin states (D-015, D-065): the o
 |--------|------|------|
 | `200 OK` | The admin shift object, closed, with `clockOutSource: "correction"` | Closed |
 | `400 Bad Request` | Validation problem with `errors` per field | `clockOutUtc` missing or not UTC (no `Z`, or an offset); `reason` missing, blank or too long |
-| `400 Bad Request` | Problem `Invalid clock-out time` | The time isn't after the clock-in, or is in the future (by the server clock) |
+| `400 Bad Request` | Problem `Invalid clock-out time` | The time isn't after the clock-in, or isn't at least a minute before now (by the server clock; the margin keeps the employee's next clock-in from overlapping it, D-051) |
 | `404 Not Found` | Problem `Not found` | No such shift in this company, including another company's shift |
 | `409 Conflict` | Problem `Shift already closed` | The shift is closed, by the employee or an earlier correction. A closed shift is never edited |
 | `401`, `403` | Problem | See above; an `Employee` can't correct, not even their own shift |

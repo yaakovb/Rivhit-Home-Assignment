@@ -100,15 +100,16 @@ public sealed class ShiftCorrectionTests(SqlServerFixture sqlServer) : IAsyncLif
     }
 
     [Theory]
-    [InlineData(0, HttpStatusCode.BadRequest)]      // equal to the clock-in
-    [InlineData(-1, HttpStatusCode.BadRequest)]     // before the clock-in
-    [InlineData(25, HttpStatusCode.BadRequest)]     // in the future (the server clock is clock-in + 24 h)
-    [InlineData(24, HttpStatusCode.OK)]             // exactly now is allowed
-    public async Task The_stated_time_must_be_after_the_clock_in_and_not_in_the_future(int hoursAfterClockIn, HttpStatusCode expected)
+    [InlineData(0, HttpStatusCode.BadRequest)]           // equal to the clock-in
+    [InlineData(-60, HttpStatusCode.BadRequest)]         // before the clock-in
+    [InlineData(25 * 60, HttpStatusCode.BadRequest)]     // in the future (the server clock is clock-in + 24 h)
+    [InlineData(24 * 60, HttpStatusCode.BadRequest)]     // exactly now: inside the one-minute margin
+    [InlineData(24 * 60 - 1, HttpStatusCode.OK)]         // a minute before now is allowed
+    public async Task The_stated_time_must_be_after_the_clock_in_and_a_minute_before_now(int minutesAfterClockIn, HttpStatusCode expected)
     {
         using var admin = _database.As(_acme, EmployeeRole.CompanyAdmin);
 
-        var response = await admin.PostAsJsonAsync($"/api/admin/shifts/{_openShiftId}/close", new { clockOutUtc = _clockIn.AddHours(hoursAfterClockIn), reason = "Forgot" }, Ct);
+        var response = await admin.PostAsJsonAsync($"/api/admin/shifts/{_openShiftId}/close", new { clockOutUtc = _clockIn.AddMinutes(minutesAfterClockIn), reason = "Forgot" }, Ct);
 
         response.StatusCode.ShouldBe(expected);
         if (expected != HttpStatusCode.OK)

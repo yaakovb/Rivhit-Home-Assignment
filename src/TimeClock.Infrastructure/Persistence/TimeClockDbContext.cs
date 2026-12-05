@@ -12,9 +12,10 @@ namespace TimeClock.Infrastructure.Persistence;
 /// <summary>
 /// The application's database. Every tenant-owned table, and <see cref="Companies"/> itself, has a
 /// global query filter on the current tenant (D-042, D-043): a query only sees that company's rows,
-/// and with no tenant set it sees none. <c>IgnoreQueryFilters()</c> is used twice in <c>src/</c>, both before
-/// any tenant is known: the lookup of an employee by email (D-058, in <c>AccountService</c>, for login and the admin's "is this email free") and the
-/// Development seed's check for any company (D-061, <c>DevelopmentSeed.RunAsync</c>).
+/// and with no tenant set it sees none. <c>IgnoreQueryFilters()</c> is used twice in <c>src/</c>: the lookup of
+/// an employee by email across all companies (D-058, in <c>AccountService</c>: login, before any tenant is
+/// known, and the admin's yes-or-no check that a new email is free) and the Development seed's check
+/// for any company (D-061, <c>DevelopmentSeed.RunAsync</c>).
 /// </summary>
 public sealed class TimeClockDbContext(DbContextOptions<TimeClockDbContext> options, ITenantContext tenant)
     : DbContext(options), ITimeClockDbContext

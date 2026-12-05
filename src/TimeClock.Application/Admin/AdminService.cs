@@ -20,6 +20,9 @@ public sealed class AdminService(
     /// <summary>The longest correction reason; the audit JSON has no limit of its own.</summary>
     public const int CorrectionReasonMaxLength = 500;
 
+    /// <summary>How far before the server's now a stated clock-out must be (D-065).</summary>
+    public static readonly TimeSpan CorrectionMargin = TimeSpan.FromMinutes(1);
+
     private readonly TimeSpan _overdueAfter = options.Value.OverdueAfter;
 
     public async Task<AdminResult<AdminShiftPage>> GetShiftsAsync(int callerId, int? employeeId, int page, int pageSize, CancellationToken cancellationToken)
@@ -100,7 +103,8 @@ public sealed class AdminService(
         }
 
         // The address is checked across every company first (D-058), so the usual "taken" case writes
-        // nothing and logs nothing; the answer doesn't say which company has it.
+        // nothing and, in the usual case, logs nothing (a simultaneous create of the same address can
+        // still lose at the unique index, which EF logs); the answer doesn't say which company has it.
         if (await accounts.IsEmailInUseAsync(email, cancellationToken))
         {
             return new(AdminOutcome.EmailInUse);
@@ -195,9 +199,11 @@ public sealed class AdminService(
             return new(AdminOutcome.ShiftAlreadyClosed);
         }
 
-        // "Not in the future" is a check against the server clock, not a record time (D-065).
+        // The upper bound is a check against the server clock, not a record time (D-065). A minute's
+        // margin keeps a correction "to now" behind the provider's time even if the server clock runs
+        // a little ahead, so the employee's next clock-in isn't refused by D-051 as an overlap.
         var now = clock.GetUtcNow().UtcDateTime;
-        if (clockOutUtc <= shift.ClockInUtc || clockOutUtc > now)
+        if (clockOutUtc <= shift.ClockInUtc || clockOutUtc > now - CorrectionMargin)
         {
             return new(AdminOutcome.InvalidClockOut);
         }

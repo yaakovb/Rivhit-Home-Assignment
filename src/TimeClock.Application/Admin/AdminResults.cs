@@ -27,7 +27,7 @@ public enum AdminOutcome
     /// <summary>The shift is already closed; a closed shift is never edited (409, D-065).</summary>
     ShiftAlreadyClosed,
 
-    /// <summary>The stated clock-out time isn't after the clock-in, or is in the future (400, D-065).</summary>
+    /// <summary>The stated clock-out time isn't after the clock-in, or isn't at least a minute before now (400, D-065).</summary>
     InvalidClockOut,
 }
 

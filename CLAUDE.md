@@ -5,7 +5,7 @@
 A multi-tenant time-clock SaaS where employees clock in and out of shifts. Each company manages its own employees, and payroll is calculated from the data we store, so it must be accurate and traceable. The stack is mandatory: **ASP.NET Core, SQL Server and React** (a simple UI; the focus is the backend).
 
 - Brief: [ASSIGNMENT.md](ASSIGNMENT.md). Deadline: **Sunday 2026-12-06 10:00**.
-- Status: milestone 5 (Auth) in progress. The solution, local SQL Server, `/health`, the test harness, CI, `ITimeSource` over time.now, the data model (entities, migrations applied at startup, tenant query filters), the clock API (`ClockService`, `/api/shifts`) and login (`POST /api/auth/login`, JWT bearer in every environment, D-057–D-059, D-064) exist. The admin endpoints (D-062), the forgotten clock-out correction (D-065) and the Development seed (D-061) are done; the docs review and the close are next.
+- Status: milestone 5 (Auth) in progress. The solution, local SQL Server, `/health`, the test harness, CI, `ITimeSource` over time.now, the data model (entities, migrations applied at startup, tenant query filters), the clock API (`ClockService`, `/api/shifts`) and login (`POST /api/auth/login`, JWT bearer in every environment, D-057–D-059, D-064) exist. The admin endpoints (D-062), the forgotten clock-out correction (D-065) and the Development seed (D-061) are done, and the docs reviewed; the close (`/complete-milestone`) is running.
 
 ## Commands
 
@@ -29,7 +29,7 @@ Run from the repo root. Needs the .NET 10 SDK (`global.json`) and Docker running
 
 - Every clock-in and clock-out time comes **only** from the external time API, through `ITimeSource`, for the company's time zone (`Company.TimeZone`; the first customer uses `Europe/Zurich`).
 - **Never** use the server clock (`DateTime.UtcNow`, `TimeProvider`, a SQL clock function such as `SYSUTCDATETIME()`), a SQL default, a client-sent time or the browser's clock for a clock-in or clock-out time. There is no fallback to the server clock. If the time provider fails (every configured provider, D-012), the action is rejected.
-- **The one exception (D-065):** a company admin's correction of a forgotten clock-out (`POST /api/admin/shifts/{id}/close`) records the `clockOutUtc` the admin states, with a required reason. Only an open shift, only after its clock-in and not in the future (checked against the server clock); the source is `correction`, and a `Corrected` audit entry keeps the admin, the reason, and the before and after values. Nothing else may take a record time from a person.
+- **The one exception (D-065):** a company admin's correction of a forgotten clock-out (`POST /api/admin/shifts/{id}/close`) records the `clockOutUtc` the admin states, with a required reason. Only an open shift, only after its clock-in and at least a minute before now (server clock); the source is `correction`, and a `Corrected` audit entry keeps the admin, the reason, and the before and after values. Nothing else may take a record time from a person.
 - **Everything else may and should use the server clock:** logs, health, token expiry, rate limiting, `Company.CreatedAtUtc`, `ShiftAuditEntry.AtUtc` (D-045). Inject `TimeProvider` so tests can fake it.
 - Enforced by code review only (D-031): `code-review` at every milestone close and `complete-mvp` before submission check that record times come only from `ITimeSource`. No analyzer or other tooling.
 - Store and send every instant in **UTC**. Convert to the company's time zone only when presenting.

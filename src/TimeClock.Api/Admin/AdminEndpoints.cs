@@ -112,7 +112,7 @@ public static class AdminEndpoints
             AdminOutcome.EmailInUse => (StatusCodes.Status409Conflict, "Email in use", "This email is already used by an employee."),
             AdminOutcome.LastActiveAdmin => (StatusCodes.Status409Conflict, "Last active admin", "The company's last active admin can't be deactivated; create another admin first."),
             AdminOutcome.ShiftAlreadyClosed => (StatusCodes.Status409Conflict, "Shift already closed", "Only an open shift can be closed; a closed shift is never edited."),
-            AdminOutcome.InvalidClockOut => (StatusCodes.Status400BadRequest, "Invalid clock-out time", "The clock-out time must be after the clock-in and not in the future."),
+            AdminOutcome.InvalidClockOut => (StatusCodes.Status400BadRequest, "Invalid clock-out time", "The clock-out time must be after the clock-in and at least a minute before now."),
             _ => throw new InvalidOperationException($"No problem mapping for {outcome}."),
         };
 

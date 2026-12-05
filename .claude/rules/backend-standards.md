@@ -11,7 +11,7 @@ Conventions for all ASP.NET Core and SQL Server code. If a task would break one 
 
 - Clock-in and clock-out times come **only** from the external time providers, through `ITimeSource`, for the company's time zone (`Company.TimeZone`).
 - **Never** use the server clock (`DateTime.Now`/`UtcNow`, `DateTimeOffset.Now`/`UtcNow`, `TimeProvider`, a SQL clock function or default), or a time sent by the client, for a clock-in or clock-out time. Code review checks this (D-031). There is no fallback to the server clock. If every configured provider fails, reject the action with `503`.
-- **The one exception (D-065):** the admin's correction of a forgotten clock-out records the time the admin states, with a required reason, `ClockOutSource = "correction"` and a `Corrected` audit entry. Only an open shift, after its clock-in and not in the future. No other code may take a record time from a person or the server clock.
+- **The one exception (D-065):** the admin's correction of a forgotten clock-out records the time the admin states, with a required reason, `ClockOutSource = "correction"` and a `Corrected` audit entry. Only an open shift, after its clock-in and at least a minute before now (server clock). No other code may take a record time from a person or the server clock.
 - Everything that isn't a record time (logs, health, token expiry, rate limiting, `Company.CreatedAtUtc`, `ShiftAuditEntry.AtUtc`, D-045) uses the server clock through an injected `TimeProvider`, so tests can fake it.
 - Store and send every instant in **UTC** (`datetime2` columns named `...Utc`). Convert to the company's time zone only when presenting. Never hard-code a zone.
 - Compute durations from UTC instants, never from local wall-clock times, so DST changes can't distort them.
@@ -34,7 +34,7 @@ Conventions for all ASP.NET Core and SQL Server code. If a task would break one 
 ## Data
 
 - Every schema change goes through an EF Core migration. Never edit the database by hand. The app applies migrations at startup (D-044).
-- Never use `IgnoreQueryFilters()` or raw SQL on tenant-owned tables in `src/`: the global query filters are the tenant isolation (D-043), and code review checks this. **There are exactly two exceptions,** both before any tenant is known: the lookup of an employee by email (D-058, in `AccountService`: login, and the admin's check that an email is free), and the Development seed's check whether any company exists (D-061, `DevelopmentSeed.RunAsync`, Development only, reads no row). No other use is allowed; a search must find exactly these two.
+- Never use `IgnoreQueryFilters()` or raw SQL on tenant-owned tables in `src/`: the global query filters are the tenant isolation (D-043), and code review checks this. **There are exactly two exceptions:** the lookup of an employee by email across all companies (D-058, in `AccountService`: login, before any tenant is known, and the admin's check that a new email is free, which learns only yes or no), and the Development seed's check whether any company exists (D-061, `DevelopmentSeed.RunAsync`, Development only, reads no row). No other use is allowed; a search must find exactly these two.
 - Primary keys are `int` identity (D-049). Every `DateTime` is read back as UTC by a converter (D-017).
 - Enforce invariants in the database, not only in code. For example, the filtered unique index allows only one open shift per employee (see `documentation/DATA.md`).
 

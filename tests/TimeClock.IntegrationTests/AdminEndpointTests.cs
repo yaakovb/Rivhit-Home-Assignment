@@ -65,6 +65,8 @@ public sealed class AdminEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
         var response = await client.SendAsync(request, Ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        response.IsProblem().ShouldBeTrue(); // the policy's empty 403 gets a ProblemDetails body (UseStatusCodePages)
+        (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("title").GetString().ShouldBe("Forbidden");
     }
 
     [Theory]
@@ -244,7 +246,6 @@ public sealed class AdminEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
     }
 
     [Fact]
-    [Trait("Category", "TenantIsolation")]
     public async Task A_taken_email_never_reaches_the_logs()
     {
         var other = await _database.AddTenantAsync("Other" + Guid.NewGuid().ToString("N")[..8], Ct);

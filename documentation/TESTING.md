@@ -39,7 +39,7 @@ The brief's risks. Each must have at least one test, marked with `[Trait("Catego
 | Category | What it covers |
 |----------|----------------|
 | `Health` | `/health`: healthy, unhealthy when the database is lost after startup, no start without a database |
-| `Schema` | The database's own invariants: one open shift per employee, clock-out after clock-in, email unique per company, `rowversion`, UTC reads |
+| `Schema` | The database's own invariants: one open shift per employee, clock-out after clock-in, email unique across all companies (D-058), `rowversion`, UTC reads |
 | `Clock` | The clock service's rules against SQL Server: audit entries, deactivated employees (D-052), paging (D-053), atomic shift and audit save |
 | `Endpoints` | The HTTP contract: a caller is required, each refusal is a `ProblemDetails` with its status, the end-to-end flow, the admin endpoints |
 | `Auth` | Login and tokens (D-057 to D-059, D-063, D-064): the token's claims and expiry, the same `401` for every failed login, expired, wrongly signed and tampered tokens refused, no start without a key, an `Employee` refused on every admin endpoint |

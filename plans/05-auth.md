@@ -164,7 +164,7 @@ The first `/complete-milestone` (2026-12-05, `code-review` on Opus) failed with 
 
 | # | Finding | Fix | Verified by |
 |---|---------|-----|-------------|
-| 1 | The README's "Try it" `sed` held a control byte instead of ``, and the `-w` format a line break, so the token was garbage (correction 7) | Fixed the bytes, put the line continuations back; a search of every tracked text file finds no other control byte | **Agent test (2026-12-05): passed.** A clean clone run in Development with environment variables against a throwaway `TimeClock_TryIt` database (dropped afterwards; your `TimeClock` database untouched): the seed ran, and the README's step 2 and 3 blocks, extracted from the file by a script with only the placeholder password filled in, answered `201`, `200`, `409`, `200`, `200`, `200` ×3 and `403`, as their comments say |
+| 1 | The README's "Try it" `sed` held a control byte instead of `\1`, and the `-w` format a line break, so the token was garbage (correction 7) | Fixed the bytes, put the line continuations back. The first search for other control bytes ran before this row was written, and this row itself then held the same byte (correction 8); a byte scan of every tracked file now finds none | **Agent test (2026-12-05): passed.** A clean clone run in Development with environment variables against a throwaway `TimeClock_TryIt` database (dropped afterwards; your `TimeClock` database untouched): the seed ran, and the README's step 2 and 3 blocks, extracted from the file by a script with only the placeholder password filled in, answered `201`, `200`, `409`, `200`, `200`, `200` ×3 and `403`, as their comments say |
 | 2 | D-013, D-031, `DATA.md` and `PROJECT.md` still said corrections were out of scope | D-013 and D-031 name the D-065 exception; `DATA.md`'s edge cases and `PROJECT.md`'s answered questions and status line updated | Agent review; a search finds no "correction out of scope" left |
 | 3, 4 | A taken email reached the logs (EF logs the failed insert with the address), and any failed insert was called "email in use" | The create checks the address first through `AccountService.IsEmailInUseAsync`, which shares login's one lookup by email (no new `IgnoreQueryFilters()`); a failed insert is "email in use" only if a re-check finds the address taken, otherwise it's rethrown | Integration test: a taken email never reaches the logs (all levels captured). **Bite check:** without the pre-check, it failed |
 | 5 | The correction's race with a clock-out had no test | Two `Concurrency` tests stage each side winning (an interceptor runs the other side just before the save) | Both pass. **Bite check:** without the correction's concurrency catch, the first failed |
@@ -172,6 +172,21 @@ The first `/complete-milestone` (2026-12-05, `code-review` on Opus) failed with 
 | 7 | Serilog promised, not built | Deferred to milestone 7 (table below) | — |
 | 9 | The email check accepted `a b@c` and checked the length before trimming | Trimmed first; exactly one `@` with text on both sides and no whitespace | Integration tests: three new invalid cases |
 | D-062 | The last admin could lock the company out | **Changed by you:** the company's last active admin can't be deactivated (`409 Last active admin`); self-deactivation stays allowed while another admin is active | Integration tests: the last admin refused and still active, self-deactivation with another admin. **Bite check:** without the check, the test failed |
+
+The second `/complete-milestone` run (2026-12-05, Opus) found 1 important finding, 5 minor and 4 nits. You chose to fix the important one and the wording findings, and two D-065 changes:
+
+| # | Finding | Fix | Verified by |
+|---|---------|-----|-------------|
+| 1 | This plan held the same 0x01 byte twice and a line break that split the corrections table; the earlier byte search ran before these rows were written (correction 8) | Rewritten without escapes; row 7 on one line | A byte scan (`tr -d` of printable bytes) of every tracked file finds none |
+| 2 | A correction "to now" could make the employee's next clock-in fail D-051 when the server clock runs ahead of the provider | **Changed by you (D-065):** the stated time must be at least a minute before the server's now | Integration tests: exactly now is now `400`, a minute before is `200`. **Bite check:** without the margin, the "exactly now" case failed |
+| 3 | "A taken address never becomes a logged error" overclaimed: two simultaneous creates of the same new address can still log one | D-062 and the code comment say "normally", and name the race as a known limitation | Agent review |
+| 4 | `TESTING.md`'s `Schema` row said "email unique per company" | Now "across all companies (D-058)" | Agent review |
+| 5 | `API.md` said the admin `403` has no body | The row now says `Forbidden` only; the role tests assert a ProblemDetails body titled `Forbidden` | Integration tests (the five role `403` cases) |
+| 6, 7 | The filter-exception wording said both run "before any tenant is known", and D-058 still said "one exception" | `backend-standards`, the `DbContext` comment, D-043 and D-058 describe the email lookup's two uses (login, and the admin's yes-or-no check) and the seed's | Agent review; a search still finds exactly two calls |
+| 8 | `CLAUDE.md`'s status was a step behind | Updated | Agent review |
+| 9 | The taken-email log test was tagged `TenantIsolation` | The tag removed; it's an `Endpoints` test | — |
+| D-065 | Any open shift can be closed, not only an overdue one | **Stated in D-065 by you;** no code change | — |
+| 10 | The race tests' hook is a static field, safe only while a class's tests run one at a time | Deferred (table below) | — |
 
 ## Done criteria
 
@@ -181,8 +196,8 @@ The first `/complete-milestone` (2026-12-05, `code-review` on Opus) failed with 
 - [x] Login issues a JWT; every endpoint requires one; the tenant comes only from it; the stand-in scheme is gone.
 - [x] Roles are enforced on the server, and the admin endpoints are tenant-isolated, proven by tests including bite checks.
 - [x] The API can be tried locally from the README (checked on a clean clone, step 5).
-- [ ] All five required categories, and `Auth`, pass locally and in CI.
-- [ ] Each verification above has passed, or is recorded as deferred with a reason.
+- [x] All five required categories, and `Auth`, pass locally and in CI.
+- [x] Each verification above has passed, or is recorded as deferred with a reason.
 - [ ] `/complete-milestone` passes, and `milestone-5` is merged into `main` after your approval.
 
 ## Deferred to later milestones
@@ -198,6 +213,9 @@ The first `/complete-milestone` (2026-12-05, `code-review` on Opus) failed with 
 | Structured logging is promised but not built: `ARCHITECTURE.md` and `backend-standards` name Serilog, the tenant id and a correlation id, and no project references Serilog (review finding 7, predates milestone 5) | Milestone 7, Hardening | Add Serilog with the tenant and correlation ids, or change the docs to what is built |
 | An admin can correct their own open shift; a stated clock-out has no upper bound after the clock-in; the UI must resolve the DST-ambiguous local hour to UTC (review notes on D-065) | Milestone 6 (the UI hour) and milestone 8, production chapter (the rest) | The UI sends UTC and asks on the fall-back hour; the rest are known limitations |
 | Login timing reveals whether an email has an account (review note on D-063, kept by you) | Milestone 7 rate limiting, milestone 8 production chapter | As the row above for D-063 |
+| The admin's create tells any company's admin whether an email has an account anywhere (D-058, review note) | Milestone 8, production chapter | A known limitation of email unique everywhere; say it plainly in the interview |
+| The race tests' `BeforeShiftUpdate.Once` hooks are static, safe only while a test class runs its tests one at a time (second review, finding 10) | Milestone 7, Hardening | Make the hook per test database (an instance on the interceptor) if parallelism inside a class is ever enabled |
+| The last-admin check takes no lock; a serializable transaction would close the race (second review, D-062 note, not chosen now) | Milestone 8, production chapter | As the row above for two admins |
 | Every item deferred to milestones 6–8 by plans 00 to 04 | As listed there | Unchanged by this plan |
 
 ## Claude corrections
@@ -210,5 +228,5 @@ The first `/complete-milestone` (2026-12-05, `code-review` on Opus) failed with 
 | 4 | Step 4b: the first correction tests moved the server clock a day past the real time, so the tokens they issued weren't valid yet for the bearer handler (which checks the real clock), and then clocked in the seeded employee before their seeded shift, which D-051 refuses; every test failed in setup | The failures showed `401`, then a null state. The tests now keep the server clock at the real time, put the forgotten clock-in a day earlier, and use a new employee with no earlier shift |
 | 5 | Step 5: the first seed learned "already seeded" only from the duplicate email, so every later Development start logged EF's duplicate-key error with a stack trace, which a reviewer following the README would read as a crash | Seen in the clean-clone agent test's second start. The seed then first checked whether the demo admin could log in, so a normal restart was quiet. You later chose a second `IgnoreQueryFilters()` exception instead, an empty-database check, which is quiet too and follows D-061 as written |
 | 6 | Pushed steps 2 to 5 without checking CI, which was red from step 2 on: Microsoft had removed the pinned image `2022-CU28-ubuntu-22.04` (tag and digest) from its registry, so CI couldn't pull it, while local runs used the cached copy. A fresh clone's `docker compose up` would have failed the same way | Caught when checking CI in step 6. You chose `2022-CU27-GDR2-ubuntu-22.04`, the newest 2022 build still published (what `2022-latest` now points to), for `docker-compose.yml` and the test fixture together; the full suite passed on it (225/225). CI is now checked after every push |
-| 7 | Step 5: the README's "try it" was written through a Python string in which `` became the control byte 0x01 and `
-` a line break, so the committed `sed` commands broke the token. The clean-clone test typed the commands by hand instead of taking them from the file, so it didn't catch it, and the step's result wrongly said they were "copied as written" | Found by `code-review` at the close (finding 1). The bytes were fixed, every tracked text file was searched for control bytes, and the test was re-run with the commands extracted from the committed README |
+| 7 | Step 5: the README's "try it" was written through a Python string in which `\1` became the control byte 0x01 and `\n` a real line break, so the committed `sed` commands broke the token. The clean-clone test typed the commands by hand instead of taking them from the file, so it didn't catch it, and the step's result wrongly said they were "copied as written" | Found by `code-review` at the close (finding 1). The bytes were fixed, every tracked text file was searched for control bytes, and the test was re-run with the commands extracted from the committed README |
+| 8 | Fixing correction 7, the plan rows that describe it were again written through a Python string, so they held the same 0x01 byte and a line break that split the corrections table. The control-byte search had run before those rows were written, so the plan's "no other control byte" was false | Found by the second `code-review` run at the close (finding 1). The plan text was fixed by a script that names bytes by number instead of escapes, and a byte scan of every tracked file (`tr -d` of printable bytes) after the write finds none. Text with backslashes now goes through the editor, not a Python string |

@@ -2,7 +2,7 @@ namespace TimeClock.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// The server clock (<see cref="TimeProvider"/>), set by the test; it starts at the real time.
-/// It drives what isn't a record time: the overdue flag, audit times, the correction's "not in the future".
+/// It drives what isn't a record time: the overdue flag, audit times, the correction's upper bound.
 /// </summary>
 public sealed class ServerClock : TimeProvider
 {
