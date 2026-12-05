@@ -89,7 +89,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Why:** Option 2 breaks the brief's hard constraint, and a flagged record is still a server-clock record in payroll. Option 3 stamps a later time than the employee pressed, which is wrong for payroll and invisible to them.
 - **Consequences:** With one provider (D-012), a time.now outage stops clocking. The UI tells the user to try again. `/health` shows `Degraded` while it lasts (D-039).
 - **Edge cases:** A slow provider is cut off by the time budget (D-037) and counts as unavailable. A failure in the middle of a clock-out leaves the shift open, which the forgotten-clock-out flag (D-014) surfaces if it isn't retried.
-- **Not doing / limitations:** No offline mode and no manual time entry; admin corrections are out of scope (D-015).
+- **Not doing / limitations:** No offline mode and no manual time entry by employees. Since milestone 5 a company admin can close a forgotten open shift at a stated time, the one audited exception (D-015, D-065); a provider outage is never a reason to use it.
 - **Challenged:** 2026-12-04, code-review (Opus) at the milestone 2 close: keep.
 
 ## D-014: An open shift is flagged as a forgotten clock-out after 12 hours
@@ -205,7 +205,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Decision:** Option 1, the user's choice.
 - **Why:** The original enforcement was decided under a false premise (that the server clock is banned everywhere). The type guarantee of the first revision was chosen because it looked easy and quick; the re-review showed it wasn't (it needs `TimeReading` moved to Domain and more plumbing), so it no longer pays for itself before the deadline. With the rule narrowed to one value written in one place, the review that already runs at every milestone close, plus the final `complete-mvp` check, is enough.
 - **Consequences:** No analyzer, `BannedSymbols.txt`, CI search or `InternalsVisibleTo`; `TimeReading` stays a public record in Application. Code outside the record path uses the server clock normally (`TimeProvider` injected, so tests can fake it). The milestone 4 clock tests check the behaviour as usual (`TimeSourceFailure`: a failing provider gives `503`).
-- **Edge cases:** Audit and `CreatedAt` columns may use the server clock or a SQL default; they're never used for payroll. A record's time is never edited from a client-supplied value (corrections are out of scope, D-015).
+- **Edge cases:** Audit and `CreatedAt` columns may use the server clock or a SQL default; they're never used for payroll. A record's time is never taken from a client-supplied value, with one exception since milestone 5: a company admin's correction of a forgotten clock-out (D-065), bounded (open shifts only, after the clock-in, not in the future) and traced (`ClockOutSource = "correction"`, a `Corrected` audit entry with the reason).
 - **Not doing / limitations:** Nothing mechanical stops code from giving a record the server's time; a review that misses it would let it through. That's the accepted trade-off.
 - **Challenged:** 2026-12-03, code-review (Opus) at the milestone 1 close: keep with notes on the first version. 2026-12-04, code-review (Opus) at the milestone 2 close and its re-run: the type guarantee of the first revision didn't hold inside Application (re-run finding #1); the user then chose review only. 2026-12-04, code-review (Opus) run 4: consistent with the code.
 

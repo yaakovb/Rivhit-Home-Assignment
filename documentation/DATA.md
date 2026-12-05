@@ -95,6 +95,6 @@ The `Schema` and `TenantIsolation` integration tests prove the unique indexes, t
 - Clock in while a shift is already open, or clock out with no open shift.
 - Two concurrent clock-in requests (double click, two devices).
 - Shift crossing midnight or a DST change (last Sunday of March / October).
-- Forgotten clock-out (a shift open longer than 12 hours). It's flagged for the company admin (`CompanyAdmin`) with `isOverdue` (D-014). Fixing it through an API is out of scope for now (D-015).
+- Forgotten clock-out (a shift open longer than 12 hours). It's flagged for the company admin (`CompanyAdmin`) with `isOverdue` (D-014), listed by `GET /api/admin/shifts/overdue`, and closed by the admin at a stated time with a reason (D-065).
 - External time API down, slow, or returning an unexpected value. One retry, then the action is rejected (D-012, D-037).
-- Employee deactivated while a shift is open. They get `403` on every shift endpoint, so the shift stays open and is flagged as overdue (D-052).
+- Employee deactivated while a shift is open. They get `403` on every shift endpoint, so the shift stays open and is flagged as overdue (D-052) until the admin closes it with a correction (D-065).

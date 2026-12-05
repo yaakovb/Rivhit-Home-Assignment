@@ -65,7 +65,8 @@ The log says `Development seed created the Demo company with an admin and an emp
 ```bash
 API=http://localhost:5168
 PASSWORD='<the seed password>'
-TOKEN=$(curl -s -X POST $API/api/auth/login -H "Content-Type: application/json"   -d "{\"email\":\"employee@demo.example\",\"password\":\"$PASSWORD\"}" | sed -E 's/.*"accessToken":"([^"]+)".*//')
+TOKEN=$(curl -s -X POST $API/api/auth/login -H "Content-Type: application/json" \
+  -d "{\"email\":\"employee@demo.example\",\"password\":\"$PASSWORD\"}" | sed -E 's/.*"accessToken":"([^"]+)".*/\1/')
 
 curl -s -X POST $API/api/shifts/clock-in  -H "Authorization: Bearer $TOKEN"   # 201, the time from time.now
 curl -s         $API/api/shifts/current   -H "Authorization: Bearer $TOKEN"   # isClockedIn: true
@@ -77,13 +78,13 @@ curl -s        "$API/api/shifts?page=1&pageSize=10" -H "Authorization: Bearer $T
 **3. Look as the admin.**
 
 ```bash
-ADMIN=$(curl -s -X POST $API/api/auth/login -H "Content-Type: application/json"   -d "{\"email\":\"admin@demo.example\",\"password\":\"$PASSWORD\"}" | sed -E 's/.*"accessToken":"([^"]+)".*//')
+ADMIN=$(curl -s -X POST $API/api/auth/login -H "Content-Type: application/json" \
+  -d "{\"email\":\"admin@demo.example\",\"password\":\"$PASSWORD\"}" | sed -E 's/.*"accessToken":"([^"]+)".*/\1/')
 
 curl -s $API/api/admin/shifts          -H "Authorization: Bearer $ADMIN"   # every employee's shifts
 curl -s $API/api/admin/shifts/overdue  -H "Authorization: Bearer $ADMIN"   # open for more than 12 hours
 curl -s $API/api/admin/employees       -H "Authorization: Bearer $ADMIN"
-curl -s $API/api/admin/employees       -H "Authorization: Bearer $TOKEN" -o /dev/null -w "%{http_code}
-"   # 403: the employee isn't an admin
+curl -s $API/api/admin/employees       -H "Authorization: Bearer $TOKEN" -o /dev/null -w "%{http_code}\n"   # 403: the employee isn't an admin
 ```
 
 A token lasts 8 hours; log in again after that. The integration tests exercise every endpoint over HTTP against a real SQL Server; see [`TESTING.md`](documentation/TESTING.md).
