@@ -2,7 +2,7 @@
 
 - **Milestone:** 7, "Hardening" (`documentation/PROJECT.md`: edge-case tests, logging, error handling with ProblemDetails)
 - **Branch:** `milestone-7`, from `main` after milestone 6 was merged (`f1a3282`)
-- **Status:** P1–P4 decided by you (2026-12-05): P1, P3 and P4 as recommended; P2 Serilog, after you asked for the options in depth. Waiting for your approval of the plan; no step starts before it
+- **Status:** P1–P4 decided by you (2026-12-05): P1, P3 and P4 as recommended; P2 Serilog, after you asked for the options in depth. Plan approved by you (2026-12-05), with Opus for the close's review. Step 0 done: D-072 to D-075 written
 - **Date:** 2026-12-05
 
 ## Goal
@@ -47,7 +47,7 @@ Close the gaps between what the standards promise and what the API does, before 
 
 ## Decisions
 
-Decided by you on 2026-12-05 (multiple-choice questions). Each is recorded with `/decision-document` in step 0.
+Decided by you on 2026-12-05 (multiple-choice questions). Each is recorded with `/decision-document` in step 0: P1 is D-072, P2 D-073, P3 D-074, P4 D-075.
 
 **P1. Rate limiting. Decided: option 1, as recommended.**
 1. **ASP.NET Core's built-in rate limiter:** login limited per client IP address (for example 10 attempts a minute), the clock endpoints per employee from the token (for example 20 a minute); over the limit, `429` as a `ProblemDetails` with `Retry-After`. Limits in configuration, so tests can set them low.
@@ -99,7 +99,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 
 | # | What is checked | How | Why this method |
 |---|-----------------|-----|-----------------|
-| 0 | Every agreed decision is in full format | **Agent test:** the nine fields, in order, for each entry. **Manual review:** you approve the entries | Decisions are yours |
+| 0 | Every agreed decision is in full format | **Agent test:** the nine fields, in order, for each entry. **Manual review:** you approve the entries | Decisions are yours. **Result (2026-12-05): agent test passed.** A script checked the nine fields, in order, in D-072 to D-075; each id appears once, and a byte scan finds no control characters. P2's in-depth comparison and your choice of Serilog against Claude's recommendation are recorded in D-073. **Your review of the entries: pending.** |
 | 1 | An unexpected error is a clean `500` | **Integration test:** an endpoint made to throw (a test-only service replaced to fail) answers `500` `application/problem+json` with a `traceId` and no exception text, in Production; the exception is logged once. **Bite check:** remove the handler, and the test fails | An empty or detailed 500 leaks internals or breaks the UI's error handling |
 | 2 | Logs carry the tenant and correlation id, and no personal data | **Integration tests (a Serilog sink captured in the test factory, so the tests read what production writes):** a clock-in's events carry the company id, employee id and the same trace id the response returns, and its request-summary event has the status; a failed login's events contain neither the email nor the password; no event contains a token. The existing `CapturedLogs` tests keep working (Serilog also writes to the `ILogger` providers, or they move to the sink). **Bite check:** drop the enrichment, and the test fails | Logs are only useful for a payroll dispute if a line can be tied to a tenant and a request |
 | 3 | Limits hold, per partition | **Integration tests (new `RateLimit` category):** with low limits, the next login from one address gets `429` with `Retry-After` and a `ProblemDetails`, while another address still gets in; the next clock request of one employee gets `429` while another employee's succeeds; a `429` writes nothing. **Bite check:** remove the policy from the clock group, and the test fails | A limit that also blocks other tenants or employees would be an outage, not a protection |

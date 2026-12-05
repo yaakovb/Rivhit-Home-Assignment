@@ -818,3 +818,62 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Edge cases:** Reactivating an active employee is a no-op `200`; another company's employee is `404` and stays deactivated; a deactivated admin can't reactivate themselves (every admin call is refused, D-052), so another active admin must do it, and the last active admin can't be deactivated in the first place (D-062). An open shift left from before the deactivation is still open and flagged when overdue, and the employee can now clock it out themselves, which records it as ending at the provider's current time, possibly days later, with no way to correct it afterwards (D-065). The admin should close it with a correction before reactivating; the UI warns, and asks before clocking out any overdue shift. A token issued before the deactivation works again after a reactivation, until it expires (8 hours, D-059), since only the active flag is checked on each request (D-052); revoking tokens is a production-chapter item.
 - **Not doing / limitations:** No audit entry for activation changes (the audit trail covers shifts, D-045); who deactivated or reactivated an employee, and when, isn't recorded. No reason field.
 - **Challenged:** 2026-12-05, `code-review` at the milestone 6 close (Opus): keep with notes: reactivation lets an employee clock out a stale open shift at the provider's time; say so and guard it in the UI (done at the close: the edge case written here and in DATA.md, and a confirmation before clocking out an overdue shift).
+
+## D-072: Rate limiting with the built-in limiter: login per IP address, the clock endpoints per employee
+
+- **Date:** 2026-12-05
+- **Context:** `security-standards` asks for rate-limited clock endpoints, and D-063 counts on login being limited, since it has no lockout and its timing can reveal which emails have accounts. Nothing was limited through milestone 6.
+- **Options considered:**
+  1. ASP.NET Core's built-in rate limiter: login per client IP address, the clock endpoints per employee from the token; `429` as a `ProblemDetails` with `Retry-After`; limits in configuration.
+  2. Only login, per IP address.
+  3. None in the app; a gateway or reverse proxy does it.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** It covers both places the standards and D-063 name, with no package. Partitioning the clock endpoints by the token's employee can't be dodged by changing address, and one employee's limit never blocks another's or another company's.
+- **Consequences:** Two named policies on the route groups (login, clock), fixed windows, limits under `RateLimiting` in configuration so tests can set them low and the other tests high. A refused request writes nothing. The limiter's windows use the server clock, which the time rule allows: it isn't a record time.
+- **Edge cases:** Behind a proxy, every client shares the proxy's address unless forwarded headers are configured, so the login limit would be shared (production chapter). A double click on the clock stays a `409` (D-016), well under the limit. Reads (`current`, history) aren't limited.
+- **Not doing / limitations:** The counters live in one instance's memory, so several instances each allow the limit (production chapter: a shared store or the gateway). No account lockout, no limit on the admin endpoints.
+- **Challenged:** Not challenged yet. Proposed in the milestone 7 plan (P1) and approved by the user.
+
+## D-073: Structured logging with Serilog, enriched with the tenant, the employee and the correlation id
+
+- **Date:** 2026-12-05
+- **Context:** `backend-standards` and `ARCHITECTURE.md` promise structured logs with the tenant id and a correlation id; through milestone 6 the API logged plain text through the default `ILogger` console. A payroll dispute or a support call needs a log line tied to a company and a request.
+- **Options considered:**
+  1. The built-in `ILogger` with the JSON console formatter and a per-request logging scope.
+  2. Serilog (`Serilog.AspNetCore`) with `LogContext` enrichment and its request logging.
+- **Decision:** Option 2, Serilog (the user's choice after an in-depth comparison; Claude recommended option 1).
+- **Why:** Flat properties on every event, one summary line per request with its status and timing, sinks added by configuration when logs are shipped, and the docs already said Serilog. Option 1 needed no package and less test setup, but gave nested scopes and no request summary.
+- **Consequences:** A bootstrap logger logs failures before the host is built; events are written as compact JSON to the console; after authentication a middleware pushes the company id, the employee id and the trace id (the same `traceId` every problem returns) into the `LogContext`. The request summary logs the method, the path without its query string, the status and the elapsed time, never headers. Tests read the events through a captured sink, so they check what production writes.
+- **Edge cases:** A request with no token has no tenant: its events carry only the trace id. An exception's message could hold personal data, so messages we write never include emails, names or tokens, and a test scans the events for them.
+- **Not doing / limitations:** Console only; shipping logs to a store, retention and alerting are production-chapter items.
+- **Challenged:** Not challenged yet. Proposed in the milestone 7 plan (P2) and decided by the user.
+
+## D-074: HTTPS redirection and HSTS outside Development and Testing; CORS from a configured allow-list
+
+- **Date:** 2026-12-05
+- **Context:** `security-standards` requires HTTPS and a strict CORS allow-list, never `AllowAnyOrigin` with credentials. Neither was set up; in development the UI reaches the API through the Vite proxy, so it needs no CORS (D-067).
+- **Options considered:**
+  1. Redirection and HSTS outside Development and Testing; CORS from `Cors:AllowedOrigins`, empty by default.
+  2. CORS in the app; HTTPS left to the TLS-terminating host, documented.
+  3. Neither until production.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** It meets the standard in code, and tests prove both. Development keeps plain `http://localhost:5168`, and Testing runs on the test server's `http`.
+- **Consequences:** An `http` request in Production is redirected to `https`, and responses carry `Strict-Transport-Security`. A browser on an origin in the list may call the API with the `Authorization` header; any other origin gets no CORS headers. No credentials mode, since the token is a header, not a cookie.
+- **Edge cases:** Behind a proxy that terminates TLS, the app sees `http` and would redirect forever unless the forwarded headers are configured (production chapter). An empty allow-list means no cross-origin browser calls at all, which is right while the UI goes through the proxy or the same origin.
+- **Not doing / limitations:** No forwarded-headers setup, no certificate handling: both depend on the hosting, a production-chapter question.
+- **Challenged:** Not challenged yet. Proposed in the milestone 7 plan (P3) and approved by the user.
+
+## D-075: Durations are whole seconds, truncated, and a month's total is the sum of its rows
+
+- **Date:** 2026-12-05
+- **Context:** `durationSeconds` is the clock-out minus the clock-in, truncated to whole seconds, while the instants carry fractions of a second; the month total (D-069) adds those truncated values. Two review findings asked for a choice.
+- **Options considered:**
+  1. Keep the per-shift truncation, and the total as the sum of the shown durations; document both.
+  2. Truncate per shift, but compute the total from the exact instants and truncate once.
+  3. Send durations in milliseconds.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** An admin checking a payroll total adds up the rows; the total must match that sum. The loss is under a second per shift. Option 3 changes the contract for no gain in a time clock.
+- **Consequences:** `API.md` states the truncation and that `totalSeconds` is the sum of the listed closed shifts' `durationSeconds`. The code already does this; nothing changes but the docs.
+- **Edge cases:** A shift shorter than a second shows `0`. A month of many shifts can total a few seconds below the exact sum of its instants.
+- **Not doing / limitations:** No rounding rules for pay (to the minute, to the quarter hour): those belong to a payroll export, not the time clock.
+- **Challenged:** Not challenged yet. Proposed in the milestone 7 plan (P4) and approved by the user.
