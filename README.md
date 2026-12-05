@@ -78,7 +78,7 @@ The log says `Development seed created the Demo company with an admin and an emp
 - Log in as `employee@demo.example`. One button reads "Clock in" or "Clock out"; the time comes from time.now, never from the browser. Below it are your shifts, in the company's time zone.
 - Log out and log in as `admin@demo.example`. An admin clocks like anyone else, and also sees the forgotten clock-outs (open for more than 12 hours), the employees (add one with an initial password, deactivate or reactivate one), and, by clicking a name, that employee's shifts and total time for a month picked from a drop-down.
 
-Closing a forgotten clock-out has no screen yet; it's done through the API, `POST /api/admin/shifts/{id}/close` ([`API.md`](documentation/API.md)).
+Closing a forgotten clock-out has no screen (D-079); it's done through the API, as in step 5 below.
 
 **3. Clock in and out as the employee, with curl.** In another terminal (bash; the `sed` picks the token out of the JSON):
 
@@ -106,6 +106,19 @@ curl -s $API/api/admin/shifts/overdue  -H "Authorization: Bearer $ADMIN"   # ope
 curl -s $API/api/admin/employees       -H "Authorization: Bearer $ADMIN"
 curl -s $API/api/admin/employees/2/shifts -H "Authorization: Bearer $ADMIN"   # Ben's month: shifts, total, months to choose from
 curl -s $API/api/admin/employees       -H "Authorization: Bearer $TOKEN" -o /dev/null -w "%{http_code}\n"   # 403: the employee isn't an admin
+```
+
+**5. Correct a forgotten clock-out as the admin.** The one record time a person states instead of the time provider (D-065): only for an open shift, after its clock-in and at least a minute before now, with a reason. Here the employee clocks in and "forgets"; two minutes later the admin closes the shift at a time they state, in UTC:
+
+```bash
+SHIFT=$(curl -s -X POST $API/api/shifts/clock-in -H "Authorization: Bearer $TOKEN" | sed -E 's/.*"id":([0-9]+).*/\1/')
+sleep 120
+AT=$(date -u -d '75 seconds ago' +%Y-%m-%dT%H:%M:%SZ)   # macOS: date -u -v-75S +%Y-%m-%dT%H:%M:%SZ
+
+curl -s -X POST $API/api/admin/shifts/$SHIFT/close -H "Authorization: Bearer $ADMIN" -H "Content-Type: application/json" \
+  -d "{\"clockOutUtc\":\"$AT\",\"reason\":\"Forgot to clock out, confirmed by phone\"}"   # 200, clockOutSource: correction
+curl -s -X POST $API/api/admin/shifts/$SHIFT/close -H "Authorization: Bearer $ADMIN" -H "Content-Type: application/json" \
+  -d "{\"clockOutUtc\":\"$AT\",\"reason\":\"Again\"}" -o /dev/null -w "%{http_code}\n"   # 409: a closed shift is never edited
 ```
 
 A token lasts 8 hours; log in again after that. The integration tests exercise every endpoint over HTTP against a real SQL Server; see [`TESTING.md`](documentation/TESTING.md).
