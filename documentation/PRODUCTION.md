@@ -29,7 +29,7 @@ Each item names the decision or plan where it was found. The decisions are in [D
 |---------|-------------------------------------|--------|
 | Migrations run by the deployment, not the app | Today the app migrates at startup, so its database login needs schema rights: a compromised app could drop tables. Production should run an idempotent script under a separate login, as a reviewed deployment step | D-044, plan 03 |
 | Backups, restore drills and retention | Swiss law keeps working-time records for 5 years (ArGV 1). Nothing in the MVP sets up backups or prunes old data. Pruning must keep the audit's raw provider answers with their shifts | D-048 |
-| Exporting and deleting an employee's personal data | Customers must answer data-subject requests under Swiss and EU data-protection law. No decision covers it yet | Not covered by a decision |
+| Exporting and deleting an employee's personal data; a hosting region | Personal data falls under the Swiss revised FADP (nDSG). Customers must answer data-subject requests, and many will ask where their data is hosted. No decision covers either yet | [DATA.md](DATA.md) |
 | Changing a company's time zone | The zone is fixed when the company is created. A change needs a rule for how past shifts are shown | D-046 |
 | A time zone per site or per employee | A company with sites in several zones can't use one company zone | D-011, D-018 |
 | Date filters and keyset paging on shift histories | Offset paging slows down as histories grow over years | D-053 |

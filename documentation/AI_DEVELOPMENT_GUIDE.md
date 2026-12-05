@@ -48,7 +48,7 @@ How the rules, skills and agents fit together. **Rules** apply at every step. **
 
 ### Before submission
 6. **MVP gate:** Run `complete-mvp`. Every check passes or is recorded as a known limitation.
-7. **Outside view:** Run `grade-me`. Fix its red flags, then run the gate again, or go back to a milestone if one needs more work. Repeat until no red flags are left.
+7. **Outside view:** Run `grade-me`. Fix its red flags, then run the gate again, or go back to a milestone if one needs more work. Repeat until no red flags are left: that is the loop's end (D-080). Findings below a red flag go into the production chapter or the known limitations, fixes go on a short `submission` branch merged after the user's approval, and each run's result is recorded in the last milestone's plan.
 8. **Share:** Only now give the reviewer access to the repo and submit.
 
 `grade-me` can also run mid-project, for a quick check on how the work looks from the outside.

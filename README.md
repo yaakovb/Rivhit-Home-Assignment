@@ -2,9 +2,20 @@
 
 A multi-tenant time-clock SaaS: employees clock in and out of shifts, and each company manages its own employees. Every clock time comes from an external time API for the company's time zone, never from the server or browser clock. Built with ASP.NET Core (.NET 10), SQL Server and React.
 
-What's still missing for paying customers, and what of it exists: [production chapter](documentation/PRODUCTION.md).
+**What's built:** the clock API (clock in, clock out, the current state, the history) with times from time.now and a failover-ready time source; tenant isolation; login with JWT and two roles; the company admin's endpoints (every shift, forgotten clock-outs and their audited correction, employees, an employee's month); a simple React UI; rate limits, structured logs, HTTPS and CORS. Milestones 0 to 7 are closed; milestone 8 (docs and submission) is in progress.
 
-**Status:** milestone 6 (Frontend). The solution, the local database, `/health`, the test harness, CI, the external time source (`ITimeSource` over time.now), the data model (companies, employees, shifts, the shift audit trail, with tenant isolation), the clock API (clock in, clock out, the current state, the history), login with JWT, the company admin's endpoints, a Development seed and a simple React UI (the clock button and history for everyone; for an admin, forgotten clock-outs, the employees and each employee's month) are in place ([plans](plans/), [project plan](documentation/PROJECT.md)).
+## Deliverables
+
+| The brief asks for | Where |
+|--------------------|-------|
+| The code: ASP.NET Core API, SQL Server schema and migrations, React UI | [src/](src/), [web/](web/), [migrations](src/TimeClock.Infrastructure/Persistence/Migrations/); architecture in [ARCHITECTURE.md](documentation/ARCHITECTURE.md), endpoints in [API.md](documentation/API.md), schema in [DATA.md](documentation/DATA.md) |
+| Tests, including the time and DST edge cases | [tests/](tests/), [web/src](web/src/); strategy and required categories in [TESTING.md](documentation/TESTING.md) |
+| How to run it locally, including the database | This README, from [Prerequisites](#prerequisites) |
+| Decisions, alternatives, edge cases, what we chose not to do, known limitations | [DECISIONS.md](DECISIONS.md) |
+| A production chapter: what's missing for paying customers, and what exists | [PRODUCTION.md](documentation/PRODUCTION.md) |
+| `CLAUDE.md`, the `.claude/` folder and the work plans | [CLAUDE.md](CLAUDE.md), [.claude/](.claude/), [plans/](plans/), explained in the [AI development guide](documentation/AI_DEVELOPMENT_GUIDE.md) |
+| Where Claude Code helped, and where it had to be corrected | [CLAUDE_CODE_NOTES.md](documentation/CLAUDE_CODE_NOTES.md), drawn from each plan's "Claude corrections" table |
+| A meaningful commit history | `git log`: one logical change per commit, one branch per milestone (D-008) |
 
 ## Prerequisites
 

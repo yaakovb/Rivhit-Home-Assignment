@@ -1,6 +1,6 @@
 # Project Documentation
 
-Status: **in progress**, milestones 0–6 closed and milestone 7 (Hardening) at its close. This is the working plan and is updated as the project evolves.
+Status: **in progress**, milestones 0–7 closed and milestone 8 (Docs & submission) in progress: the production chapter ([PRODUCTION.md](PRODUCTION.md)) and the notes on Claude Code ([CLAUDE_CODE_NOTES.md](CLAUDE_CODE_NOTES.md)) are written; the final gates and sharing the repo remain. This is the working plan and is updated as the project evolves.
 
 ## Goal
 
@@ -8,16 +8,16 @@ Ship a production-minded, multi-tenant time-clock SaaS (ASP.NET Core + SQL Serve
 
 ## Deliverables checklist
 
-- [ ] Backend API (ASP.NET Core)
-- [ ] SQL Server schema + migrations + seed data
-- [ ] Simple React UI (login, a single clock in/out button driven by the current shift, my shifts, admin employee list)
-- [ ] Automated tests (unit + integration, incl. time/DST edge cases)
-- [ ] `README.md` — local run instructions incl. DB setup
-- [ ] `DECISIONS.md` — decisions, alternatives, edge cases, non-goals, limitations
-- [ ] Production chapter — what's missing for paying customers vs. what exists
-- [ ] `CLAUDE.md`, `.claude/` folder, work plans (`plans/`)
-- [ ] Notes on where Claude Code helped and where it needed correcting
-- [ ] Full, meaningful commit history
+- [x] Backend API (ASP.NET Core)
+- [x] SQL Server schema + migrations + seed data
+- [x] Simple React UI (login, a single clock in/out button driven by the current shift, my shifts, admin employee list)
+- [x] Automated tests (unit + integration, incl. time/DST edge cases)
+- [x] `README.md` — local run instructions incl. DB setup
+- [x] `DECISIONS.md` — decisions, alternatives, edge cases, non-goals, limitations
+- [x] Production chapter — what's missing for paying customers vs. what exists
+- [x] `CLAUDE.md`, `.claude/` folder, work plans (`plans/`)
+- [x] Notes on where Claude Code helped and where it needed correcting
+- [x] Full, meaningful commit history
 - [ ] Repo access granted to `tamirh@rivhit.com`
 
 ## Milestones
@@ -32,7 +32,7 @@ Ship a production-minded, multi-tenant time-clock SaaS (ASP.NET Core + SQL Serve
 | 5 | Auth | Login, roles (CompanyAdmin / Employee), tenant from token |
 | 6 | Frontend | Minimal React UI over the API |
 | 7 | Hardening | Error handling (a `500` `ProblemDetails`), structured logging (Serilog), rate limits, HTTPS and CORS, and the fixes deferred by earlier milestones |
-| 8 | Docs & submission | README, DECISIONS.md (process decisions rewritten in the full format; product decisions are rewritten in the milestones that build them, D-026), production chapter, final review |
+| 8 | Docs & submission | README, DECISIONS.md (process decisions rewritten in the full format; product decisions are rewritten in the milestones that build them, D-026), the production chapter, the notes on Claude Code, the final gates (D-080) |
 
 Deadline: **Sunday 2026-12-06 10:00**.
 
