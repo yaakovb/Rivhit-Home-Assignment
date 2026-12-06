@@ -46,7 +46,7 @@ A **decision** is a real choice between alternatives that shapes the product or 
   3. Everything in `.claude/rules/`, unscoped.
 - **Decision:** Option 1.
 - **Why:** `CLAUDE.md` is read in every session, so the rules that always apply belong there; a scoped rule loads only when Claude touches matching files.
-- **Consequences:** `plan-standard` and `git-standard` are sections of `CLAUDE.md`; `backend-standards`, `security-standards` and `frontend-standards` (added in milestone 6, D-036) are scoped files.
+- **Consequences:** `plan-standard` and `git-standard` are sections of `CLAUDE.md`; `backend-standards`, `security-standards` and `frontend-standards` (added in milestone 1, D-036) are scoped files.
 - **Edge cases:** A change that touches both kinds of file loads both rules; they don't contradict each other, and `code-review` checks against both.
 - **Not doing / limitations:** A scoped rule loads only when a matching file is read or edited; a question about the code without opening a file doesn't load it.
 - **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
@@ -325,8 +325,8 @@ A **decision** is a real choice between alternatives that shapes the product or 
   4. A per-agent allowlist hook.
 - **Decision:** Option 1.
 - **Why:** Bash can't be narrowed to certain commands in an agent's tool list; without it the agents can't run tests or git. Deny rules would also block the main session, and a hook is an extra script to maintain.
-- **Consequences:** Each agent's file says "report only; change nothing", and every run's report is checked against the working tree.
-- **Edge cases:** An agent that wrote anyway would show up in `git status` after its run; none has.
+- **Consequences:** Each agent's file says "report only; change nothing".
+- **Edge cases:** An agent that wrote anyway would show up as uncommitted changes in `git status`; no skill checks for that after a run.
 - **Not doing / limitations:** A known limitation: read-only isn't enforced.
 - **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
 
@@ -369,7 +369,7 @@ A **decision** is a real choice between alternatives that shapes the product or 
 - **Decision:** Option 1.
 - **Why:** The cost is the user's to decide, and the scope of a review varies.
 - **Consequences:** Every run's model is asked for and passed to the agent. Every run in this project used Opus, by the user's choice; milestone 8's runs were chosen up front.
-- **Edge cases:** A re-run of a close asks again, unless the user already chose for the milestone.
+- **Edge cases:** For milestones 7 and 8 the user chose the model for every run of the milestone in advance, which answered the question before each run.
 - **Not doing / limitations:** None.
 - **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
 
@@ -382,7 +382,7 @@ A **decision** is a real choice between alternatives that shapes the product or 
   2. Keep milestone 0's plan: challenge and rewrite every decision before any code.
 - **Decision:** Option 1.
 - **Why:** The product is what is graded first; decisions are better judged against the code that implements them.
-- **Consequences:** `/devil-advocate` stays available on request; it was used once more, on D-017's UTC rules. New decisions from milestone 1 on were written in full at once; the 18 process decisions were rewritten in milestone 8 (D-077).
+- **Consequences:** `/devil-advocate` stays available on request; after this decision it was used once more, on D-060's token storage, at the user's request. New decisions from milestone 1 on were written in full at once; the 18 process decisions were rewritten in milestone 8 (D-077).
 - **Edge cases:** A decision whose milestone changed it at the close (D-072) is rewritten then, with the Challenged line saying why.
 - **Not doing / limitations:** Decisions get no separate adversarial review before they are built; the close's review is the challenge.
 - **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
@@ -918,7 +918,7 @@ A **decision** is a real choice between alternatives that shapes the product or 
 - **Why:** Together they're the admin role as the architecture describes it, and the correction closes the payroll gap D-015 and D-052 left open.
 - **Consequences:** An `/api/admin` group behind the `CompanyAdmin` policy, tenant-isolated by the same query filters. An `Employee` gets `403` on each.
 - **Edge cases:** Creating an email that exists in any company gets `409` (D-058); it's checked before the insert through the login's email lookup, so a taken address normally never becomes a logged database error (two simultaneous creates of the same new address can still log one, a known limitation). An admin may deactivate themselves (the user's choice, 2026-12-05), but the company's last active admin can't be deactivated, by anyone (`409`; the user's choice at the milestone 5 close, 2026-12-05, after the review found the lock-out).
-- **Not doing / limitations:** No role changes, reactivation or editing an employee's name or email. Two admins deactivating each other at the same moment can both pass the last-admin check (no lock), leaving none; restoring an admin is a platform-operator task (production chapter). If time runs short, employee management is cut first, then the correction (back to milestone 8).
+- **Not doing / limitations:** No role changes, reactivation (added in milestone 6, D-071) or editing an employee's name or email. Two admins deactivating each other at the same moment can both pass the last-admin check (no lock), leaving none; restoring an admin is a platform-operator task (production chapter). If time runs short, employee management is cut first, then the correction (back to milestone 8).
 - **Challenged:** 2026-12-05, `code-review` at the milestone 5 close (Opus, three runs): keep with notes: the last-admin rule added at the close; the unlocked race is deferred. Proposed in the milestone 5 plan (P6) and decided by the user.
 
 ## D-063: Passwords of at least 10 characters, one answer for every failed login
@@ -1007,7 +1007,7 @@ A **decision** is a real choice between alternatives that shapes the product or 
 - **Why:** A list of every shift in the company answers no question an admin asks; one employee's month does, because it's what payroll needs. The correction form is the one screen that would turn a typed local time into an instant, the DST trap the brief warns about, and the browser has no built-in zone-to-UTC conversion.
 - **Consequences:** `GET /api/admin/shifts` stays in the API without a screen. The overdue screen says that a forgotten clock-out is closed through the API, as the README shows.
 - **Edge cases:** An `Employee` never sees the admin screens, but hiding them isn't the check: the server's `CompanyAdmin` policy is (D-062).
-- **Not doing / limitations:** An admin can't close a forgotten clock-out without `curl`. The form, with the doubled October hour and the missing March hour, is deferred to milestone 8.
+- **Not doing / limitations:** An admin can't close a forgotten clock-out without `curl`. The form, with the doubled October hour and the missing March hour, is deferred to milestone 8. Milestone 8 decided against the form (D-079).
 - **Challenged:** 2026-12-05, `code-review` at the milestone 6 close (Opus): keep with notes: state the decision as what was built (overdue list, employees, the month window), since option 1's company-shifts screen was dropped.
 
 ## D-069: An employee's month: shifts and total time, computed on the server in the company's zone
@@ -1128,7 +1128,7 @@ A **decision** is a real choice between alternatives that shapes the product or 
 - **Consequences:** Two parts: what's missing, each with why it matters for paying customers, and what exists, each with the file or decision to look at. Every item the plans deferred to it is cross-checked in milestone 8, step 2.
 - **Edge cases:** An item that is half built (for example a failover-ready time source with one provider) appears in both parts, saying which half is which.
 - **Not doing / limitations:** No estimates or a roadmap order; the chapter states what is missing and why, not when.
-- **Challenged:** Not challenged yet. Proposed in the milestone 8 plan (P1) and approved by the user.
+- **Challenged:** 2026-12-06, code-review at the milestone 8 close (Opus): keep.
 
 ## D-077: The process decisions are rewritten in full, keeping their ids
 
@@ -1142,7 +1142,7 @@ A **decision** is a real choice between alternatives that shapes the product or 
 - **Consequences:** 18 short full entries, each saying what the process really did, including where a later decision changed it (for example D-026 dropping the devil's advocate step from D-005).
 - **Edge cases:** A decision later replaced keeps its entry and points to the one that replaced it.
 - **Not doing / limitations:** No new process decisions are made by the rewrite; it records what was decided and practised.
-- **Challenged:** Not challenged yet. Proposed in the milestone 8 plan (P2) and approved by the user.
+- **Challenged:** 2026-12-06, code-review at the milestone 8 close (Opus): keep with notes: D-026 named the wrong `/devil-advocate` run and D-003 the wrong milestone; D-022 and D-025 described checks no rule holds; D-062 and D-068 lacked pointers to D-071 and D-079. All fixed before the merge.
 
 ## D-078: The notes on working with Claude Code are one page, `documentation/CLAUDE_CODE_NOTES.md`
 
@@ -1157,7 +1157,7 @@ A **decision** is a real choice between alternatives that shapes the product or 
 - **Consequences:** The page must match the plans' tables; milestone 8, step 3 cross-checks it. The README links to it.
 - **Edge cases:** A correction that led to a workflow change (for example a bite check on every test that must be able to fail) is listed with the change it caused.
 - **Not doing / limitations:** It summarizes; the plans stay the source of record.
-- **Challenged:** Not challenged yet. Proposed in the milestone 8 plan (P3) and approved by the user.
+- **Challenged:** 2026-12-06, code-review at the milestone 8 close (Opus): keep with notes: the counts are written out, so they are re-counted after the final gates (step 7).
 
 ## D-079: No correction form in the UI: the forgotten clock-out's correction stays an API
 
@@ -1171,7 +1171,7 @@ A **decision** is a real choice between alternatives that shapes the product or 
 - **Consequences:** An admin corrects a forgotten clock-out with the API, in UTC; the UI lists the overdue shifts and says to correct them. The README shows the call.
 - **Edge cases:** The DST-ambiguous local hour never reaches the API: it takes a UTC instant with `Z`, so the ambiguity is the caller's, and the README example uses UTC.
 - **Not doing / limitations:** No form, so correcting needs a tool that can send an authenticated request; listed in the production chapter.
-- **Challenged:** Not challenged yet. Proposed in the milestone 8 plan (P4) and approved by the user.
+- **Challenged:** 2026-12-06, code-review at the milestone 8 close (Opus): keep.
 
 ## D-080: The final gates run after milestone 8 closes, and the `grade-me` loop ends when no red flag is left
 
@@ -1185,4 +1185,4 @@ A **decision** is a real choice between alternatives that shapes the product or 
 - **Consequences:** Findings below a red flag go into the production chapter or the known limitations. Each run's result is recorded in plan 08. The `submission` branch is merged after the user approves, like a milestone.
 - **Edge cases:** A red flag that needs a product decision goes to the user as a choice, not a silent fix.
 - **Not doing / limitations:** The gates' fixes land after milestone 8's close, on their own branch.
-- **Challenged:** Not challenged yet. Proposed in the milestone 8 plan (P5) and approved by the user.
+- **Challenged:** 2026-12-06, code-review at the milestone 8 close (Opus): keep with notes: the reviewer suggested a cutoff after which red flags left become known limitations; the user decides on one only if the loop needs it.

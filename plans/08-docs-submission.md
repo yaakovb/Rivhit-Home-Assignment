@@ -94,7 +94,7 @@ Decided by you on 2026-12-06 (multiple-choice questions), all as recommended. Ea
 | 4 | The correction form | **Not built** (P4): the README gains a curl example for the correction API; the production chapter lists the form |
 | 5 | Final docs pass | README (a short overview at the top, with links to every deliverable), `PROJECT.md` (deliverables ticked, status), `CLAUDE.md` (status), `AI_DEVELOPMENT_GUIDE.md` (the loop's end, P5) |
 | 6 | Close | `/complete-milestone`, including `code-review` on the model you choose, and CI green on the last commit; merge after your approval |
-| 7 | Final gates | Per P5: `/complete-mvp`, then `grade-me` on the model you choose, until no red flag is left; fixes on the `submission` branch |
+| 7 | Final gates | Per P5: `/complete-mvp`, then `grade-me` on the model you choose, until no red flag is left; fixes on the `submission` branch. At the end: the status lines in the README, `CLAUDE.md` and `PROJECT.md` say what's final, and the notes on Claude Code are re-counted if the gates logged a correction (close review, finding 5) |
 
 ## Verification
 
@@ -106,7 +106,7 @@ Decided by you on 2026-12-06 (multiple-choice questions), all as recommended. Ea
 | 3 | Every plan's corrections are represented, and the counts match | **Agent cross-check** against the nine tables; your review of the wording | It is a summary of a graded log **Result (2026-12-06): agent cross-check passed; your review: you asked to continue with no change to the notes (2026-12-06), after approving the shortened production chapter.** `documentation/CLAUDE_CODE_NOTES.md` is written: how the work was split, where Claude helped (each example points to a plan row or a decision), the corrections grouped into eight kinds, and the workflow changes each caused. A script counted each plan's table: 18, 8, 4, 2, 8, 8, 1, 2 and 1, 52 in all, and every one of the 52 appears in exactly one group (group counts 4, 7, 5, 6, 15, 4, 9 and 2); after step 4 added correction 2, 53, with 08-2 in the "text written through a script" group; after step 5 added correction 3, 54, with 08-3 in the "docs left inconsistent" group. Each example and each workflow change was re-read against its row; one sentence claiming the rules held to the end was removed as unverifiable. Linked from `CLAUDE.md` and the README's layout table |
 | 4 | The README's correction example works as written | **Agent check** of the curl example against `API.md` and the endpoint's validation | P4 keeps the correction as an API, so its example must be right **Result (2026-12-06): passed.** The README's "Try it" gains step 5: the employee clocks in, the admin closes the shift two minutes later at a stated UTC time, then a second close gets `409`. Checked against `API.md` and the endpoint's validation (UTC with a `Z`, a required reason, after the clock-in, at least a minute before now). Then **run live**: the bash blocks of steps 3 to 5 were extracted from the committed README and run against the local API and database: the correction returned `200` with `clockOutSource: correction`, and the repeat `409 Shift already closed`. (The local demo employee was deactivated from earlier UI testing; it was reactivated for the run and deactivated again after.) A byte scan of the README finds no control byte, after correction 2 |
 | 5 | The docs describe what is built | **Agent review** of every changed doc against the code, then `code-review` at the close | The docs are graded **Result (2026-12-06): agent review passed; `code-review` follows at the close.** The README opens with what's built and a table pointing to each deliverable of the brief (every link checked to exist); its status line, stale since milestone 6, is replaced. `PROJECT.md` ticks every deliverable except granting the reviewer access (your action, D-010) and states the status; `CLAUDE.md`'s status is milestone 8's; the AI development guide states where the `grade-me` loop ends and where its findings and fixes go (D-080); `ARCHITECTURE.md` says the correction stays an API (D-079). A search of the docs for anything still pointing to the production chapter or milestone 8 as future work found `DATA.md`'s hosting region, missing from the chapter (correction 3). A byte scan of each changed file finds no control byte |
-| 6 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose, and CI green on the last commit | The standard gate |
+| 6 | The milestone is complete | `/complete-milestone`, including `code-review` on the model you choose, and CI green on the last commit | The standard gate **Result (2026-12-06): passed with comments**, see the close below |
 | 7 | The submission is ready | `/complete-mvp` (a fresh clone following the README, the whole-repo review, the server-clock search) and `grade-me` until no red flag | The final gates in `CLAUDE.md` |
 
 ## Risks
@@ -128,6 +128,19 @@ Decided by you on 2026-12-06 (multiple-choice questions), all as recommended. Ea
 - [ ] Each verification above has passed, or is recorded as deferred with a reason.
 - [ ] `/complete-milestone` passes, and `milestone-8` is merged into `main` after your approval.
 - [ ] `/complete-mvp` passes and `grade-me` reports no red flag.
+
+`/complete-milestone` (2026-12-06, `code-review` on Opus): every check passed, with no important finding: a pass with comments, so no re-run. The build is clean, the backend passes 290/290 and the UI 64/64, every required category has tests, and CI is green. You chose to fix findings 1, 2, 3, 5, 6 and 7 before the merge, to decide on finding 4 only if the loop needs it, approved the Challenged lines of D-076 to D-080, and approved the merge after the fixes.
+
+| # | Finding | Outcome |
+|---|---------|---------|
+| 1 (minor) | D-026 said `/devil-advocate` was used once more on D-017; that run was before D-026, and the later one was on D-060 | Fixed: D-026 names D-060 |
+| 2 (minor) | D-003 said `frontend-standards` was added in milestone 6; it was milestone 1 | Fixed |
+| 3 (minor) | D-022 and D-025 described checks no skill or rule holds (a working-tree check after each agent, skipping the model question) | Reworded to what happened: no skill checks the working tree; in milestones 7 and 8 you chose the model for the whole milestone in advance |
+| 4 (minor) | D-080's loop has no cutoff time | **Left as it is, by your choice:** you decide on a cutoff only if the loop needs one. Recorded in D-080's Challenged line |
+| 5 (minor) | Nothing in step 7 updates the status lines or re-counts the notes after the gates | Added to step 7 |
+| 6 (minor) | D-068 and D-062 didn't point to the decisions that replaced parts of them (D-079, D-071) | Pointers added |
+| 7 (nit) | The notes credited the EF Core migration-lock fact (03-2) to research; the close's review found it | The example is replaced with two facts Claude did check against the Claude Code docs (00-1, 00-11) |
+| 8 (nit) | Two commits mixed changes (the notes' count one commit late; the hosting-region fix inside the docs pass) | Accepted: history isn't rewritten |
 
 ## Deferred to later milestones
 
