@@ -28,7 +28,7 @@ What the brief asks for is built and tested (Part 2). What follows is what a pay
 ### Product
 
 - **Company management.** Onboarding a new company and restoring its last admin (a platform-operator role), closing the race where two admins deactivate each other, one person in two companies, role changes and editing an employee (D-061, D-062, D-058).
-- **Clocking and corrections.** The correction form, with the DST-ambiguous hour (an API today, with a README example); limits on corrections (an admin's own shift, a maximum length); `Idempotency-Key` replay for retries; a per-company overdue threshold and notifications (D-079, D-065, D-016, D-014).
+- **Clocking and corrections.** The correction form, with the DST-ambiguous hour (an API today, with a README example); limits on corrections (an admin's own shift, a maximum length); `Idempotency-Key` replay for retries; a per-company overdue threshold and notifications; the UI's text says "more than 12 hours" even if `Shifts:OverdueAfter` is configured otherwise (D-079, D-065, D-016, D-014).
 - **Payroll.** Splitting a night shift at a month's end, overtime and pay rounding rules, and an export to a payroll system (D-069, D-075).
 
 ## Part 2: what already exists

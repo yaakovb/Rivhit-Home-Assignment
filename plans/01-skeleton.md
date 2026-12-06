@@ -2,7 +2,7 @@
 
 - **Milestone:** 1, "Skeleton" (`documentation/PROJECT.md`: solution structure, Docker SQL Server, EF Core, health check, CI build)
 - **Branch:** `milestone-1`, from `main` after the milestone 0 review fixes were merged
-- **Status:** steps 0–8 done (steps 0–1 in a cloud session, 2–8 on your machine, 2026-12-03). Step 9: `/complete-milestone` passed with the review's minor findings fixed; the merge waits for your approval
+- **Status:** steps 0–8 done (steps 0–1 in a cloud session, 2–8 on your machine, 2026-12-03). Step 9: `/complete-milestone` passed with the review's minor findings fixed. **Done:** merged into `main` with your approval (`1f637a3`)
 - **Date:** 2026-12-03
 
 ## Goal
@@ -168,7 +168,7 @@ Performance tests are out of scope (D-001).
 - [x] CI is green on `milestone-1`, and has been shown to fail on a broken test and on a SQL clock function.
 - [x] `CLAUDE.md` has the commands, and the README runs the project from a clean clone.
 - [x] Each verification above has passed, or is recorded as deferred with a reason.
-- [ ] `/complete-milestone` passes, and `milestone-1` is merged into `main` after your approval.
+- [x] `/complete-milestone` passes, and `milestone-1` is merged into `main` after your approval.
 
 ## Deferred to later milestones
 

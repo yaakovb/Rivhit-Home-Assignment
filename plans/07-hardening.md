@@ -2,7 +2,7 @@
 
 - **Milestone:** 7, "Hardening" (`documentation/PROJECT.md`: edge-case tests, logging, error handling with ProblemDetails)
 - **Branch:** `milestone-7`, from `main` after milestone 6 was merged (`f1a3282`)
-- **Status:** P1–P4 decided by you (2026-12-05): P1, P3 and P4 as recommended; P2 Serilog, after you asked for the options in depth. Plan approved by you (2026-12-05), with Opus for the close's review. Step 0 done: D-072 to D-075 written; steps 1 to 6 done; step 7, the close, is next
+- **Status:** P1–P4 decided by you (2026-12-05): P1, P3 and P4 as recommended; P2 Serilog, after you asked for the options in depth. Plan approved by you (2026-12-05), with Opus for the close's review. Step 0 done: D-072 to D-075 written; steps 1 to 6 done. Step 7: the first `/complete-milestone` run failed, the re-run passed with comments. **Done:** merged into `main` with your approval (`dada214`)
 - **Date:** 2026-12-05
 
 ## Goal
@@ -126,7 +126,7 @@ Performance tests are out of scope (D-001). Every check is run by an agent; you 
 - [x] Login and the clock endpoints are rate-limited per partition, proven by tests.
 - [x] HTTPS and CORS behave as P3 decides, proven by tests.
 - [x] Each verification above has passed, or is recorded as deferred with a reason.
-- [ ] `/complete-milestone` passes, and `milestone-7` is merged into `main` after your approval.
+- [x] `/complete-milestone` passes, and `milestone-7` is merged into `main` after your approval.
 
 ## Review fixes (step 7)
 
