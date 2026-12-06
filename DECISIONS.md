@@ -6,31 +6,6 @@ A **decision** is a real choice between alternatives that shapes the product or 
 
 ---
 
-## Recorded briefly (setup phase and milestone 0)
-
-These are short on purpose, so that milestone 0's time goes into the product. Each is rewritten in the full format in the milestone that builds it, and the process decisions in milestone 8 (D-026). New decisions from milestone 1 on are written in the full format straight away.
-
-- **D-002, AI setup structure:** We work with Claude Code through rules, skills and agents, all described in `documentation/AI_DEVELOPMENT_GUIDE.md`, which replaced the earlier `SKILLS.md`. Skills for running the app locally and for migrations are dropped for now.
-- **D-003, Where rules live:** General rules (`plan-standard`, `git-standard`) go in `CLAUDE.md`. Code-specific rules (`backend-standards`, `security-standards`) go in `.claude/rules/`, each scoped to matching file paths.
-- **D-004, `CLAUDE.md` over `AGENTS.md`:** The brief names `CLAUDE.md`, and it's the file Claude Code reads first. `AGENTS.md` only matters if other AI tools are used, and they aren't.
-- **D-005, Workflow:** Each milestone goes plan → identify decisions → record → build/test/commit → `complete-milestone`, whose `code-review` run also critiques the decisions. Before submission: `complete-mvp` → `grade-me`, repeated until no red flags are left. The devil's advocate was a workflow step until milestone 0 (D-026). Its full output was never kept, only a one-line memo in the decision's "Challenged" field.
-- **D-006, Decision vs. correction:** A decision is a choice between alternatives and goes in this file. A correction fixes something Claude got wrong or missed, and goes in the plan's "Claude corrections" section. Where the change lands (docs or plan vs. code) is a hint, not a rule. We judge by substance.
-- **D-007, Verification for every step:** Each plan step states what is checked and how: unit tests, integration tests, agent review, manual review or a manual test.
-- **D-008, Git standard:** One logical change per commit, one branch per milestone, docs updated in the same commit as the code they describe, and a `Co-Authored-By: Claude` trailer on AI-assisted commits.
-- **D-009, Roles belong to the architecture:** The role model is defined in `ARCHITECTURE.md`, not in the security standard. The standard only requires that every endpoint checks authorization on the server.
-- **D-010, Private repo:** The repo stays private and is shared with the reviewer only after the `grade-me` loop is done.
-- **D-021, No type suffixes in tool names:** Rules, skills and agents are named without `-rule`, `-skill` or `-agent`, because the folder already says what each is (`/devil-advocate`, `code-review`, `backend-standards.md`).
-- **D-022, Agents are read-only by instruction, not enforcement:** Both agents can use Read, Grep, Glob and Bash. Bash can't be narrowed to specific commands in an agent's tool list, so read-only is stated in the instructions only. Rejected: no Bash, project deny rules (they also block the main session), and a per-agent allowlist hook (an extra script). Known limitation.
-- **D-023, What `CLAUDE.md` holds:** A short project summary, the time rule, the workflow, the plan and git standards, and a map of the repo. Build, run and test commands are added in milestone 1, when the solution exists.
-- **D-024, Plan file names and titles:** Plans are `plans/NN-short-name.md` with no milestone prefix, titled `Plan Milestone NN: <name>`.
-- **D-025, The user picks each agent run's model:** Before every agent run, Claude asks whether to use Fable or Opus, and recommends one for `code-review` based on the scope. The agents default to Opus.
-- **D-026, Ship the product before polishing the process:** After the `grade-me` baseline (2 of 5: strong process, no code with 2.5 days left), the devil's advocate was dropped as a workflow step. Decisions are still critiqued manually by the user when they're proposed and approved; the `code-review` agent checks them again at each milestone's close, and `/devil-advocate` stays available on request. The full-format rewrites move out of milestone 0: each decision is rewritten in the milestone that builds it, and the process decisions in milestone 8. New decisions are written in the full format from milestone 1 on. Rejected: challenging and rewriting every decision before any code (the original milestone 0 plan).
-- **D-027, Workflow enforcement: CI only:** A CI run (GitHub Actions) builds and runs the tests on every push, set up in milestone 1. Everything else in the workflow stays in `CLAUDE.md`, the skills and the checklists. Rejected: hooks and analyzers that force workflow steps, because they cost time before the deadline, and the judgment steps (plans, decisions, reviews) can't be checked by a tool anyway. This doesn't cover code analyzers for the time rule, which are decided in milestone 1.
-- **D-028, Milestone vs. MVP:** A *milestone* is a stage of the project (milestone 0, Setup, to milestone 8, Docs & submission). The *MVP* is the product we deliver at the end. `/complete-milestone` closes each milestone and `/complete-mvp` checks the whole product once. Plans are titled `Plan Milestone NN` and branches are named `milestone-N`. Until this decision, the docs and branches called milestones "MVP N", and commits made before it still do.
-- **D-029, Minor findings don't block a milestone:** `/complete-milestone` fails a check only on something that matters: a step not done, failing tests, an important review finding, a missing decision entry, or unpushed work. Minor findings and nits are listed in the report and carried into the next milestone's plan, instead of another round of review. Rejected: every finding blocks the gate, which turned milestone 0's close into a loop of ever-smaller wording fixes.
-
----
-
 ## D-001: Performance testing is out of scope
 
 - **Date:** 2026-12-02
@@ -44,6 +19,138 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Consequences:** We have no measured throughput or latency. This includes the extra time each clock event takes while it waits for the external time API.
 - **Edge cases:** Concurrent clock-ins for the same employee are still tested, as a correctness test in `test`, not as a performance test.
 - **Not doing / limitations:** No load tests, benchmarks or capacity numbers. This gap goes in the production chapter.
+- **Challenged:** Not challenged; it held through every close, and the concurrency risk it names is covered by the `Concurrency` tests. Field added in milestone 8.
+
+## D-002: Claude Code works through rules, skills and agents, described in one guide
+
+- **Date:** 2026-12-02
+- **Context:** The brief asks for the project to be built with Claude Code and for its work artifacts. We needed a structure that keeps Claude's behaviour consistent across sessions and that a reader can follow.
+- **Options considered:**
+  1. Rules (always or scope-loaded), skills (invoked workflows) and agents (independent reviewers), all described in `documentation/AI_DEVELOPMENT_GUIDE.md`.
+  2. One long `CLAUDE.md` holding every instruction.
+  3. A `SKILLS.md` list with ad hoc prompts.
+- **Decision:** Option 1. The guide replaced an earlier `SKILLS.md`.
+- **Why:** Each kind loads only when it is needed, the reviews run in their own context, and one guide explains how they fit together.
+- **Consequences:** Rules in `CLAUDE.md` and `.claude/rules/`, five skills in `.claude/skills/`, two agents in `.claude/agents/`; the guide links to each file.
+- **Edge cases:** A rule needed only for some files is scoped by path (D-003), so it doesn't load for unrelated work.
+- **Not doing / limitations:** No skills for running the app or adding migrations: the commands in `CLAUDE.md` cover them.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-003: General rules live in `CLAUDE.md`, code rules in `.claude/rules/` scoped by path
+
+- **Date:** 2026-12-02
+- **Context:** Some rules apply to all work (plans, git, the time rule), others only to code of one kind. Loading every rule everywhere wastes context and blurs which rule applies.
+- **Options considered:**
+  1. General rules in `CLAUDE.md`; code rules in `.claude/rules/`, each with a `paths:` header.
+  2. Everything in `CLAUDE.md`.
+  3. Everything in `.claude/rules/`, unscoped.
+- **Decision:** Option 1.
+- **Why:** `CLAUDE.md` is read in every session, so the rules that always apply belong there; a scoped rule loads only when Claude touches matching files.
+- **Consequences:** `plan-standard` and `git-standard` are sections of `CLAUDE.md`; `backend-standards`, `security-standards` and `frontend-standards` (added in milestone 1, D-036) are scoped files.
+- **Edge cases:** A change that touches both kinds of file loads both rules; they don't contradict each other, and `code-review` checks against both.
+- **Not doing / limitations:** A scoped rule loads only when a matching file is read or edited; a question about the code without opening a file doesn't load it.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-004: `CLAUDE.md`, not `AGENTS.md`
+
+- **Date:** 2026-12-02
+- **Context:** Project instructions for AI tools can live in `CLAUDE.md` or the tool-neutral `AGENTS.md`.
+- **Options considered:**
+  1. `CLAUDE.md` only.
+  2. `AGENTS.md`, with `CLAUDE.md` pointing to it.
+  3. Both, kept in sync.
+- **Decision:** Option 1.
+- **Why:** The brief names `CLAUDE.md`, Claude Code reads it first, and no other AI tool is used.
+- **Consequences:** One instruction file at the repo root.
+- **Edge cases:** None in this project; another tool would need its own file or a pointer.
+- **Not doing / limitations:** No `AGENTS.md`; adding another AI tool would mean adding one.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-005: Each milestone runs plan, decisions, build and a gated close; the submission runs two final gates
+
+- **Date:** 2026-12-02
+- **Context:** The brief grades the work plans and how we worked with Claude Code, and the product must be trustworthy enough to pay people from. The work needed a repeatable shape that leaves a record.
+- **Options considered:**
+  1. Per milestone: plan → identify decisions → record them → build, test and commit per step → `/complete-milestone` with a `code-review` agent; before submission, `/complete-mvp` and the `grade-me` loop.
+  2. The same with a devil's advocate challenge of every decision before building.
+  3. Build first, document at the end.
+- **Decision:** Option 2 at first; changed to option 1 in milestone 0 (D-026).
+- **Why:** Each milestone leaves a plan, its decisions and a reviewed close; the user critiques each decision when approving it, and `code-review` critiques it again at the close, which caught real issues (for example D-072's login partition). The full devil's advocate step cost more than it found before any code existed.
+- **Consequences:** Nine plans, each with its verification results, Claude corrections and deferred items; the decisions built in milestones 1 to 7 carry a Challenged line from a close's review. `/devil-advocate` stays available on request. The final gates' order and the loop's end are D-080.
+- **Edge cases:** A failed close is fixed and the whole skill runs again; a close that passes with comments isn't re-run (D-029).
+- **Not doing / limitations:** No tool enforces the order (D-027); it is kept by the skills and by the user's approvals.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-006: A decision goes in `DECISIONS.md`, a correction in the plan, judged by substance
+
+- **Date:** 2026-12-02
+- **Context:** The brief asks both for the decisions and for where Claude had to be corrected. Without a rule, the same change could land in either place.
+- **Options considered:**
+  1. A decision is a real choice between alternatives that shapes the product or the way we work; a correction fixes something Claude got wrong or missed. Where the change lands is a hint, not the rule.
+  2. Classify by where the change lands: docs and plans are decisions, code is a correction.
+- **Decision:** Option 1.
+- **Why:** Option 2 misfiles both ways: adding a forgotten step to a plan is a correction, and choosing a rate-limit partition in code is a decision.
+- **Consequences:** Each plan has a "Claude corrections" table, filled as mistakes happen; `documentation/CLAUDE_CODE_NOTES.md` reads across them (D-078). Changes the user asks for aren't logged as corrections.
+- **Edge cases:** A review finding that changes a decision (D-072 at milestone 7's close) is a decision change, recorded in the entry; a review finding that fixes Claude's code is logged with the review's fixes.
+- **Not doing / limitations:** The judgement is Claude's, checked by the user; no tool classifies changes.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-007: Every plan step states how it is verified, and the result is recorded
+
+- **Date:** 2026-12-02
+- **Context:** "Done" needs evidence that matches the risk of the step: a test for logic, a review for docs.
+- **Options considered:**
+  1. Each step names what is checked, how (unit test, integration test against SQL Server, agent review, manual review or test) and why that method fits, and its result is recorded in the plan.
+  2. Tests only, with no written verification.
+- **Decision:** Option 1.
+- **Why:** It makes each step's evidence visible to a reader and to the close's checklist, and it covers work tests can't check, such as docs.
+- **Consequences:** Every plan has a Verification table with results. Tests that must be able to fail get a bite check: the fix is undone and the test must fail. Where a planned check couldn't run as planned, the plan says why (for example milestone 7's month tests).
+- **Edge cases:** A check that can't be done gets "deferred with a reason", never a silent pass.
+- **Not doing / limitations:** No performance tests (D-001).
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-008: One logical change per commit, one branch per milestone, docs with their code
+
+- **Date:** 2026-12-02
+- **Context:** The brief grades the commit history and asks for many meaningful commits.
+- **Options considered:**
+  1. One logical change per commit, each building and passing tests; one branch per milestone (`milestone-N`), merged after the close passes and the user approves; docs updated in the same commit as the code they describe; a `Co-Authored-By: Claude` trailer on AI-assisted commits.
+  2. Trunk-based commits without branches.
+  3. Squash each milestone into one commit.
+- **Decision:** Option 1.
+- **Why:** The history reads as a record of the work, each milestone's merge marks its close, and docs can't drift from the code they describe.
+- **Consequences:** Commit subjects of at most 72 characters with a body when the why isn't obvious; CI runs on every push (D-027). History isn't rewritten once pushed.
+- **Edge cases:** A commit made by mistake stays in the history and is corrected by a later commit, not by a force-push.
+- **Not doing / limitations:** No pull requests: the private repo has one author, and the close's checklist is the review gate.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-009: The role model belongs to the architecture, not to the security standard
+
+- **Date:** 2026-12-02
+- **Context:** The roles (Employee, CompanyAdmin) could be defined in the security rule or in `ARCHITECTURE.md`.
+- **Options considered:**
+  1. Define the roles in `ARCHITECTURE.md`; the security standard only requires that every endpoint checks authorization on the server.
+  2. Define the roles in `security-standards`.
+- **Decision:** Option 1.
+- **Why:** Roles are a product design that changes with features; the standard states a rule that doesn't change.
+- **Consequences:** `ARCHITECTURE.md` holds the roles (D-062); `security-standards` points to it; `code-review` checks every endpoint against both.
+- **Edge cases:** A new role is an architecture change and a decision, not a standards edit.
+- **Not doing / limitations:** No platform-operator role in the MVP; onboarding a company is in the production chapter.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-010: The repo stays private until the final gates pass
+
+- **Date:** 2026-12-02
+- **Context:** The brief asks for a GitHub link with access granted to the reviewer. A half-finished repo seen early would be graded as it stood.
+- **Options considered:**
+  1. Keep the repo private and grant the reviewer access only after `/complete-mvp` and the `grade-me` loop pass.
+  2. Public from the start.
+- **Decision:** Option 1.
+- **Why:** The reviewer sees the finished submission, with its full history.
+- **Consequences:** Sharing is the last step and the user's action (D-080).
+- **Edge cases:** CI runs on the private repo as on a public one.
+- **Not doing / limitations:** No outside feedback before submission, other than the `grade-me` agent.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
 
 ## D-011: The time zone belongs to the company
 
@@ -192,6 +299,135 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Edge cases:** A category added in a later milestone goes into `TESTING.md` in that milestone's docs step.
 - **Not doing / limitations:** No test coverage tool or report; the categories are checked by `/test`.
 - **Challenged:** 2026-12-03, keep with notes: the trigger has fired, because the categories are referenced in `code-review`, `complete-mvp` and plan 00. Move the list to `documentation/` in milestone 1. *Revisited 2026-12-03 (milestone 1 plan, P7):* the user kept the list in the skill for milestone 1 and postponed the move. *Revised 2026-12-04 (milestone 4, P7):* moved. 2026-12-04, code-review (Opus) at the milestone 4 close: keep.
+
+## D-021: Tool names carry no type suffix
+
+- **Date:** 2026-12-03
+- **Context:** Rules, skills and agents were first named with `-rule`, `-skill` and `-agent` suffixes.
+- **Options considered:**
+  1. No suffixes: the folder says what each is (`.claude/skills/devil-advocate`, `.claude/agents/code-review.md`, `.claude/rules/backend-standards.md`).
+  2. Keep the suffixes.
+- **Decision:** Option 1.
+- **Why:** The suffix repeats the folder, and short names read better as commands (`/devil-advocate`) and in the docs.
+- **Consequences:** Every reference in the docs uses the short names.
+- **Edge cases:** `code-review` is both this project's agent and a name Claude Code uses elsewhere; the project's agent is always invoked as an agent, with its model chosen (D-025).
+- **Not doing / limitations:** None.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-022: The agents are read-only by instruction, not by enforcement
+
+- **Date:** 2026-12-03
+- **Context:** `code-review` and `grade-me` should only report. Both need Bash to run tests, `git diff` and searches.
+- **Options considered:**
+  1. Give them Read, Grep, Glob and Bash, and state read-only in their instructions.
+  2. No Bash.
+  3. Project deny rules for writing commands.
+  4. A per-agent allowlist hook.
+- **Decision:** Option 1.
+- **Why:** Bash can't be narrowed to certain commands in an agent's tool list; without it the agents can't run tests or git. Deny rules would also block the main session, and a hook is an extra script to maintain.
+- **Consequences:** Each agent's file says "report only; change nothing".
+- **Edge cases:** An agent that wrote anyway would show up as uncommitted changes in `git status`; no skill checks for that after a run.
+- **Not doing / limitations:** A known limitation: read-only isn't enforced.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-023: What `CLAUDE.md` holds
+
+- **Date:** 2026-12-03
+- **Context:** `CLAUDE.md` is loaded in every session, so what it holds costs context in every session.
+- **Options considered:**
+  1. A short project summary and status, the commands, the time rule, the workflow, the plan and git standards, and a map of the repo; details live in `documentation/` and are linked.
+  2. Everything, including the architecture and API.
+- **Decision:** Option 1. The commands were added in milestone 1, when the solution existed.
+- **Why:** It keeps the always-loaded file to what every task needs, and points to the rest.
+- **Consequences:** The status line is updated at each milestone; the commands table matches the README.
+- **Edge cases:** A rule that applies only to some code goes to a scoped rule (D-003), not here.
+- **Not doing / limitations:** None.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-024: Plan files are `plans/NN-short-name.md`, titled `Plan Milestone NN: <name>`
+
+- **Date:** 2026-12-03
+- **Context:** Plans are a graded deliverable and are referenced from other docs; they needed one naming scheme.
+- **Options considered:**
+  1. `plans/NN-short-name.md`, titled `Plan Milestone NN: <name>`.
+  2. A milestone prefix in the file name (`mvp-0-setup.md`).
+- **Decision:** Option 1.
+- **Why:** The number sorts the files in order, and the title says the milestone in words.
+- **Consequences:** Nine plans, `00-setup.md` to `08-docs-submission.md`, each with the sections the plan standard lists.
+- **Edge cases:** None.
+- **Not doing / limitations:** None.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-025: The user picks each agent run's model
+
+- **Date:** 2026-12-03
+- **Context:** The agents can run on Opus (the default) or on Fable, which is stronger and paid separately.
+- **Options considered:**
+  1. Before every agent run, Claude asks which model to use, with a recommendation for `code-review` based on the scope; the agents default to Opus.
+  2. Always Opus.
+  3. Always Fable.
+- **Decision:** Option 1.
+- **Why:** The cost is the user's to decide, and the scope of a review varies.
+- **Consequences:** Every run's model is asked for and passed to the agent. Every run in this project used Opus, by the user's choice; milestone 8's runs were chosen up front.
+- **Edge cases:** For milestones 7 and 8 the user chose the model for every run of the milestone in advance, which answered the question before each run.
+- **Not doing / limitations:** None.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-026: Ship the product before polishing the process
+
+- **Date:** 2026-12-03
+- **Context:** A `grade-me` baseline at the end of milestone 0 scored the repo 2 of 5: a strong process, but no product code yet. Milestone 0's plan also had every decision challenged by the devil's advocate and rewritten in full before any code.
+- **Options considered:**
+  1. Drop the devil's advocate as a workflow step; the user critiques each decision when approving it and `code-review` critiques it at each close; rewrite each decision in full in the milestone that builds it, and the process decisions in milestone 8.
+  2. Keep milestone 0's plan: challenge and rewrite every decision before any code.
+- **Decision:** Option 1.
+- **Why:** The product is what is graded first; decisions are better judged against the code that implements them.
+- **Consequences:** `/devil-advocate` stays available on request; after this decision it was used once more, on D-060's token storage, at the user's request. New decisions from milestone 1 on were written in full at once; the 18 process decisions were rewritten in milestone 8 (D-077).
+- **Edge cases:** A decision whose milestone changed it at the close (D-072) is rewritten then, with the Challenged line saying why.
+- **Not doing / limitations:** Decisions get no separate adversarial review before they are built; the close's review is the challenge.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-027: The workflow is enforced by CI only
+
+- **Date:** 2026-12-03
+- **Context:** Workflow steps could be enforced by tools (git hooks, analyzers, Claude Code hooks) or kept by the skills and checklists.
+- **Options considered:**
+  1. CI (GitHub Actions) builds and runs every test on every push; everything else stays in `CLAUDE.md`, the skills and the checklists.
+  2. Hooks and analyzers that force workflow steps.
+- **Decision:** Option 1, set up in milestone 1.
+- **Why:** Build and tests are mechanical and belong in CI; the judgment steps (plans, decisions, reviews) can't be checked by a tool, and hooks would add scripts to maintain.
+- **Consequences:** CI has a backend job and, since milestone 6, a UI job (D-070), with the Actions pinned by commit SHA since milestone 7. The time rule's enforcement was decided separately: code review, not tooling (D-031).
+- **Edge cases:** A step skipped by mistake is caught by the close's checklist, not by a tool.
+- **Not doing / limitations:** No pre-commit hooks or required status checks on `main`.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-028: "Milestone" is a stage of the work, "the MVP" is the product
+
+- **Date:** 2026-12-03
+- **Context:** The early docs and branches called the stages "MVP 0" to "MVP 8", which mixed up the stages with the product.
+- **Options considered:**
+  1. A milestone is a stage (milestone 0, Setup, to milestone 8, Docs & submission); the MVP is the product delivered at the end.
+  2. Keep "MVP N" for the stages.
+- **Decision:** Option 1.
+- **Why:** One word for one thing; `/complete-milestone` closes a stage and `/complete-mvp` checks the product once.
+- **Consequences:** Plans are titled `Plan Milestone NN`, branches are `milestone-N`.
+- **Edge cases:** Commits made before this decision still say "MVP N"; history isn't rewritten (D-008).
+- **Not doing / limitations:** None.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
+
+## D-029: Minor findings don't block a milestone's close
+
+- **Date:** 2026-12-03
+- **Context:** Milestone 0's close became a loop of ever-smaller wording fixes, because every finding failed the gate.
+- **Options considered:**
+  1. `/complete-milestone` fails a check only on something that matters: a step not done, failing tests, an important review finding left open, a missing decision entry, or unpushed work; minor findings and nits are listed and carried into the next plan.
+  2. Every finding blocks the gate.
+- **Decision:** Option 1.
+- **Why:** It keeps the gate about what matters, while nothing found is lost.
+- **Consequences:** A failed close is fixed and the whole skill runs again; a close that passes with comments isn't re-run. The user decides which minor findings to fix before the merge; the rest go into the next plan's deferred items.
+- **Edge cases:** A minor finding the user chooses to leave is recorded with that choice (for example milestone 7's re-run, finding 1).
+- **Not doing / limitations:** A pass with comments merges with known minor issues, each recorded.
+- **Challenged:** Not challenged; recorded in milestone 0 and rewritten in full in milestone 8 (D-077).
 
 ## D-030: Target .NET 10
 
@@ -682,7 +918,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Why:** Together they're the admin role as the architecture describes it, and the correction closes the payroll gap D-015 and D-052 left open.
 - **Consequences:** An `/api/admin` group behind the `CompanyAdmin` policy, tenant-isolated by the same query filters. An `Employee` gets `403` on each.
 - **Edge cases:** Creating an email that exists in any company gets `409` (D-058); it's checked before the insert through the login's email lookup, so a taken address normally never becomes a logged database error (two simultaneous creates of the same new address can still log one, a known limitation). An admin may deactivate themselves (the user's choice, 2026-12-05), but the company's last active admin can't be deactivated, by anyone (`409`; the user's choice at the milestone 5 close, 2026-12-05, after the review found the lock-out).
-- **Not doing / limitations:** No role changes, reactivation or editing an employee's name or email. Two admins deactivating each other at the same moment can both pass the last-admin check (no lock), leaving none; restoring an admin is a platform-operator task (production chapter). If time runs short, employee management is cut first, then the correction (back to milestone 8).
+- **Not doing / limitations:** No role changes, reactivation (added in milestone 6, D-071) or editing an employee's name or email. Two admins deactivating each other at the same moment can both pass the last-admin check (no lock), leaving none; restoring an admin is a platform-operator task (production chapter). If time runs short, employee management is cut first, then the correction (back to milestone 8).
 - **Challenged:** 2026-12-05, `code-review` at the milestone 5 close (Opus, three runs): keep with notes: the last-admin rule added at the close; the unlocked race is deferred. Proposed in the milestone 5 plan (P6) and decided by the user.
 
 ## D-063: Passwords of at least 10 characters, one answer for every failed login
@@ -771,7 +1007,7 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Why:** A list of every shift in the company answers no question an admin asks; one employee's month does, because it's what payroll needs. The correction form is the one screen that would turn a typed local time into an instant, the DST trap the brief warns about, and the browser has no built-in zone-to-UTC conversion.
 - **Consequences:** `GET /api/admin/shifts` stays in the API without a screen. The overdue screen says that a forgotten clock-out is closed through the API, as the README shows.
 - **Edge cases:** An `Employee` never sees the admin screens, but hiding them isn't the check: the server's `CompanyAdmin` policy is (D-062).
-- **Not doing / limitations:** An admin can't close a forgotten clock-out without `curl`. The form, with the doubled October hour and the missing March hour, is deferred to milestone 8.
+- **Not doing / limitations:** An admin can't close a forgotten clock-out without `curl`. The form, with the doubled October hour and the missing March hour, is deferred to milestone 8. Milestone 8 decided against the form (D-079).
 - **Challenged:** 2026-12-05, `code-review` at the milestone 6 close (Opus): keep with notes: state the decision as what was built (overdue list, employees, the month window), since option 1's company-shifts screen was dropped.
 
 ## D-069: An employee's month: shifts and total time, computed on the server in the company's zone
@@ -878,3 +1114,75 @@ These are short on purpose, so that milestone 0's time goes into the product. Ea
 - **Edge cases:** A shift shorter than a second shows `0`. A month of many shifts can total a few seconds below the exact sum of its instants.
 - **Not doing / limitations:** No rounding rules for pay (to the minute, to the quarter hour): those belong to a payroll export, not the time clock.
 - **Challenged:** 2026-12-06, keep. 2026-12-06 re-run, keep.
+
+## D-076: The production chapter is its own file, `documentation/PRODUCTION.md`
+
+- **Date:** 2026-12-06
+- **Context:** The brief asks for a short production chapter: what is still missing for paying customers, and what of it already exists in the code. Plans 00 to 07 deferred many items to it.
+- **Options considered:**
+  1. A new `documentation/PRODUCTION.md`, linked from the top of the README.
+  2. A section at the end of the README.
+  3. A section in `DECISIONS.md`.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** The README stays a run guide, the chapter is one link to point to in the interview, and it can be grouped (security, data, operations, product) without crowding other docs.
+- **Consequences:** Two parts: what's missing, each with why it matters for paying customers, and what exists, each with the file or decision to look at. Every item the plans deferred to it is cross-checked in milestone 8, step 2.
+- **Edge cases:** An item that is half built (for example a failover-ready time source with one provider) appears in both parts, saying which half is which.
+- **Not doing / limitations:** No estimates or a roadmap order; the chapter states what is missing and why, not when.
+- **Challenged:** 2026-12-06, code-review at the milestone 8 close (Opus): keep.
+
+## D-077: The process decisions are rewritten in full, keeping their ids
+
+- **Date:** 2026-12-06
+- **Context:** D-002 to D-010 and D-021 to D-029 were recorded briefly in milestone 0, with the promise that milestone 8 rewrites them in the full format (D-026). The brief asks DECISIONS.md for alternatives, edge cases, what we chose not to do and known limitations.
+- **Options considered:**
+  1. Rewrite each in the full format, keeping its id, and remove the "Recorded briefly" section.
+  2. Merge related ones into fewer full entries, leaving the old ids as one-line pointers.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** It keeps the promise of D-026, meets `complete-mvp` check 6 (no brief entries), and every id that plans and docs cite still leads to its decision.
+- **Consequences:** 18 short full entries, each saying what the process really did, including where a later decision changed it (for example D-026 dropping the devil's advocate step from D-005).
+- **Edge cases:** A decision later replaced keeps its entry and points to the one that replaced it.
+- **Not doing / limitations:** No new process decisions are made by the rewrite; it records what was decided and practised.
+- **Challenged:** 2026-12-06, code-review at the milestone 8 close (Opus): keep with notes: D-026 named the wrong `/devil-advocate` run and D-003 the wrong milestone; D-022 and D-025 described checks no rule holds; D-062 and D-068 lacked pointers to D-071 and D-079. All fixed before the merge.
+
+## D-078: The notes on working with Claude Code are one page, `documentation/CLAUDE_CODE_NOTES.md`
+
+- **Date:** 2026-12-06
+- **Context:** The brief asks for the Claude Code artifacts and for where the tool helped and where we had to correct it. Each plan logs its corrections, but no page reads across them.
+- **Options considered:**
+  1. A new `documentation/CLAUDE_CODE_NOTES.md`: where it helped, every correction grouped by kind with links to each plan's table, and what changed in the workflow because of them.
+  2. A section in `AI_DEVELOPMENT_GUIDE.md`.
+  3. Only the plans' tables, as they are.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** It answers the brief's question directly on one page, while the plans keep the raw log it links to.
+- **Consequences:** The page must match the plans' tables; milestone 8, step 3 cross-checks it. The README links to it.
+- **Edge cases:** A correction that led to a workflow change (for example a bite check on every test that must be able to fail) is listed with the change it caused.
+- **Not doing / limitations:** It summarizes; the plans stay the source of record.
+- **Challenged:** 2026-12-06, code-review at the milestone 8 close (Opus): keep with notes: the counts are written out, so they are re-counted after the final gates (step 7).
+
+## D-079: No correction form in the UI: the forgotten clock-out's correction stays an API
+
+- **Date:** 2026-12-06
+- **Context:** D-068 left the correction of a forgotten clock-out (D-065) without a form, and plans 04 to 06 deferred the decision to milestone 8. A form must turn a local time in the company's zone into UTC, which is ambiguous on the autumn fall-back hour and impossible in the spring-forward gap.
+- **Options considered:**
+  1. No form: the correction stays `POST /api/admin/shifts/{id}/close`, with a curl example in the README; the production chapter lists the form.
+  2. Build the form in the admin's overdue list, asking which hour on the fall-back and refusing the gap, with Vitest tests on both Zurich changes.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** The brief asks for a simple UI with the emphasis on the backend. The correction's rules, validation and audit are built and tested in the API, and the form's DST handling would be the riskiest UI code in the MVP.
+- **Consequences:** An admin corrects a forgotten clock-out with the API, in UTC; the UI lists the overdue shifts and says to correct them. The README shows the call.
+- **Edge cases:** The DST-ambiguous local hour never reaches the API: it takes a UTC instant with `Z`, so the ambiguity is the caller's, and the README example uses UTC.
+- **Not doing / limitations:** No form, so correcting needs a tool that can send an authenticated request; listed in the production chapter.
+- **Challenged:** 2026-12-06, code-review at the milestone 8 close (Opus): keep.
+
+## D-080: The final gates run after milestone 8 closes, and the `grade-me` loop ends when no red flag is left
+
+- **Date:** 2026-12-06
+- **Context:** Before the repo is shared, `/complete-mvp` and the `grade-me` loop must pass (D-005, D-010). `complete-mvp` check 1 needs every milestone closed, and plan 00 asked for an end condition for the loop.
+- **Options considered:**
+  1. Close milestone 8 with `/complete-milestone` and merge; then `/complete-mvp` (with a whole-repo `code-review`) and `grade-me` on `main`, fixes on a short `submission` branch; the loop ends when `grade-me` reports no red flag.
+  2. The same order, with a fixed number of `grade-me` runs.
+- **Decision:** Option 1 (the user's choice, as recommended).
+- **Why:** The order satisfies `complete-mvp` check 1, and a severity bar ends the loop on the quality that matters rather than on a count.
+- **Consequences:** Findings below a red flag go into the production chapter or the known limitations. Each run's result is recorded in plan 08. The `submission` branch is merged after the user approves, like a milestone.
+- **Edge cases:** A red flag that needs a product decision goes to the user as a choice, not a silent fix.
+- **Not doing / limitations:** The gates' fixes land after milestone 8's close, on their own branch.
+- **Challenged:** 2026-12-06, code-review at the milestone 8 close (Opus): keep with notes: the reviewer suggested a cutoff after which red flags left become known limitations; the user decides on one only if the loop needs it.
