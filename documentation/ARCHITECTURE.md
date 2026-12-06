@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **built through milestone 6** (the solution, the time source, the data model, the clock API, login, roles, the admin endpoints and the React UI).
+Status: **built through milestone 7** (the solution, the time source, the data model, the clock API, login, roles, the admin endpoints, the React UI and the hardening: error handling, logging, rate limits, HTTPS and CORS).
 
 ## Overview
 

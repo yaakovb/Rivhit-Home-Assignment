@@ -43,7 +43,7 @@ Returned inside the clock state and the history.
 | `clockInUtc` | string (UTC) | The clock-in instant, from the time provider |
 | `clockInSource` | string | Which provider gave it, such as `time.now` |
 | `clockOutUtc` | string (UTC) or `null` | The clock-out instant; `null` while the shift is open |
-| `clockOutSource` | string or `null` | Which provider gave the clock-out |
+| `clockOutSource` | string or `null` | Which provider gave the clock-out, or `correction` when an admin closed a forgotten shift (D-065) |
 | `durationSeconds` | integer or `null` | Clock-out minus clock-in, from the UTC instants, so a DST change can't distort it, truncated to whole seconds (the instants keep fractions of a second; D-075); `null` while open |
 | `isOverdue` | boolean | The shift is open and was clocked in more than 12 hours ago (`Shifts:OverdueAfter`, D-014): probably a forgotten clock-out. Computed when read, never stored |
 

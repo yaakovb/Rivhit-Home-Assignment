@@ -2,7 +2,7 @@
 
 A multi-tenant time-clock SaaS: employees clock in and out of shifts, and each company manages its own employees. Every clock time comes from an external time API for the company's time zone, never from the server or browser clock. Built with ASP.NET Core (.NET 10), SQL Server and React.
 
-**What's built:** the clock API (clock in, clock out, the current state, the history) with times from time.now and a failover-ready time source; tenant isolation; login with JWT and two roles; the company admin's endpoints (every shift, forgotten clock-outs and their audited correction, employees, an employee's month); a simple React UI; rate limits, structured logs, HTTPS and CORS. Milestones 0 to 7 are closed; milestone 8 (docs and submission) is in progress.
+**What's built:** the clock API (clock in, clock out, the current state, the history) with times from time.now and a failover-ready time source; tenant isolation; login with JWT and two roles; the company admin's endpoints (every shift, forgotten clock-outs and their audited correction, employees, an employee's month); a simple React UI; rate limits, structured logs, HTTPS and CORS. All nine milestones (0 to 8) are closed, and the final gates passed: `/complete-mvp`, then `grade-me` with no red flag ([plan 08](plans/08-docs-submission.md)).
 
 ## Deliverables
 

@@ -1,6 +1,6 @@
 # Project Documentation
 
-Status: **in progress**, milestones 0–7 closed and milestone 8 (Docs & submission) in progress: the production chapter ([PRODUCTION.md](PRODUCTION.md)) and the notes on Claude Code ([CLAUDE_CODE_NOTES.md](CLAUDE_CODE_NOTES.md)) are written; the final gates and sharing the repo remain. This is the working plan and is updated as the project evolves.
+Status: **done**. Milestones 0–8 are closed and merged, and the final gates passed (`/complete-mvp`, then `grade-me` with no red flag, D-080). Granting the reviewer access is the last step, the user's (D-010).
 
 ## Goal
 

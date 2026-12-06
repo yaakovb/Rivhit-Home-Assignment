@@ -5,7 +5,7 @@
 A multi-tenant time-clock SaaS where employees clock in and out of shifts. Each company manages its own employees, and payroll is calculated from the data we store, so it must be accurate and traceable. The stack is mandatory: **ASP.NET Core, SQL Server and React** (a simple UI; the focus is the backend).
 
 - Brief: [ASSIGNMENT.md](ASSIGNMENT.md). Deadline: **Sunday 2026-12-06 10:00**.
-- Status: milestone 8 (Docs & submission) in progress ([plan](plans/08-docs-submission.md)): the process decisions rewritten in full, the production chapter (`documentation/PRODUCTION.md`), the notes on Claude Code (`documentation/CLAUDE_CODE_NOTES.md`) and the README's correction example are done; the close, then the final gates (`/complete-mvp`, `grade-me` until no red flag, D-080), remain. Milestones 0–7 are closed and merged: hardening (a `500` `ProblemDetails`, Serilog, rate limits, HTTPS and CORS), the React UI in `web/`, and before them the solution, local SQL Server, `/health`, the test harness, CI, `ITimeSource` over time.now, the data model, the clock API, login with JWT, the admin endpoints, the forgotten clock-out correction (D-065) and the Development seed.
+- Status: done. All nine milestones (0–8) are closed and merged, and the final gates passed (`/complete-mvp`, then `grade-me` with no red flag, D-080; [plan 08](plans/08-docs-submission.md)). Built: the time source over time.now (failover-ready), the data model with tenant isolation, the clock API, login with JWT, the admin endpoints with the forgotten clock-out correction (D-065), the React UI in `web/`, and the hardening (a `500` `ProblemDetails`, Serilog, rate limits, HTTPS and CORS). What's missing for paying customers: `documentation/PRODUCTION.md`.
 
 ## Commands
 
