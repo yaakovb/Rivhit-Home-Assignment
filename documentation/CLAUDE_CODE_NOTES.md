@@ -17,17 +17,17 @@ The user decided; Claude proposed and built. Every real choice was put to the us
 
 ## Where it had to be corrected
 
-54 corrections are logged across the nine plans: 18 in plan 00, 8 in plan 01, 4 in plan 02, 2 in plan 03, 8 in plan 04, 8 in plan 05, 1 in plan 06, 2 in plan 07 and 3 in plan 08. Grouped by kind (an id like `04-7` means plan 04, correction 7):
+56 corrections are logged across the nine plans: 18 in plan 00, 8 in plan 01, 4 in plan 02, 2 in plan 03, 8 in plan 04, 8 in plan 05, 1 in plan 06, 2 in plan 07 and 5 in plan 08. Grouped by kind (an id like `04-7` means plan 04, correction 7):
 
 | Kind | Count | Corrections | Typical example |
 |------|-------|-------------|-----------------|
 | Misreading the brief or the domain | 4 | 00-3, 00-4, 01-8, 02-1 | The brief bans the server clock *for the record*; Claude read it as a ban on all server-clock use and built an analyzer and a CI search on it. The user caught it in milestone 2, and both were removed (D-031 revised). 01-8 is plan 01's pointer to the same mistake |
-| Wrong assumptions about a tool or library | 7 | 00-1, 00-9, 00-11, 01-5, 03-1, 03-2, 07-1 | Claude said giving an agent Bash still keeps it "read-only, enforced"; Bash can run anything, so read-only is now stated as an instruction, not a guarantee (D-022) |
+| Wrong assumptions about a tool or library | 8 | 00-1, 00-9, 00-11, 01-5, 03-1, 03-2, 07-1, 08-5 | Claude said giving an agent Bash still keeps it "read-only, enforced"; Bash can run anything, so read-only is now stated as an instruction, not a guarantee (D-022) |
 | Deciding something the user hadn't decided | 5 | 00-8, 00-10, 00-12, 04-1, 05-1 | While writing D-059, D-062 and D-063, Claude wrote three rules nobody had chosen as if they were settled. Caught before reporting; the user decided each |
 | Skipping or misreporting a gate | 6 | 00-5, 00-15, 01-1, 01-3, 02-3, 05-6 | After fixing a failed close, Claude posted its own "ready to merge" table without running the gate again. Pushing four steps without checking CI hid a red build (05-6) |
 | Docs, plans or decisions left inconsistent | 16 | 00-2, 00-6, 00-7, 00-13, 00-14, 00-16, 00-17, 00-18, 01-2, 01-4, 04-5, 04-8, 05-3, 07-2, 08-1, 08-3 | A plan's status line or a doc stayed stale while the work moved on; "MVP N" and "milestone N" were mixed until D-028 |
 | A test that couldn't fail, or tested the wrong thing | 4 | 04-4, 05-2, 05-4, 06-1 | A test of "the stand-in headers are ignored in Production" used made-up ids, so it passed even with the headers on. The bite check caught it |
-| Bugs and gaps in code or checks | 9 | 01-6, 01-7, 02-2, 02-4, 04-2, 04-3, 04-6, 04-7, 05-5 | The clock-out race and the page overflow above; a type guarantee for `TimeReading` that didn't hold inside its own assembly (02-2) |
+| Bugs and gaps in code or checks | 10 | 01-6, 01-7, 02-2, 02-4, 04-2, 04-3, 04-6, 04-7, 05-5, 08-4 | The clock-out race and the page overflow above; a type guarantee for `TimeReading` that didn't hold inside its own assembly (02-2) |
 | Text written through a script | 3 | 05-7, 05-8, 08-2 | README commands written through a Python string turned `\1` into a control byte, which broke them. The fix of that row repeated the mistake once, and so did a README example in milestone 8; the byte scan caught it before the commit |
 
 **Who caught them.** The user caught most of the design mistakes (the server-clock misreading, the hard-coded Zurich zone, the time offset per record, the naming). The `code-review` agent caught most of the bugs and the stale docs at the closes. CI caught a locale-dependent test (06-1) and the removed SQL Server image (05-6). Bite checks and Claude's own re-reading caught the rest.

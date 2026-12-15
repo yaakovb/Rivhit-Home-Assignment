@@ -37,6 +37,10 @@ public sealed class ShiftEndpointTests(SqlServerFixture sqlServer) : IAsyncLifet
     {
         using var client = _database.As(_acme);
         var clockIn = _time.Now;
+        // The overdue flag compares the provider's (fixed) time with the server clock, so pin the
+        // server clock to it; left at the real date, the clock-in looks days old. Set after the
+        // token is issued: the JWT handler checks its lifetime against the real clock.
+        _serverClock.Now = clockIn;
 
         var created = await client.PostAsync("/api/shifts/clock-in", null, Ct);
         created.StatusCode.ShouldBe(HttpStatusCode.Created);
